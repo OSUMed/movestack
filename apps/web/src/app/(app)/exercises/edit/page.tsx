@@ -1,0 +1,255 @@
+'use client';
+
+import { useState, useMemo } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { useExercises } from '@/hooks/useExercises';
+import { apiClient } from '@/services/apiClient';
+import { toast } from 'sonner';
+import { useQueryClient } from '@tanstack/react-query';
+
+type Draft = {
+  [exerciseId: string]: {
+    priority?: number;
+    frequency?: string | null;
+  };
+};
+
+export default function EditExercisesPage() {
+  const { data: exercises, isLoading, isError } = useExercises();
+  const queryClient = useQueryClient();
+
+  const [search, setSearch] = useState('');
+  const [draft, setDraft] = useState<Draft>({});
+  const [isSaving, setIsSaving] = useState(false);
+
+  const filtered = useMemo(
+    () =>
+      (exercises ?? []).filter((e) =>
+        e.name.toLowerCase().includes(search.toLowerCase()),
+      ),
+    [exercises, search],
+  );
+
+  const changedCount = Object.keys(draft).length;
+
+  const updateDraft = (
+    exerciseId: string,
+    field: 'priority' | 'frequency',
+    value: number | string | null | undefined,
+  ) => {
+    setDraft((prev) => {
+      const current = prev[exerciseId] || {};
+      const updated = { ...current, [field]: value };
+      // Remove from draft if no actual changes compared to original
+      const original = exercises?.find((e) => e.id === exerciseId);
+      if (original) {
+        const hasChanges =
+          (updated.priority !== undefined &&
+            updated.priority !== original.priority) ||
+          (updated.frequency !== undefined &&
+            updated.frequency !== original.frequency);
+        if (!hasChanges) {
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
+          const { [exerciseId]: _, ...rest } = prev;
+          return rest;
+        }
+      }
+      return { ...prev, [exerciseId]: updated };
+    });
+  };
+
+  const handleSave = async () => {
+    const changedIds = Object.keys(draft);
+    if (changedIds.length === 0) {
+      toast.info('No changes to save');
+      return;
+    }
+
+    const updates = changedIds
+      .map((id) => {
+        const ex = exercises?.find((e) => e.id === id);
+        if (!ex) return null;
+        const d = draft[id];
+        return {
+          id,
+          priority: d.priority !== undefined ? d.priority : ex.priority,
+          frequency:
+            d.frequency !== undefined
+              ? d.frequency === ''
+                ? null
+                : d.frequency
+              : ex.frequency,
+        };
+      })
+      .filter((u) => u !== null);
+
+    setIsSaving(true);
+    try {
+      await apiClient.patch('/exercises/bulk/update', updates);
+      toast.success(`Updated ${updates.length} exercise(s)`);
+      setDraft({});
+      // Invalidate caches as per spec
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['exercises'] }),
+        queryClient.invalidateQueries({ queryKey: ['practice'] }),
+      ]);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Failed to save changes';
+      toast.error(message);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handleDiscard = () => {
+    setDraft({});
+    toast.info('Changes discarded');
+  };
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">Edit Exercises</h1>
+        <p className="text-sm text-muted-foreground">
+          Modify frequency and priority for multiple exercises. All changes are
+          saved together.
+        </p>
+      </div>
+
+      {isError && <p className="text-destructive">Failed to load exercises.</p>}
+
+      {!isError && (
+        <>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+            <div className="flex-1">
+              <label className="text-sm font-medium">Search exercises</label>
+              <Input
+                placeholder="Search..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="mt-1"
+              />
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={handleDiscard}
+                disabled={changedCount === 0 || isSaving}
+              >
+                Discard
+              </Button>
+              <Button
+                onClick={handleSave}
+                disabled={changedCount === 0 || isSaving}
+              >
+                {isSaving
+                  ? 'Saving...'
+                  : `Save ${changedCount} change${changedCount !== 1 ? 's' : ''}`}
+              </Button>
+            </div>
+          </div>
+
+          {isLoading ? (
+            <p>Loading exercises...</p>
+          ) : filtered.length === 0 ? (
+            <p className="text-muted-foreground">
+              {search
+                ? 'No exercises match your search.'
+                : 'No exercises found.'}
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {filtered.map((exercise) => {
+                const d = draft[exercise.id];
+                const priority =
+                  d?.priority !== undefined ? d.priority : exercise.priority;
+                const frequency =
+                  d?.frequency !== undefined ? d.frequency : exercise.frequency;
+                const hasChanges = exercise.id in draft;
+
+                return (
+                  <div
+                    key={exercise.id}
+                    className={`flex flex-col gap-3 rounded-lg border p-4 ${
+                      hasChanges ? 'border-primary/50 bg-primary/5' : ''
+                    }`}
+                  >
+                    <div className="flex flex-col gap-1">
+                      <p className="font-medium">{exercise.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {exercise.id}
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-3 sm:flex-row sm:gap-6">
+                      <div className="flex-1">
+                        <label className="text-sm font-medium">
+                          Priority (1-5)
+                        </label>
+                        <Input
+                          type="number"
+                          min="1"
+                          max="5"
+                          value={priority}
+                          onChange={(e) =>
+                            updateDraft(
+                              exercise.id,
+                              'priority',
+                              e.target.value
+                                ? parseInt(e.target.value)
+                                : exercise.priority,
+                            )
+                          }
+                          className="mt-1"
+                        />
+                      </div>
+                      <div className="flex-1">
+                        <label className="text-sm font-medium">Frequency</label>
+                        <Select
+                          value={frequency ?? ''}
+                          onValueChange={(value) =>
+                            updateDraft(
+                              exercise.id,
+                              'frequency',
+                              value === '' ? null : value,
+                            )
+                          }
+                        >
+                          <SelectTrigger className="mt-1">
+                            <SelectValue placeholder="Select frequency" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="">As needed</SelectItem>
+                            <SelectItem value="daily">Daily</SelectItem>
+                            <SelectItem value="every_other_day">
+                              Every other day
+                            </SelectItem>
+                            <SelectItem value="three_per_week">
+                              3x/week
+                            </SelectItem>
+                            <SelectItem value="two_per_week">
+                              2x/week
+                            </SelectItem>
+                            <SelectItem value="weekly">Once/week</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

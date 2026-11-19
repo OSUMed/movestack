@@ -16,6 +16,7 @@ import type { SupabaseUser } from '../auth/supabase-user.interface.js';
 import { ExercisesService } from './exercises.service.js';
 import {
   addExerciseMediaSchema,
+  bulkUpdateExercisesSchema,
   createExerciseSchema,
   listExercisesQuerySchema,
   updateExerciseSchema,
@@ -98,5 +99,14 @@ export class ExercisesController {
     @Param('mediaId', { schema: uuid }) mediaId: string,
   ) {
     return this.exercises.removeMedia(user.id, id, mediaId);
+  }
+
+  @Patch('bulk/update')
+  bulkUpdate(
+    @CurrentUser() user: SupabaseUser,
+    @Body({ schema: bulkUpdateExercisesSchema })
+    dto: z.infer<typeof bulkUpdateExercisesSchema>,
+  ) {
+    return this.exercises.bulkUpdate(user.id, dto);
   }
 }

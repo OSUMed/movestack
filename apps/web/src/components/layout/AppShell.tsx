@@ -5,6 +5,7 @@ import {
   Folder,
   LayoutGrid,
   LogOut,
+  Pencil,
   Settings,
   Users,
 } from 'lucide-react';
@@ -40,6 +41,7 @@ import { useAuthStore } from '@/stores/authStore';
 const NAV_ITEMS = [
   { href: '/today', label: 'Today', icon: Dumbbell },
   { href: '/exercises', label: 'Exercises', icon: Dumbbell },
+  { href: '/exercises/edit', label: 'Edit Exercises', icon: Pencil },
   { href: '/collections', label: 'Collections', icon: Folder },
   { href: '/workouts', label: 'Workouts', icon: LayoutGrid },
   { href: '/community', label: 'Community', icon: Users },

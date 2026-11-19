@@ -36,3 +36,15 @@ export const addExerciseMediaSchema = z.object({
   title: z.string().trim().max(200).nullable().optional(),
 });
 export type AddExerciseMediaDto = z.infer<typeof addExerciseMediaSchema>;
+
+export const bulkUpdateExerciseSchema = z.object({
+  id: z.string().uuid(),
+  priority: z.number().int().min(1).max(5).optional(),
+  frequency: frequencySchema.nullable().optional(),
+});
+export type BulkUpdateExerciseDto = z.infer<typeof bulkUpdateExerciseSchema>;
+
+export const bulkUpdateExercisesSchema = z
+  .array(bulkUpdateExerciseSchema)
+  .min(1);
+export type BulkUpdateExercisesDto = z.infer<typeof bulkUpdateExercisesSchema>;

@@ -4,6 +4,7 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { assertFound } from '../common/assert-found.js';
 import type {
   AddExerciseMediaDto,
+  BulkUpdateExercisesDto,
   CreateExerciseDto,
   ListExercisesQuery,
   UpdateExerciseDto,
@@ -97,5 +98,39 @@ export class ExercisesService {
       where: { id: mediaId, exerciseId },
     });
     assertFound(count > 0 ? true : null, 'Media not found');
+  }
+
+  async bulkUpdate(ownerId: string, updates: BulkUpdateExercisesDto) {
+    // Verify ownership of all exercises first.
+    const existing = await this.prisma.exercise.findMany({
+      where: {
+        id: { in: updates.map((u) => u.id) },
+        ownerId,
+      },
+      select: { id: true },
+    });
+    const existingIds = new Set(existing.map((e) => e.id));
+    const missingIds = updates
+      .map((u) => u.id)
+      .filter((id) => !existingIds.has(id));
+    if (missingIds.length > 0) {
+      throw new Error(
+        `Exercise(s) not found or not owned: ${missingIds.join(', ')}`,
+      );
+    }
+
+    // Atomically update all records in a transaction.
+    const results = await this.prisma.$transaction(
+      updates.map((update) =>
+        this.prisma.exercise.update({
+          where: { id: update.id },
+          data: {
+            priority: update.priority,
+            frequency: update.frequency,
+          },
+        }),
+      ),
+    );
+    return results;
   }
 }
