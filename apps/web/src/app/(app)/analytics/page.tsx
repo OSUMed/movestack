@@ -45,14 +45,14 @@ const PACE_ICON: Record<AnalyticsPace, typeof CheckCircle2> = {
   no_target: CircleDashed,
 };
 const PACE_COLOR: Record<AnalyticsPace, string> = {
-  good: 'text-emerald-600 dark:text-emerald-400',
-  behind: 'text-amber-600 dark:text-amber-400',
+  good: 'text-[#2a7a68] dark:text-[#8fd7c6]',
+  behind: 'text-[#c9674f] dark:text-[#f7a896]',
   no_target: 'text-muted-foreground',
 };
 
 function trendColor(delta: number) {
-  if (delta > 0) return 'text-emerald-600 dark:text-emerald-400';
-  if (delta < 0) return 'text-amber-600 dark:text-amber-400';
+  if (delta > 0) return 'text-[#2a7a68] dark:text-[#8fd7c6]';
+  if (delta < 0) return 'text-[#c9674f] dark:text-[#f7a896]';
   return 'text-muted-foreground';
 }
 
@@ -537,7 +537,7 @@ function ExerciseRow({ exercise: e }: { exercise: AnalyticsExercise }) {
           <motion.div
             className={cn(
               'h-full rounded-full',
-              fillPercent >= 100 ? 'bg-emerald-500' : 'bg-amber-500',
+              fillPercent >= 100 ? 'bg-achievement' : 'bg-primary',
             )}
             initial={false}
             animate={{ width: `${fillPercent}%` }}

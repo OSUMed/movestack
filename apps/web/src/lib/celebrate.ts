@@ -1,6 +1,11 @@
 import confetti from 'canvas-confetti';
 
-const COLORS = ['#21654f', '#2e8a6c', '#16a34a', '#86efac', '#f7f8f5'];
+// Coastal Night palette (see app/globals.css) - kept as literal hex since
+// canvas-confetti reads colors at call time, outside any CSS cascade.
+const COLORS = ['#8fd7c6', '#0e3a40', '#f6c97a', '#f7a896', '#f8f5ef'];
+// Gold-forward for the bigger 100%-of-day milestone, so that burst reads
+// distinctly warmer/richer than an ordinary per-exercise completion.
+const MILESTONE_COLORS = ['#f6c97a', '#f7a896', '#8fd7c6', '#0e3a40'];
 
 function reducedMotion() {
   return (
@@ -56,7 +61,7 @@ export function celebrateMilestone() {
     gravity: 1,
     ticks: 200,
     origin: { x: 0.5, y: 0.5 },
-    colors: COLORS,
+    colors: MILESTONE_COLORS,
     disableForReducedMotion: true,
   });
 }

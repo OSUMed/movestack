@@ -219,8 +219,10 @@ export function PlanLibraryLane({
         {view.kind === 'collection' && (
           <CollectionDetailView
             id={view.id}
+            days={days}
             selected={selected}
             onSelect={onSelect}
+            onSchedule={onSchedule}
           />
         )}
         {view.kind === 'workouts' && (
@@ -235,8 +237,10 @@ export function PlanLibraryLane({
         {view.kind === 'workout' && (
           <WorkoutDetailView
             id={view.id}
+            days={days}
             selected={selected}
             onSelect={onSelect}
+            onSchedule={onSchedule}
           />
         )}
         {view.kind === 'search' && (
@@ -345,19 +349,28 @@ function CollectionsListView({
 
 function CollectionDetailView({
   id,
+  days,
   selected,
   onSelect,
+  onSchedule,
 }: {
   id: string;
+  days: string[];
   selected: Selected | null;
   onSelect: (type: PlanTargetType, id: string) => void;
+  onSchedule: (
+    type: PlanTargetType,
+    id: string,
+    name: string,
+    date: string,
+  ) => void;
 }) {
   const { data, isLoading, isError } = useCollection(id);
   if (isLoading) return <RowSkeletons />;
   if (isError || !data)
     return <PlanEmptyState>Collection not found.</PlanEmptyState>;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-1.5">
       <div className="px-1 pb-1">
         <p className="text-sm font-semibold">{data.name}</p>
         {data.description && (
@@ -368,21 +381,20 @@ function CollectionDetailView({
         <PlanEmptyState>No exercises in this collection yet.</PlanEmptyState>
       )}
       {data.exercises?.map(({ exercise }) => (
-        <button
+        <DraggableRow
           key={exercise.id}
-          type="button"
-          onClick={() => onSelect('exercise', exercise.id)}
-          className="flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm hover:bg-accent/40"
-        >
-          <Dumbbell
-            className={
-              selected?.type === 'exercise' && selected.id === exercise.id
-                ? 'size-3.5 text-primary'
-                : 'size-3.5 text-muted-foreground'
-            }
-          />
-          <span className="truncate">{exercise.name}</span>
-        </button>
+          type="exercise"
+          id={exercise.id}
+          name={exercise.name}
+          days={days}
+          selected={
+            selected?.type === 'exercise' && selected.id === exercise.id
+          }
+          onSelect={() => onSelect('exercise', exercise.id)}
+          onSchedule={(date) =>
+            onSchedule('exercise', exercise.id, exercise.name, date)
+          }
+        />
       ))}
     </div>
   );
@@ -439,19 +451,28 @@ function WorkoutsListView({
 
 function WorkoutDetailView({
   id,
+  days,
   selected,
   onSelect,
+  onSchedule,
 }: {
   id: string;
+  days: string[];
   selected: Selected | null;
   onSelect: (type: PlanTargetType, id: string) => void;
+  onSchedule: (
+    type: PlanTargetType,
+    id: string,
+    name: string,
+    date: string,
+  ) => void;
 }) {
   const { data, isLoading, isError } = useWorkout(id);
   if (isLoading) return <RowSkeletons />;
   if (isError || !data)
     return <PlanEmptyState>Workout not found.</PlanEmptyState>;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-1.5">
       <div className="px-1 pb-1">
         <p className="text-sm font-semibold">{data.name}</p>
         {data.description && (
@@ -462,21 +483,20 @@ function WorkoutDetailView({
         <PlanEmptyState>No exercises in this workout yet.</PlanEmptyState>
       )}
       {data.exercises?.map(({ exercise }) => (
-        <button
+        <DraggableRow
           key={exercise.id}
-          type="button"
-          onClick={() => onSelect('exercise', exercise.id)}
-          className="flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-sm hover:bg-accent/40"
-        >
-          <Dumbbell
-            className={
-              selected?.type === 'exercise' && selected.id === exercise.id
-                ? 'size-3.5 text-primary'
-                : 'size-3.5 text-muted-foreground'
-            }
-          />
-          <span className="truncate">{exercise.name}</span>
-        </button>
+          type="exercise"
+          id={exercise.id}
+          name={exercise.name}
+          days={days}
+          selected={
+            selected?.type === 'exercise' && selected.id === exercise.id
+          }
+          onSelect={() => onSelect('exercise', exercise.id)}
+          onSchedule={(date) =>
+            onSchedule('exercise', exercise.id, exercise.name, date)
+          }
+        />
       ))}
     </div>
   );

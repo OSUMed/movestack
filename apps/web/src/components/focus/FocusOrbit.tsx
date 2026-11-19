@@ -54,11 +54,36 @@ export function FocusOrbit({
         className="absolute inset-0 rounded-full"
         style={{
           background:
-            'radial-gradient(circle, rgba(52,211,153,0.35) 0%, rgba(34,211,238,0.12) 55%, transparent 75%)',
+            'radial-gradient(circle, rgba(143,215,198,0.35) 0%, rgba(14,58,64,0.15) 55%, transparent 75%)',
         }}
         animate={{ opacity: reducedMotion ? 0.4 : glow * 0.8 }}
         transition={{ duration: 0.6, ease: 'easeOut' }}
       />
+      {/* A restrained warm glow that appears and stays once the session
+       * completes - "meaningful milestones" get sand gold, nothing else
+       * does, so it reads as distinct from the everyday seafoam ring. */}
+      <AnimatePresence>
+        {status === 'completed' && (
+          <motion.div
+            aria-hidden="true"
+            className="absolute inset-0 rounded-full"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(246,201,122,0.4) 0%, transparent 70%)',
+            }}
+            initial={
+              reducedMotion ? { opacity: 0.3 } : { opacity: 0, scale: 0.85 }
+            }
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0 }}
+            transition={
+              reducedMotion
+                ? { duration: 0.2 }
+                : { type: 'spring', stiffness: 160, damping: 16 }
+            }
+          />
+        )}
+      </AnimatePresence>
       <svg width={size} height={size} className="relative -rotate-0">
         <circle
           cx={size / 2}
@@ -76,8 +101,8 @@ export function FocusOrbit({
             x2="100%"
             y2="100%"
           >
-            <stop offset="0%" stopColor="#34d399" />
-            <stop offset="100%" stopColor="#22d3ee" />
+            <stop offset="0%" stopColor="#8fd7c6" />
+            <stop offset="100%" stopColor="#5fb8a6" />
           </linearGradient>
         </defs>
         <motion.circle
@@ -102,7 +127,7 @@ export function FocusOrbit({
             cx={dotX}
             cy={dotY}
             r={6}
-            fill="#a7f3d0"
+            fill={status === 'completed' ? '#f6c97a' : '#c9f0e6'}
             animate={{
               opacity: glow,
               scale: status === 'running' && !reducedMotion ? [1, 1.25, 1] : 1,
@@ -129,7 +154,7 @@ export function FocusOrbit({
               cy={size / 2}
               r={r}
               fill="none"
-              stroke="#a7f3d0"
+              stroke="#f6c97a"
               strokeWidth={2}
               initial={{ scale: 1, opacity: 0.8 }}
               animate={{ scale: 1.18, opacity: 0 }}

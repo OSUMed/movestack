@@ -531,7 +531,7 @@ export default function EditExercisesPage() {
                     animate={{ opacity: sleeping ? 0.6 : 1 }}
                     transition={{ duration: 0.25 }}
                     className={`flex flex-col gap-3 rounded-lg border p-4 transition-colors ${
-                      hasChanges ? 'border-amber-400/50 bg-amber-400/5' : ''
+                      hasChanges ? 'border-warm-accent/50 bg-warm-accent/5' : ''
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -547,7 +547,7 @@ export default function EditExercisesPage() {
                               initial={{ scale: 0, opacity: 0 }}
                               animate={{ scale: 1, opacity: 1 }}
                               exit={{ scale: 0, opacity: 0 }}
-                              className="size-1.5 shrink-0 rounded-full bg-amber-500"
+                              className="size-1.5 shrink-0 rounded-full bg-warm-accent"
                               aria-hidden
                             />
                           )}
@@ -564,7 +564,7 @@ export default function EditExercisesPage() {
                               initial={{ opacity: 0, scale: 0.8 }}
                               animate={{ opacity: 1, scale: 1 }}
                               exit={{ opacity: 0, scale: 0.8 }}
-                              className="rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400"
+                              className="rounded-full bg-warm-accent/15 px-2 py-0.5 text-xs font-medium text-[#c9674f] dark:text-[#f7a896]"
                             >
                               Unsaved
                             </motion.span>

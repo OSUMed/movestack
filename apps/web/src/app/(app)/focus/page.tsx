@@ -171,7 +171,7 @@ export default function FocusPage() {
       (id) => perExercise[id]?.completed,
     ).length;
     return (
-      <div className="-m-4 flex min-h-[70vh] flex-col items-center justify-center gap-6 rounded-none bg-[#101b1b] p-8 text-center text-white md:-m-6 md:rounded-2xl">
+      <div className="-m-4 flex min-h-[70vh] flex-col items-center justify-center gap-6 rounded-none bg-[radial-gradient(ellipse_at_top,#163c42_0%,#081e22_75%)] p-8 text-center text-white md:-m-6 md:rounded-2xl">
         <motion.div
           initial={{ opacity: 0, y: 12, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -188,13 +188,13 @@ export default function FocusPage() {
           </p>
           <div className="mt-2 flex gap-8 text-sm text-white/80">
             <div>
-              <p className="font-heading text-2xl font-semibold text-emerald-300">
+              <p className="font-heading text-2xl font-semibold text-[#f6c97a]">
                 {completedCount}
               </p>
               <p>completed</p>
             </div>
             <div>
-              <p className="font-heading text-2xl font-semibold text-emerald-300">
+              <p className="font-heading text-2xl font-semibold text-[#8fd7c6]">
                 {formatMs(totalFocusedMs())}
               </p>
               <p>focused time</p>
@@ -235,7 +235,7 @@ export default function FocusPage() {
           : 'Ready';
 
   return (
-    <div className="-m-4 flex min-h-[80vh] flex-col gap-6 rounded-none bg-[#101b1b] p-6 text-white md:-m-6 md:rounded-2xl md:p-10">
+    <div className="-m-4 flex min-h-[80vh] flex-col gap-6 rounded-none bg-[radial-gradient(ellipse_at_top,#163c42_0%,#081e22_75%)] p-6 text-white md:-m-6 md:rounded-2xl md:p-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-sm text-white/60">
@@ -322,7 +322,7 @@ export default function FocusPage() {
           onClick={() => setMode('stopwatch')}
           className={`rounded-full px-3 py-1 transition-colors ${
             mode === 'stopwatch'
-              ? 'bg-emerald-400/20 text-emerald-200'
+              ? 'bg-[#8fd7c6]/20 text-[#c9f0e6]'
               : 'text-white/50 hover:text-white/80'
           }`}
         >
@@ -333,7 +333,7 @@ export default function FocusPage() {
           onClick={() => setMode('countdown')}
           className={`rounded-full px-3 py-1 transition-colors ${
             mode === 'countdown'
-              ? 'bg-emerald-400/20 text-emerald-200'
+              ? 'bg-[#8fd7c6]/20 text-[#c9f0e6]'
               : 'text-white/50 hover:text-white/80'
           }`}
         >
@@ -350,7 +350,7 @@ export default function FocusPage() {
               onClick={() => setDurationMinutes(min)}
               className={`rounded-full px-3 py-1 transition-colors ${
                 durationMinutes === min
-                  ? 'bg-cyan-400/20 text-cyan-200'
+                  ? 'bg-[#f6c97a]/20 text-[#f6c97a]'
                   : 'text-white/50 hover:text-white/80'
               }`}
             >

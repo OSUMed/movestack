@@ -15,7 +15,7 @@ import { PlanDayMenu } from './PlanDayMenu';
 import { localDate } from '@/hooks/usePractice';
 import { cn } from '@/lib/utils';
 import type { PlanItem, PlanTargetType } from '@/lib/types';
-import type { Selected } from './PlanWorkspace';
+import type { Selected, WindowSize } from './PlanWorkspace';
 
 function parseDate(date: string) {
   const [y, m, d] = date.split('-').map(Number);
@@ -189,6 +189,8 @@ function DayColumn({
 
 export function PlanCalendar({
   days,
+  windowSize,
+  onWindowSizeChange,
   items,
   isLoading,
   isError,
@@ -201,6 +203,8 @@ export function PlanCalendar({
   onRemove,
 }: {
   days: string[];
+  windowSize: WindowSize;
+  onWindowSizeChange: (size: WindowSize) => void;
   items: PlanItem[];
   isLoading?: boolean;
   isError?: boolean;
@@ -213,34 +217,66 @@ export function PlanCalendar({
   onRemove: (itemId: string) => void;
 }) {
   const today = localDate();
+  const last = days.length - 1;
+  // 5 columns for the default window; 14 days wraps to 2 rows of 7 rather
+  // than 14 cramped columns.
+  const gridCols = windowSize === 14 ? 'grid-cols-7' : 'grid-cols-5';
 
   return (
     <div className="rounded-xl border bg-card p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-semibold text-muted-foreground">
           {days.length > 0 &&
-            `${parseDate(days[0]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${parseDate(days[4]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`}
+            `${parseDate(days[0]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} – ${parseDate(days[last]).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`}
         </h2>
-        <div className="flex items-center gap-1">
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label="Previous 5 days"
-            onClick={onPrev}
-          >
-            <ChevronLeft className="size-4" />
-          </Button>
-          <Button variant="outline" size="sm" onClick={onToday}>
-            <RotateCcw className="size-3.5" /> Today
-          </Button>
-          <Button
-            variant="outline"
-            size="icon-sm"
-            aria-label="Next 5 days"
-            onClick={onNext}
-          >
-            <ChevronRight className="size-4" />
-          </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-full border bg-muted/40 p-0.5">
+            <button
+              type="button"
+              onClick={() => onWindowSizeChange(5)}
+              className={cn(
+                'rounded-full px-3 py-1 text-xs font-medium transition-colors',
+                windowSize === 5
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              5 days
+            </button>
+            <button
+              type="button"
+              onClick={() => onWindowSizeChange(14)}
+              className={cn(
+                'rounded-full px-3 py-1 text-xs font-medium transition-colors',
+                windowSize === 14
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:text-foreground',
+              )}
+            >
+              2 weeks
+            </button>
+          </div>
+          <div className="flex items-center gap-1">
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label={`Previous ${windowSize} days`}
+              onClick={onPrev}
+            >
+              <ChevronLeft className="size-4" />
+            </Button>
+            <Button variant="outline" size="sm" onClick={onToday}>
+              <RotateCcw className="size-3.5" /> Today
+            </Button>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label={`Next ${windowSize} days`}
+              onClick={onNext}
+            >
+              <ChevronRight className="size-4" />
+            </Button>
+          </div>
         </div>
       </div>
       {isError && (
@@ -249,13 +285,13 @@ export function PlanCalendar({
         </p>
       )}
       {isLoading ? (
-        <div className="grid grid-cols-5 gap-2">
+        <div className={cn('grid gap-2', gridCols)}>
           {days.map((d) => (
             <Skeleton key={d} className="h-56 rounded-lg" />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-5 gap-2">
+        <div className={cn('grid gap-2', gridCols)}>
           {days.map((date) => (
             <DayColumn
               key={date}

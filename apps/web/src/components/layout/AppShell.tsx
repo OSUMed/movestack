@@ -37,6 +37,7 @@ import {
   SidebarProvider,
 } from '@/components/ui/sidebar';
 import { NavigationShortcuts } from './NavigationShortcuts';
+import { SidebarNightScene } from './SidebarNightScene';
 import { ThemeToggle } from './ThemeToggle';
 import { MobileNav } from './MobileNav';
 import { FloatingFocusBasket } from '@/components/focus/FloatingFocusBasket';
@@ -71,7 +72,7 @@ function NavIcon({
       whileHover={{ rotate: active ? 0 : [0, -8, 8, -4, 0] }}
       transition={{ duration: 0.4 }}
     >
-      <Icon className={active ? 'text-primary' : ''} />
+      <Icon className={active ? 'text-sidebar-primary-foreground' : ''} />
     </motion.span>
   );
 }
@@ -163,8 +164,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                           style={{ minHeight: 54 }}
                           className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 transition-colors duration-150 ${
                             active
-                              ? 'border border-primary/30 bg-primary/15 font-semibold text-primary'
-                              : ''
+                              ? 'bg-sidebar-primary font-semibold text-sidebar-primary-foreground shadow-sm'
+                              : 'text-sidebar-foreground/90'
                           }`}
                         >
                           <NavIcon icon={item.icon} active={active} />
@@ -178,6 +179,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
+        <SidebarNightScene />
         <SidebarFooter className="gap-1 px-1 pb-3">
           <SidebarMenu>
             <SidebarMenuItem>
