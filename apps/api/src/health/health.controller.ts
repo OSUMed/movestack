@@ -1,6 +1,9 @@
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { Public } from '@nestjs/authentication';
 import { HealthService } from './health.service.js';
 
+/** No auth: Render's health check and uptime monitors call these unauthenticated. */
+@Public()
 @Controller()
 export class HealthController {
   constructor(private readonly health: HealthService) {}

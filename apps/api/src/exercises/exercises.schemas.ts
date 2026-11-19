@@ -1,0 +1,32 @@
+import { z } from 'zod';
+
+export const visibilitySchema = z.enum(['private', 'unlisted', 'public']);
+
+/** Must stay a JSON object: matches the exercises_metadata_is_object_check DB constraint. */
+const metadataSchema = z.record(z.string(), z.unknown());
+
+export const createExerciseSchema = z.object({
+  name: z.string().trim().min(1).max(200),
+  description: z.string().trim().max(2000).nullable().optional(),
+  notes: z.string().trim().max(2000).nullable().optional(),
+  visibility: visibilitySchema.default('private'),
+  metadata: metadataSchema.default({}),
+});
+export type CreateExerciseDto = z.infer<typeof createExerciseSchema>;
+
+export const updateExerciseSchema = createExerciseSchema.partial();
+export type UpdateExerciseDto = z.infer<typeof updateExerciseSchema>;
+
+export const listExercisesQuerySchema = z.object({
+  /** Case-insensitive substring match on name. */
+  search: z.string().trim().min(1).max(200).optional(),
+  visibility: visibilitySchema.optional(),
+});
+export type ListExercisesQuery = z.infer<typeof listExercisesQuerySchema>;
+
+export const addExerciseMediaSchema = z.object({
+  provider: z.string().trim().min(1).max(50),
+  url: z.url().max(2000),
+  title: z.string().trim().max(200).nullable().optional(),
+});
+export type AddExerciseMediaDto = z.infer<typeof addExerciseMediaSchema>;

@@ -18,9 +18,12 @@
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:status": "prisma migrate status"
+    "db:status": "prisma migrate status",
+    "db:seed": "node prisma/seed.ts",
+    "db:local-setup": "docker exec -i movestack-postgres psql -U movestack -d movestack < prisma/local-auth-stub.sql && npm run db:deploy && docker exec -i movestack-postgres psql -U movestack -d movestack < prisma/local-grants.sql && npm run db:seed"
   },
   "dependencies": {
+    "@nestjs/authentication": "^0.1.6",
     "@nestjs/common": "^12.5.1",
     "@nestjs/config": "^12.1.1",
     "@nestjs/core": "^12.5.1",

@@ -3,8 +3,10 @@
 import CssBaseline from '@mui/material/CssBaseline';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { theme } from '@/theme';
+import { supabase } from '@/services/supabaseClient';
+import { useAuthStore } from '@/stores/authStore';
 
 export function Providers({ children }: { children: ReactNode }) {
   // One QueryClient per browser session, created once.
@@ -22,6 +24,23 @@ export function Providers({ children }: { children: ReactNode }) {
         },
       }),
   );
+
+  const setSession = useAuthStore((s) => s.setSession);
+  const setLoading = useAuthStore((s) => s.setLoading);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setLoading(false);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+    });
+    return () => subscription.unsubscribe();
+  }, [setSession, setLoading]);
 
   return (
     <QueryClientProvider client={queryClient}>

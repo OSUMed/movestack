@@ -1,3 +1,5 @@
+import { supabase } from './supabaseClient';
+
 /**
  * The single place the browser talks to the NestJS REST API.
  * Hooks call these functions through TanStack Query; components never fetch directly.
@@ -14,7 +16,7 @@ export class ApiError extends Error {
   }
 }
 
-type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 
 interface RequestOptions {
   body?: unknown;
@@ -30,11 +32,16 @@ async function request<T>(
     throw new ApiError('NEXT_PUBLIC_API_URL is not configured');
   }
 
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
   const response = await fetch(`${API_URL}${path}`, {
     method,
     signal,
     headers: {
       Accept: 'application/json',
+      ...(session && { Authorization: `Bearer ${session.access_token}` }),
       ...(body !== undefined && { 'Content-Type': 'application/json' }),
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
@@ -47,10 +54,25 @@ async function request<T>(
     );
   }
 
+  if (response.status === 204) {
+    return undefined as T;
+  }
   return (await response.json()) as T;
 }
 
 export const apiClient = {
   get: <T>(path: string, options?: Omit<RequestOptions, 'body'>) =>
     request<T>('GET', path, options),
+  post: <T>(
+    path: string,
+    body?: unknown,
+    options?: Omit<RequestOptions, 'body'>,
+  ) => request<T>('POST', path, { ...options, body }),
+  patch: <T>(
+    path: string,
+    body?: unknown,
+    options?: Omit<RequestOptions, 'body'>,
+  ) => request<T>('PATCH', path, { ...options, body }),
+  delete: <T>(path: string, options?: Omit<RequestOptions, 'body'>) =>
+    request<T>('DELETE', path, options),
 };
