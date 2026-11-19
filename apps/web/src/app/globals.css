@@ -5,74 +5,167 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* MoveStack brand overrides on top of the shadcn preset (Rhea/Zinc/Green):
-       forest green primary, warm off-white background. */
-  --background: #f7f8f5;
-  --foreground: oklch(0.141 0.005 285.823);
+  /* Coastal Night palette - the only hand-picked colors in the file.
+   * Semantic tokens below derive from these, so a future theme (Warm
+   * Forest, Mint & Lilac, ...) only needs to redefine this block and the
+   * derived values, never the components that consume the semantic
+   * tokens. No theme switcher yet - this is the one active theme. */
+  --palette-mist: #f8f5ef;
+  --palette-mist-deep: color-mix(in oklch, #f8f5ef, #0e3a40 6%);
+  --palette-teal-navy: #0e3a40;
+  --palette-teal-navy-deep: color-mix(in oklch, #0e3a40, black 25%);
+  --palette-teal-navy-light: color-mix(in oklch, #0e3a40, white 18%);
+  --palette-seafoam: #8fd7c6;
+  --palette-seafoam-deep: color-mix(in oklch, #8fd7c6, #0e3a40 35%);
+  --palette-sand-gold: #f6c97a;
+  --palette-sand-gold-deep: color-mix(in oklch, #f6c97a, #0e3a40 25%);
+  --palette-dusky-peach: #f7a896;
+
+  --background: var(--palette-mist);
+  --foreground: var(--palette-teal-navy);
   --card: #ffffff;
-  --card-foreground: oklch(0.141 0.005 285.823);
+  --card-foreground: var(--palette-teal-navy);
   --popover: #ffffff;
-  --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: #21654f;
-  --primary-foreground: oklch(0.982 0.018 155.826);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.21 0.006 285.885);
+  --popover-foreground: var(--palette-teal-navy);
+  --primary: var(--palette-seafoam);
+  /* Pale seafoam needs dark text, not white, to stay readable. */
+  --primary-foreground: var(--palette-teal-navy);
+  --secondary: var(--palette-mist-deep);
+  --secondary-foreground: var(--palette-teal-navy);
+  --muted: var(--palette-mist-deep);
+  --muted-foreground: color-mix(
+    in oklch,
+    var(--palette-teal-navy),
+    var(--palette-mist) 45%
+  );
+  --accent: color-mix(
+    in oklch,
+    var(--palette-seafoam),
+    var(--palette-mist) 70%
+  );
+  --accent-foreground: var(--palette-teal-navy);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
-  --chart-1: oklch(0.845 0.143 164.978);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.596 0.145 163.225);
-  --chart-4: oklch(0.508 0.118 165.612);
-  --chart-5: oklch(0.432 0.095 166.913);
+  --border: color-mix(in oklch, var(--palette-teal-navy), transparent 88%);
+  --input: color-mix(in oklch, var(--palette-teal-navy), transparent 85%);
+  --ring: color-mix(
+    in oklch,
+    var(--palette-seafoam),
+    var(--palette-teal-navy) 20%
+  );
+  /* Achievement/milestone role (Sand Gold) - beyond shadcn's default set,
+   * used by Today's 100% celebration and Analytics milestones. */
+  --achievement: var(--palette-sand-gold);
+  --achievement-foreground: var(--palette-teal-navy);
+  /* Atmospheric/decorative warmth (Dusky Peach) - not a text-bearing
+   * surface, used sparingly for lighting accents. */
+  --warm-accent: var(--palette-dusky-peach);
+  --chart-1: var(--palette-seafoam);
+  --chart-2: color-mix(
+    in oklch,
+    var(--palette-seafoam),
+    var(--palette-teal-navy) 25%
+  );
+  --chart-3: color-mix(
+    in oklch,
+    var(--palette-seafoam),
+    var(--palette-teal-navy) 50%
+  );
+  --chart-4: color-mix(
+    in oklch,
+    var(--palette-seafoam),
+    var(--palette-teal-navy) 70%
+  );
+  --chart-5: var(--palette-teal-navy);
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-primary: oklch(0.627 0.194 149.214);
-  --sidebar-primary-foreground: oklch(0.982 0.018 155.826);
-  --sidebar-accent: oklch(0.967 0.001 286.375);
-  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.705 0.015 286.067);
+  /* The sidebar is deep teal regardless of light/dark mode - identical
+   * values repeated in .dark below, deliberately not derived from
+   * --background so it stays visually distinct from it in dark mode too. */
+  --sidebar: var(--palette-teal-navy);
+  --sidebar-foreground: color-mix(in oklch, var(--palette-mist), white 6%);
+  --sidebar-primary: var(--palette-seafoam);
+  --sidebar-primary-foreground: var(--palette-teal-navy);
+  --sidebar-accent: color-mix(in oklch, var(--palette-teal-navy), white 14%);
+  --sidebar-accent-foreground: color-mix(
+    in oklch,
+    var(--palette-mist),
+    white 6%
+  );
+  --sidebar-border: color-mix(in oklch, var(--palette-teal-navy), white 20%);
+  --sidebar-ring: var(--palette-seafoam);
 }
 
 .dark {
-  --background: #151b18;
-  --foreground: oklch(0.985 0 0);
-  --card: #1c2420;
-  --card-foreground: oklch(0.985 0 0);
-  --popover: #1c2420;
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: #2e8a6c;
-  --primary-foreground: oklch(0.982 0.018 155.826);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.274 0.006 286.033);
-  --muted-foreground: oklch(0.705 0.015 286.067);
-  --accent: oklch(0.274 0.006 286.033);
-  --accent-foreground: oklch(0.985 0 0);
+  --palette-mist: #f8f5ef;
+  --palette-mist-deep: color-mix(in oklch, #f8f5ef, #0e3a40 6%);
+  --palette-teal-navy: #0e3a40;
+  --palette-teal-navy-deep: color-mix(in oklch, #0e3a40, black 25%);
+  --palette-teal-navy-light: color-mix(in oklch, #0e3a40, white 18%);
+  --palette-seafoam: #8fd7c6;
+  --palette-seafoam-deep: color-mix(in oklch, #8fd7c6, #0e3a40 35%);
+  --palette-sand-gold: #f6c97a;
+  --palette-sand-gold-deep: color-mix(in oklch, #f6c97a, #0e3a40 25%);
+  --palette-dusky-peach: #f7a896;
+
+  /* Deeper/blacker than the sidebar's teal navy, so the two stay visually
+   * distinct even though both are "dark". */
+  --background: color-mix(in oklch, var(--palette-teal-navy), black 45%);
+  --foreground: color-mix(in oklch, var(--palette-mist), white 4%);
+  --card: color-mix(in oklch, var(--palette-teal-navy), black 20%);
+  --card-foreground: color-mix(in oklch, var(--palette-mist), white 4%);
+  --popover: color-mix(in oklch, var(--palette-teal-navy), black 20%);
+  --popover-foreground: color-mix(in oklch, var(--palette-mist), white 4%);
+  --primary: var(--palette-seafoam);
+  --primary-foreground: var(--palette-teal-navy);
+  --secondary: color-mix(in oklch, var(--palette-teal-navy), black 10%);
+  --secondary-foreground: var(--palette-mist);
+  --muted: color-mix(in oklch, var(--palette-teal-navy), black 10%);
+  --muted-foreground: color-mix(
+    in oklch,
+    var(--palette-mist),
+    var(--palette-teal-navy) 35%
+  );
+  --accent: color-mix(
+    in oklch,
+    var(--palette-seafoam),
+    var(--palette-teal-navy) 70%
+  );
+  --accent-foreground: var(--palette-mist);
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.552 0.016 285.938);
-  --chart-1: oklch(0.845 0.143 164.978);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.596 0.145 163.225);
-  --chart-4: oklch(0.508 0.118 165.612);
-  --chart-5: oklch(0.432 0.095 166.913);
-  --sidebar: oklch(0.21 0.006 285.885);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.723 0.219 149.579);
-  --sidebar-primary-foreground: oklch(0.982 0.018 155.826);
-  --sidebar-accent: oklch(0.274 0.006 286.033);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.552 0.016 285.938);
+  --border: color-mix(in oklch, white, transparent 90%);
+  --input: color-mix(in oklch, white, transparent 85%);
+  --ring: var(--palette-seafoam);
+  --achievement: var(--palette-sand-gold);
+  --achievement-foreground: var(--palette-teal-navy);
+  --warm-accent: var(--palette-dusky-peach);
+  --chart-1: var(--palette-seafoam);
+  --chart-2: color-mix(
+    in oklch,
+    var(--palette-seafoam),
+    var(--palette-teal-navy) 25%
+  );
+  --chart-3: color-mix(
+    in oklch,
+    var(--palette-seafoam),
+    var(--palette-teal-navy) 50%
+  );
+  --chart-4: color-mix(
+    in oklch,
+    var(--palette-seafoam),
+    var(--palette-teal-navy) 70%
+  );
+  --chart-5: var(--palette-seafoam-deep);
+  --sidebar: var(--palette-teal-navy);
+  --sidebar-foreground: color-mix(in oklch, var(--palette-mist), white 6%);
+  --sidebar-primary: var(--palette-seafoam);
+  --sidebar-primary-foreground: var(--palette-teal-navy);
+  --sidebar-accent: color-mix(in oklch, var(--palette-teal-navy), white 14%);
+  --sidebar-accent-foreground: color-mix(
+    in oklch,
+    var(--palette-mist),
+    white 6%
+  );
+  --sidebar-border: color-mix(in oklch, var(--palette-teal-navy), white 20%);
+  --sidebar-ring: var(--palette-seafoam);
 }
 
 @theme inline {
@@ -109,6 +202,9 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+  --color-achievement-foreground: var(--achievement-foreground);
+  --color-achievement: var(--achievement);
+  --color-warm-accent: var(--warm-accent);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);

@@ -4,9 +4,11 @@ import {
   DndContext,
   DragOverlay,
   PointerSensor,
-  closestCenter,
+  pointerWithin,
+  rectIntersection,
   useSensor,
   useSensors,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
@@ -56,17 +58,27 @@ type DropPayload =
   | { kind: 'day'; date: string }
   | { kind: 'card'; itemId: string; date: string };
 
+export type WindowSize = 5 | 14;
+
 export function PlanWorkspace() {
   const [windowStart, setWindowStart] = useState(() => localDate());
+  const [windowSize, setWindowSize] = useState<WindowSize>(5);
   const [leftView, setLeftView] = useState<LeftView>({ kind: 'root' });
   const [selected, setSelected] = useState<Selected | null>(null);
   const [activeDrag, setActiveDrag] = useState<ActiveDragData | null>(null);
 
   const days = useMemo(
-    () => Array.from({ length: 5 }, (_, i) => addLocalDays(windowStart, i)),
-    [windowStart],
+    () =>
+      Array.from({ length: windowSize }, (_, i) =>
+        addLocalDays(windowStart, i),
+      ),
+    [windowStart, windowSize],
   );
-  const { data: items, isLoading, isError } = usePlan(days[0], days[4]);
+  const {
+    data: items,
+    isLoading,
+    isError,
+  } = usePlan(days[0], days[days.length - 1]);
 
   const createItem = useCreatePlanItem();
   const moveItem = useMovePlanItem();
@@ -77,9 +89,23 @@ export function PlanWorkspace() {
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
   );
 
-  // Shift+Left / Shift+Right move the 5-day window, only while Plan is
-  // mounted and focus isn't in an editable field - reuses the same guard
-  // NavigationShortcuts uses, so it can't fire inside inputs/dialogs.
+  // Resolve drop targets by where the pointer actually is (where you let
+  // go), not by comparing the dragged card's bounding-box center to each
+  // droppable's center - closestCenter's default behavior, which made the
+  // card's *center* decide the target even when you released near an edge.
+  // Falls back to rectIntersection on the rare frame where the pointer
+  // isn't exactly over anything (e.g. a few px gap between columns).
+  const collisionDetection: CollisionDetection = (args) => {
+    const pointerCollisions = pointerWithin(args);
+    return pointerCollisions.length > 0
+      ? pointerCollisions
+      : rectIntersection(args);
+  };
+
+  // Shift+Left / Shift+Right move the date window by its current size (5
+  // days or 2 weeks), only while Plan is mounted and focus isn't in an
+  // editable field - reuses the same guard NavigationShortcuts uses, so it
+  // can't fire inside inputs/dialogs.
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (!event.shiftKey || event.metaKey || event.ctrlKey || event.altKey)
@@ -88,12 +114,15 @@ export function PlanWorkspace() {
       if (ignoreShortcut(event)) return;
       event.preventDefault();
       setWindowStart((prev) =>
-        addLocalDays(prev, event.key === 'ArrowLeft' ? -5 : 5),
+        addLocalDays(
+          prev,
+          event.key === 'ArrowLeft' ? -windowSize : windowSize,
+        ),
       );
     }
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [windowSize]);
 
   function handleSchedule(
     type: PlanTargetType,
@@ -187,7 +216,7 @@ export function PlanWorkspace() {
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCenter}
+      collisionDetection={collisionDetection}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
       onDragCancel={() => setActiveDrag(null)}
@@ -206,12 +235,14 @@ export function PlanWorkspace() {
         </div>
         <PlanCalendar
           days={days}
+          windowSize={windowSize}
+          onWindowSizeChange={setWindowSize}
           items={items ?? []}
           isLoading={isLoading}
           isError={isError}
           selected={selected}
-          onPrev={() => setWindowStart((p) => addLocalDays(p, -5))}
-          onNext={() => setWindowStart((p) => addLocalDays(p, 5))}
+          onPrev={() => setWindowStart((p) => addLocalDays(p, -windowSize))}
+          onNext={() => setWindowStart((p) => addLocalDays(p, windowSize))}
           onToday={() => setWindowStart(localDate())}
           onSelect={(type, id) => setSelected({ type, id })}
           onMove={handleMove}

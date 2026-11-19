@@ -46,7 +46,7 @@ export function StarterGuideCard({
   }
 
   return (
-    <Card className="overflow-hidden border-emerald-500/20 bg-gradient-to-br from-emerald-500/5 via-transparent to-transparent">
+    <Card className="overflow-hidden border-achievement/30 bg-gradient-to-br from-achievement/10 via-transparent to-transparent">
       <CardHeader>
         <CardTitle className="font-heading text-lg">{guide.title}</CardTitle>
         <CardDescription>{guide.subtitle}</CardDescription>
@@ -66,16 +66,16 @@ export function StarterGuideCard({
           target="_blank"
           rel="noreferrer"
           whileTap={{ scale: 0.98 }}
-          className="flex items-start gap-3 rounded-lg border bg-background p-3 transition-colors hover:border-emerald-500/40 hover:bg-emerald-500/5"
+          className="flex items-start gap-3 rounded-lg border bg-background p-3 transition-colors hover:border-achievement/50 hover:bg-achievement/10"
         >
-          <ExternalLink className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          <ExternalLink className="mt-0.5 size-4 shrink-0 text-achievement-foreground/80" />
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium">{guide.featuredGuide.title}</p>
             <p className="text-xs text-muted-foreground">
               {guide.featuredGuide.provider} &middot;{' '}
               {guide.featuredGuide.description}
             </p>
-            <p className="mt-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+            <p className="mt-1 text-xs font-medium text-achievement-foreground">
               {guide.featuredGuide.label}
             </p>
           </div>

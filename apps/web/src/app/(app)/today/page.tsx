@@ -23,6 +23,7 @@ import {
   TodayProgress,
 } from '@/components/practice/MoveStackProgress';
 import { EmptyTodayIllustration } from '@/components/practice/EmptyToday';
+import { FocusHeroIllustration } from '@/components/focus/FocusHeroIllustration';
 import {
   celebrateCompletion,
   celebrateMilestone,
@@ -331,18 +332,26 @@ export default function TodayPage() {
       {basketIds.length > 0 && (
         <section
           aria-label="Selected to be in Focus"
-          className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-4"
+          className="space-y-3 overflow-hidden rounded-xl border border-primary/20 bg-primary/5 p-4"
         >
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-primary">
-              Selected to be in Focus
-            </h2>
-            <Link
-              href="/focus"
-              className="text-sm font-medium text-primary hover:underline"
-            >
-              Open Focus
-            </Link>
+          <div className="flex items-center gap-4">
+            <FocusHeroIllustration className="h-16 w-24 shrink-0 rounded-lg" />
+            <div className="flex flex-1 items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-primary">
+                  Selected to be in Focus
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  A calm, distraction-free session for these exercises.
+                </p>
+              </div>
+              <Link
+                href="/focus"
+                className="shrink-0 text-sm font-medium text-primary hover:underline"
+              >
+                Open Focus
+              </Link>
+            </div>
           </div>
           {focusExercises.isLoading && (
             <p className="text-sm text-muted-foreground">

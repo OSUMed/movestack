@@ -9,10 +9,10 @@ import {
 } from '@/hooks/usePractice';
 import type { Exercise } from '@/lib/types';
 
-/** Green/amber/neutral, per the brief - restrained, no extra icons. */
+/** Seafoam/peach/neutral, per the brief - restrained, no extra icons. */
 const STATUS_STYLE: Record<PracticeStatus, string> = {
-  on_track: 'text-emerald-700 dark:text-emerald-400',
-  needs_attention: 'text-amber-700 dark:text-amber-400',
+  on_track: 'text-[#2a7a68] dark:text-[#8fd7c6]',
+  needs_attention: 'text-[#c9674f] dark:text-[#f7a896]',
   no_target: 'text-muted-foreground',
   not_started: 'text-muted-foreground',
 };
@@ -47,7 +47,7 @@ export function PracticeControls({ exercise }: { exercise: Exercise }) {
         {stats?.dueToday && (
           <Badge
             variant="outline"
-            className="border-emerald-600/40 font-normal text-emerald-700 dark:text-emerald-400"
+            className="border-primary/40 font-normal text-[#2a7a68] dark:text-[#8fd7c6]"
           >
             Due today
           </Badge>

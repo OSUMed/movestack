@@ -54,8 +54,8 @@ const STATUS_FILTER_LABELS: Record<(typeof STATUS_FILTERS)[number], string> = {
   attention28: 'Needs attention - 28 days',
 };
 const STATUS_DOT: Record<PracticeStatus, string> = {
-  on_track: 'bg-emerald-500',
-  needs_attention: 'bg-amber-500',
+  on_track: 'bg-primary',
+  needs_attention: 'bg-warm-accent',
   no_target: 'bg-muted-foreground/40',
   not_started: 'bg-muted-foreground/40',
 };
@@ -88,11 +88,11 @@ function StarterGuideBanner() {
     <Collapsible
       open={open}
       onOpenChange={setOpen}
-      className="rounded-md border border-emerald-500/20 bg-emerald-500/5"
+      className="rounded-md border border-achievement/30 bg-achievement/10"
     >
       <CollapsibleTrigger
         render={<button type="button" />}
-        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium hover:bg-emerald-500/10"
+        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium hover:bg-achievement/15"
       >
         <ChevronRight
           className={cn(
@@ -105,7 +105,7 @@ function StarterGuideBanner() {
           Learn a movement. Try it. Make it your own.
         </span>
       </CollapsibleTrigger>
-      <CollapsibleContent className="border-t border-emerald-500/20 p-3 pt-3">
+      <CollapsibleContent className="border-t border-achievement/30 p-3 pt-3">
         <StarterGuideCard guide={guide} />
       </CollapsibleContent>
     </Collapsible>
@@ -545,23 +545,131 @@ function ExercisesPageContent() {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold">Exercises</h1>
-          <p className="text-sm text-muted-foreground">
-            Your personal exercise library
-          </p>
+      {/* Pinned to the top of the scrollable page so filters stay visible
+       * while scrolling a long exercise list. Extends edge-to-edge via
+       * negative margins that cancel AppShell's main padding, then
+       * reapplies that padding internally. */}
+      <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-4 border-b bg-background px-4 pt-4 pb-4 md:-mx-6 md:px-6 md:pt-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="font-heading text-2xl font-semibold">Exercises</h1>
+            <p className="text-sm text-muted-foreground">
+              Your personal exercise library
+            </p>
+          </div>
+          <Button
+            aria-expanded={quickAdd}
+            aria-controls="quick-add"
+            onClick={() => {
+              setQuickAddMounted(true);
+              setQuickAdd((v) => !v);
+            }}
+          >
+            <Plus /> {quickAdd ? 'Close Quick Add' : 'Add Exercise'}
+          </Button>
         </div>
-        <Button
-          aria-expanded={quickAdd}
-          aria-controls="quick-add"
-          onClick={() => {
-            setQuickAddMounted(true);
-            setQuickAdd((v) => !v);
-          }}
+
+        <div
+          data-tour="tour-exercises"
+          className="flex flex-wrap items-center gap-3"
         >
-          <Plus /> {quickAdd ? 'Close Quick Add' : 'Add Exercise'}
-        </Button>
+          <div className="relative max-w-xs flex-1">
+            <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search exercises..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="pl-8"
+            />
+          </div>
+          <Button
+            variant={selectMode ? 'secondary' : 'outline'}
+            size="sm"
+            onClick={() => {
+              setSelectMode((v) => !v);
+              setSelected([]);
+            }}
+          >
+            <ListChecks /> {selectMode ? 'Done selecting' : 'Select'}
+          </Button>
+        </div>
+
+        {collections.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setSelectedCollection(null)}
+              className={cn(
+                'rounded-full px-3 py-1 text-sm transition-colors',
+                selectedCollection === null
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-muted text-muted-foreground hover:bg-muted/80',
+              )}
+            >
+              All
+            </button>
+            {collections.map((coll) => (
+              <button
+                key={coll.id}
+                onClick={() =>
+                  setSelectedCollection((prev) =>
+                    prev === coll.id ? null : coll.id,
+                  )
+                }
+                className={cn(
+                  'rounded-full px-3 py-1 text-sm transition-colors',
+                  selectedCollection === coll.id
+                    ? 'bg-primary text-primary-foreground'
+                    : 'bg-muted text-muted-foreground hover:bg-muted/80',
+                )}
+              >
+                {coll.name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="text-sm">
+            Status{' '}
+            <select
+              className="rounded border bg-background p-2"
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(e.target.value as typeof statusFilter)
+              }
+            >
+              {STATUS_FILTERS.map((f) => (
+                <option key={f} value={f}>
+                  {STATUS_FILTER_LABELS[f]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm">
+            Sort{' '}
+            <select
+              className="rounded border bg-background p-2"
+              value={sort}
+              onChange={(e) => setSort(e.target.value)}
+            >
+              <option value="priority">Priority</option>
+              <option value="behind14">Most behind target (14 days)</option>
+              <option value="target">Below weekly target</option>
+              <option value="recent">Most recently practiced</option>
+              <option value="least">Least recently practiced</option>
+              <option value="name">Name</option>
+            </select>
+          </label>
+          {selectMode && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setSelected(allFilteredIds)}
+            >
+              Select all filtered
+            </Button>
+          )}
+        </div>
       </div>
 
       <StarterGuideBanner />
@@ -586,108 +694,6 @@ function ExercisesPageContent() {
               );
             }}
           />
-        )}
-      </div>
-
-      <div
-        data-tour="tour-exercises"
-        className="flex flex-wrap items-center gap-3"
-      >
-        <div className="relative max-w-xs flex-1">
-          <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search exercises..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="pl-8"
-          />
-        </div>
-        <Button
-          variant={selectMode ? 'secondary' : 'outline'}
-          size="sm"
-          onClick={() => {
-            setSelectMode((v) => !v);
-            setSelected([]);
-          }}
-        >
-          <ListChecks /> {selectMode ? 'Done selecting' : 'Select'}
-        </Button>
-      </div>
-
-      {collections.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => setSelectedCollection(null)}
-            className={cn(
-              'rounded-full px-3 py-1 text-sm transition-colors',
-              selectedCollection === null
-                ? 'bg-primary text-primary-foreground'
-                : 'bg-muted text-muted-foreground hover:bg-muted/80',
-            )}
-          >
-            All
-          </button>
-          {collections.map((coll) => (
-            <button
-              key={coll.id}
-              onClick={() =>
-                setSelectedCollection((prev) =>
-                  prev === coll.id ? null : coll.id,
-                )
-              }
-              className={cn(
-                'rounded-full px-3 py-1 text-sm transition-colors',
-                selectedCollection === coll.id
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-muted-foreground hover:bg-muted/80',
-              )}
-            >
-              {coll.name}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="text-sm">
-          Status{' '}
-          <select
-            className="rounded border bg-background p-2"
-            value={statusFilter}
-            onChange={(e) =>
-              setStatusFilter(e.target.value as typeof statusFilter)
-            }
-          >
-            {STATUS_FILTERS.map((f) => (
-              <option key={f} value={f}>
-                {STATUS_FILTER_LABELS[f]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="text-sm">
-          Sort{' '}
-          <select
-            className="rounded border bg-background p-2"
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-          >
-            <option value="priority">Priority</option>
-            <option value="behind14">Most behind target (14 days)</option>
-            <option value="target">Below weekly target</option>
-            <option value="recent">Most recently practiced</option>
-            <option value="least">Least recently practiced</option>
-            <option value="name">Name</option>
-          </select>
-        </label>
-        {selectMode && (
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setSelected(allFilteredIds)}
-          >
-            Select all filtered
-          </Button>
         )}
       </div>
 

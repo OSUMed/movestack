@@ -94,9 +94,9 @@ export default function OnboardingPage() {
                 whileTap={{ scale: 0.98 }}
                 disabled={importStarterLibrary.isPending}
                 onClick={() => void handleStarterLibrary()}
-                className="flex items-start gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4 text-left transition-colors hover:bg-emerald-500/10 disabled:opacity-60"
+                className="flex items-start gap-3 rounded-xl border border-achievement/40 bg-achievement/10 p-4 text-left transition-colors hover:bg-achievement/15 disabled:opacity-60"
               >
-                <Sparkles className="mt-0.5 size-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <Sparkles className="mt-0.5 size-5 shrink-0 text-achievement-foreground/80" />
                 <div>
                   <p className="font-medium">
                     {importStarterLibrary.isPending
@@ -147,7 +147,7 @@ export default function OnboardingPage() {
             transition={{ type: 'spring', stiffness: 300, damping: 24 }}
             className="flex flex-col gap-4"
           >
-            <Card className="border-emerald-500/30 bg-emerald-500/5">
+            <Card className="border-achievement/40 bg-achievement/10">
               <CardContent className="flex flex-col items-center gap-2 py-6 text-center">
                 <motion.div
                   initial={reduced ? undefined : { scale: 0 }}
@@ -159,7 +159,7 @@ export default function OnboardingPage() {
                     delay: 0.1,
                   }}
                 >
-                  <CheckCircle2 className="size-10 text-emerald-600 dark:text-emerald-400" />
+                  <CheckCircle2 className="size-10 text-achievement-foreground/80" />
                 </motion.div>
                 <h1 className="font-heading text-xl font-semibold">
                   {justImported
