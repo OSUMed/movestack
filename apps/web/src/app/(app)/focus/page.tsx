@@ -58,6 +58,26 @@ export default function FocusPage() {
     elapsedRef.current = timer.elapsedMs;
   }, [timer.elapsedMs]);
 
+  // No resume-across-navigation support by design: leaving this page (to
+  // Today, Exercises, anywhere) while a session is active ends it and
+  // empties the basket, so there's never a stale session the floating
+  // basket has no way back into. The ref mirrors sessionActive so this
+  // unmount-only cleanup reads its latest value rather than a stale one
+  // captured at mount.
+  const sessionActiveRef = useRef(sessionActive);
+  useEffect(() => {
+    sessionActiveRef.current = sessionActive;
+  }, [sessionActive]);
+  useEffect(() => {
+    return () => {
+      if (sessionActiveRef.current) {
+        endSession();
+        clearBasket();
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Committing + resetting on exercise change: the cleanup (declared here)
   // closes over the *previous* currentExerciseId, and reads elapsedRef at
   // cleanup time (always current, unlike a captured elapsedMs value) to
