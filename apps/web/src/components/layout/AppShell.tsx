@@ -41,6 +41,7 @@ import { MobileNav } from './MobileNav';
 import { FloatingFocusBasket } from '@/components/focus/FloatingFocusBasket';
 import { supabase } from '@/services/supabaseClient';
 import { useAuthStore } from '@/stores/authStore';
+import { useOnboardingStatus } from '@/hooks/useOnboarding';
 import { activeNavHref } from '@/lib/utils';
 
 const NAV_ITEMS = [
@@ -73,15 +74,33 @@ function NavIcon({
 
 /** Redirects to /login if there's no session; renders nothing while deciding. */
 export function AppShell({ children }: { children: ReactNode }) {
-  const { session, loading } = useAuthStore();
+  const { session, loading, onboardingDismissed } = useAuthStore();
   const router = useRouter();
   const pathname = usePathname();
+  const { data: onboarding, isLoading: onboardingLoading } =
+    useOnboardingStatus();
+  const shouldShowOnboarding =
+    !!onboarding?.onboardingVisible && !onboardingDismissed;
 
   useEffect(() => {
     if (!loading && !session) router.replace('/login');
   }, [loading, session, router]);
 
-  if (loading || !session) return null;
+  // Routed into the opt-in Starter Library flow before seeing the rest of
+  // the app whenever onboardingVisible is true - true by default for new
+  // accounts, and re-settable any time from Settings regardless of whether
+  // onboarding was already completed, so it can be brought back on demand.
+  // `onboardingDismissed` (reset on every sign-in/reload) lets the user
+  // click through it once and then navigate normally for the rest of this
+  // session, instead of being bounced back on every route change.
+  useEffect(() => {
+    if (session && shouldShowOnboarding) {
+      router.replace('/onboarding');
+    }
+  }, [session, shouldShowOnboarding, router]);
+
+  if (loading || !session || onboardingLoading || shouldShowOnboarding)
+    return null;
 
   const initial = session.user.email?.[0]?.toUpperCase() ?? '?';
   const activeHref = activeNavHref(

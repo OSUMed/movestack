@@ -123,6 +123,37 @@ function ExerciseDetailContent() {
         </div>
       )}
 
+      {metadata.sourceUrl && (
+        <a
+          href={metadata.sourceUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="flex items-start gap-3 rounded-md border p-3 transition-colors hover:border-emerald-500/40 hover:bg-emerald-500/5"
+        >
+          <ExternalLink className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+              Learn from source
+            </p>
+            {metadata.sourceTitle && (
+              <p className="truncate text-sm font-medium">
+                {metadata.sourceTitle}
+              </p>
+            )}
+            {metadata.sourceProvider && (
+              <p className="text-xs text-muted-foreground">
+                {metadata.sourceProvider}
+              </p>
+            )}
+            {metadata.sourceCaveat && (
+              <p className="mt-1 text-xs text-muted-foreground italic">
+                {metadata.sourceCaveat}
+              </p>
+            )}
+          </div>
+        </a>
+      )}
+
       {exercise.description && (
         <div>
           <h2 className="mb-1 font-medium">Description</h2>

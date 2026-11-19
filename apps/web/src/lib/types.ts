@@ -14,6 +14,13 @@ export interface ExerciseMetadata {
     reps?: number;
     duration_seconds?: number;
   };
+  /** Educational resource link (e.g. from the Starter Library import) -
+   * never an exact tutorial unless sourceCaveat is null. */
+  sourceUrl?: string;
+  sourceProvider?: string;
+  sourceTitle?: string;
+  sourceScope?: string;
+  sourceCaveat?: string | null;
   [key: string]: unknown;
 }
 

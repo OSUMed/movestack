@@ -22,9 +22,11 @@ import {
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { QuickAddExercise } from '@/components/exercises/QuickAddExercise';
+import { StarterGuideCard } from '@/components/onboarding/StarterGuideCard';
 import { ExerciseAdherenceBar } from '@/components/practice/MoveStackProgress';
 import { celebrateCompletion, originFromEvent } from '@/lib/celebrate';
 import { useExercises } from '@/hooks/useExercises';
+import { useOnboardingStatus, useStarterGuide } from '@/hooks/useOnboarding';
 import {
   FREQUENCY_LABELS,
   usePractice,
@@ -65,6 +67,41 @@ function secondaryLine(stats: PracticeStats | undefined): string {
   else if (stats.status14 === 'on_track') parts.push('On track');
   else if (stats.status14 === 'not_started') parts.push('Not started');
   return parts.join(' · ');
+}
+
+function StarterGuideBanner() {
+  const { data: onboarding } = useOnboardingStatus();
+  const { data: guide } = useStarterGuide();
+  const [open, setOpen] = useState(false);
+
+  if (!onboarding?.starterLibrarySeeded || !guide) return null;
+
+  return (
+    <Collapsible
+      open={open}
+      onOpenChange={setOpen}
+      className="rounded-md border border-emerald-500/20 bg-emerald-500/5"
+    >
+      <CollapsibleTrigger
+        render={<button type="button" />}
+        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm font-medium hover:bg-emerald-500/10"
+      >
+        <ChevronRight
+          className={cn(
+            'size-4 shrink-0 text-muted-foreground transition-transform',
+            open && 'rotate-90',
+          )}
+        />
+        Starter Guide
+        <span className="font-normal text-muted-foreground">
+          Learn a movement. Try it. Make it your own.
+        </span>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="border-t border-emerald-500/20 p-3 pt-3">
+        <StarterGuideCard guide={guide} />
+      </CollapsibleContent>
+    </Collapsible>
+  );
 }
 
 export default function ExercisesPage() {
@@ -494,6 +531,8 @@ export default function ExercisesPage() {
           <Plus /> {quickAdd ? 'Close Quick Add' : 'Add Exercise'}
         </Button>
       </div>
+
+      <StarterGuideBanner />
 
       <div>
         {quickAddMounted && (

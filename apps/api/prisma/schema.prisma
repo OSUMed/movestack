@@ -29,6 +29,17 @@ model Profile {
   id          String   @id @db.Uuid
   displayName String   @map("display_name")
   avatarUrl   String?  @map("avatar_url")
+  /// Null = onboarding not finished (new user). Set either by skipping to an
+  /// empty library or by importing the starter library - see docs/schema.md.
+  onboardingCompletedAt DateTime? @map("onboarding_completed_at") @db.Timestamptz(6)
+  /// Null = starter library not imported. Guards idempotent/concurrent
+  /// POST /onboarding/starter-library requests - see onboarding.service.ts.
+  starterLibrarySeededAt DateTime? @map("starter_library_seeded_at") @db.Timestamptz(6)
+  /// Whether the onboarding screen keeps reappearing on sign-in regardless
+  /// of completion - a Settings-page toggle, independent of
+  /// onboardingCompletedAt/starterLibrarySeededAt (which track the user's
+  /// actual choice and stay idempotent either way).
+  onboardingVisible Boolean @default(true) @map("onboarding_visible")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 

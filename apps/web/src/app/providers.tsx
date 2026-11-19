@@ -27,6 +27,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
   const setSession = useAuthStore((s) => s.setSession);
   const setLoading = useAuthStore((s) => s.setLoading);
+  const setOnboardingDismissed = useAuthStore((s) => s.setOnboardingDismissed);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -37,11 +38,14 @@ export function Providers({ children }: { children: ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT') queryClient.clear();
+      if (event === 'SIGNED_OUT') {
+        queryClient.clear();
+        setOnboardingDismissed(false);
+      }
       setSession(session);
     });
     return () => subscription.unsubscribe();
-  }, [setSession, setLoading, queryClient]);
+  }, [setSession, setLoading, setOnboardingDismissed, queryClient]);
 
   return (
     <QueryClientProvider client={queryClient}>

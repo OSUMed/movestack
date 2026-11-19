@@ -9,6 +9,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { ExercisesModule } from './exercises/exercises.module.js';
 import { CollectionsModule } from './collections/collections.module.js';
 import { WorkoutsModule } from './workouts/workouts.module.js';
+import { OnboardingModule } from './onboarding/onboarding.module.js';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { WorkoutsModule } from './workouts/workouts.module.js';
     CollectionsModule,
     WorkoutsModule,
     PracticeModule,
+    OnboardingModule,
   ],
 })
 export class AppModule {}
