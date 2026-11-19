@@ -215,7 +215,7 @@ function TodayRow({
   );
 }
 export default function TodayPage() {
-  const [date, setDate] = useState(localDate);
+  const date = localDate();
   const reducedMotion = useReducedMotion();
   const p = usePractice(date);
   const exercises = useExercises();
@@ -342,23 +342,6 @@ export default function TodayPage() {
       {rows.length > 0 && (
         <p className="-mt-2 text-sm text-muted-foreground">
           <AnimatedNumber value={completedCount} />/{rows.length} completed
-        </p>
-      )}
-      <label className="flex items-center gap-2 text-sm">
-        Schedule date
-        <Input
-          className="w-auto"
-          type="date"
-          value={date}
-          onChange={(e) => {
-            if (e.target.value) setDate(e.target.value);
-          }}
-        />
-      </label>
-      {date !== localDate() && (
-        <p className="text-sm">
-          Viewing another date. Completing an exercise records the actual time
-          now.
         </p>
       )}
       {(p.today.isError || p.stats.isError) && (

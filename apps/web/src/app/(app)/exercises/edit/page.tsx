@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useMemo, useRef, useState, useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Minus, Plus } from 'lucide-react';
+import { Check, Minus, Plus, Search, X } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,12 +18,24 @@ import { apiClient } from '@/services/apiClient';
 import { toast } from 'sonner';
 import { useQueryClient } from '@tanstack/react-query';
 
-type Draft = {
-  [exerciseId: string]: {
-    priority?: number;
-    frequency?: string | null;
-  };
-};
+interface DraftEntry {
+  priority?: number;
+  frequency?: string | null;
+  /** The exercise's complete desired collection membership once touched -
+   * a mix of real collection ids and tempIds from `newCollections`. */
+  collectionIds?: string[];
+}
+type Draft = Record<string, DraftEntry>;
+interface NewCollectionDraft {
+  tempId: string;
+  name: string;
+}
+
+function sameIdSet(a: string[], b: string[]) {
+  if (a.length !== b.length) return false;
+  const setB = new Set(b);
+  return a.every((x) => setB.has(x));
+}
 
 /** Tactile +/- stepper for priority, with a spring "pop" when the value changes. */
 function PriorityStepper({
@@ -75,18 +87,149 @@ function PriorityStepper({
   );
 }
 
+/** Notion-tag-style inline picker: search existing collections (and other
+ * in-progress new-collection drafts), or create a new one. No modal, no
+ * network request - everything stays in the local draft until Save. */
+function CollectionPicker({
+  exerciseName,
+  options,
+  onSelect,
+  onCreate,
+  onClose,
+}: {
+  exerciseName: string;
+  options: { id: string; name: string }[];
+  onSelect: (id: string) => void;
+  onCreate: (name: string) => void;
+  onClose: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [mode, setMode] = useState<'list' | 'create'>('list');
+  const [createName, setCreateName] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, [mode]);
+
+  const matches = options.filter((o) =>
+    o.name.toLowerCase().includes(query.trim().toLowerCase()),
+  );
+
+  function startCreate() {
+    setCreateName(query.trim());
+    setMode('create');
+  }
+
+  return (
+    <motion.div
+      initial={{ height: 0, opacity: 0 }}
+      animate={{ height: 'auto', opacity: 1 }}
+      exit={{ height: 0, opacity: 0 }}
+      transition={{ type: 'spring', stiffness: 400, damping: 36 }}
+      style={{ overflow: 'hidden' }}
+      className="mt-2 w-full max-w-sm rounded-lg border bg-popover shadow-sm"
+    >
+      {mode === 'list' ? (
+        <div className="p-2">
+          <div className="relative">
+            <Search className="absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <input
+              ref={inputRef}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search collections..."
+              aria-label={`Search collections for ${exerciseName}`}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.stopPropagation();
+                  onClose();
+                } else if (e.key === 'Enter' && matches.length > 0) {
+                  onSelect(matches[0].id);
+                }
+              }}
+              className="h-8 w-full rounded-md border bg-background pl-7 text-sm outline-none focus:ring-2 focus:ring-ring"
+            />
+          </div>
+          <div className="mt-1 max-h-40 overflow-y-auto">
+            {matches.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                onClick={() => onSelect(o.id)}
+                className="flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent"
+              >
+                {o.name}
+              </button>
+            ))}
+            {matches.length === 0 && (
+              <p className="px-2 py-1.5 text-sm text-muted-foreground">
+                No matching collections.
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={startCreate}
+            className="mt-1 flex w-full items-center gap-1 rounded-md px-2 py-1.5 text-left text-sm font-medium text-primary hover:bg-primary/5"
+          >
+            <Plus className="size-3.5" /> Create new collection
+          </button>
+        </div>
+      ) : (
+        <div className="p-2">
+          <label className="px-1 text-xs font-medium text-muted-foreground">
+            New collection name
+          </label>
+          <input
+            ref={inputRef}
+            value={createName}
+            onChange={(e) => setCreateName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.stopPropagation();
+                onClose();
+              } else if (e.key === 'Enter' && createName.trim()) {
+                onCreate(createName.trim());
+              }
+            }}
+            className="mt-1 h-8 w-full rounded-md border bg-background px-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+          />
+          <div className="mt-2 flex justify-end gap-2">
+            <Button size="sm" variant="ghost" onClick={() => setMode('list')}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              disabled={!createName.trim()}
+              onClick={() => onCreate(createName.trim())}
+            >
+              Create
+            </Button>
+          </div>
+        </div>
+      )}
+    </motion.div>
+  );
+}
+
 export default function EditExercisesPage() {
   const { data: exercises, isLoading, isError } = useExercises();
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<Draft>({});
+  const [newCollections, setNewCollections] = useState<NewCollectionDraft[]>(
+    [],
+  );
+  const [openPickerId, setOpenPickerId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [justSaved, setJustSaved] = useState(false);
   const [selectedCollection, setSelectedCollection] = useState<string | null>(
     null,
   );
 
-  const collections = useMemo(() => {
+  const existingCollections = useMemo(() => {
     const collMap = new Map<string, string>();
     (exercises ?? []).forEach((e) => {
       e.collectionExercises?.forEach(({ collection }) => {
@@ -97,6 +240,20 @@ export default function EditExercisesPage() {
       .map(([id, name]) => ({ id, name }))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [exercises]);
+
+  // Every collection the picker can offer: persisted ones plus whatever's
+  // been created inline this session, regardless of which card created it.
+  const allCollectionOptions = useMemo(
+    () => [
+      ...existingCollections,
+      ...newCollections.map((c) => ({ id: c.tempId, name: c.name })),
+    ],
+    [existingCollections, newCollections],
+  );
+  const nameById = useMemo(
+    () => new Map(allCollectionOptions.map((c) => [c.id, c.name])),
+    [allCollectionOptions],
+  );
 
   const filtered = useMemo(
     () =>
@@ -115,31 +272,94 @@ export default function EditExercisesPage() {
 
   const changedCount = Object.keys(draft).length;
 
-  const updateDraft = (
+  function originalCollectionIds(exerciseId: string) {
+    const ex = exercises?.find((e) => e.id === exerciseId);
+    return (ex?.collectionExercises ?? []).map((ce) => ce.collection.id);
+  }
+
+  function currentCollectionIds(exerciseId: string) {
+    const d = draft[exerciseId];
+    return d?.collectionIds ?? originalCollectionIds(exerciseId);
+  }
+
+  /** Drops an exercise from the draft if its fields now match the original
+   * again, and prunes any newly-created collection no longer referenced by
+   * any exercise's current draft. */
+  function pruneDraft(nextDraft: Draft) {
+    const result: Draft = {};
+    for (const [id, entry] of Object.entries(nextDraft)) {
+      const original = exercises?.find((e) => e.id === id);
+      if (!original) continue;
+      const priorityChanged =
+        entry.priority !== undefined && entry.priority !== original.priority;
+      const frequencyChanged =
+        entry.frequency !== undefined && entry.frequency !== original.frequency;
+      const collectionsChanged =
+        entry.collectionIds !== undefined &&
+        !sameIdSet(entry.collectionIds, originalCollectionIds(id));
+      if (priorityChanged || frequencyChanged || collectionsChanged) {
+        result[id] = entry;
+      }
+    }
+    setNewCollections((prevNew) => {
+      const referenced = new Set<string>();
+      for (const entry of Object.values(result)) {
+        entry.collectionIds?.forEach((cid) => referenced.add(cid));
+      }
+      return prevNew.filter((c) => referenced.has(c.tempId));
+    });
+    return result;
+  }
+
+  const updateField = (
     exerciseId: string,
     field: 'priority' | 'frequency',
     value: number | string | null | undefined,
   ) => {
     setDraft((prev) => {
       const current = prev[exerciseId] || {};
-      const updated = { ...current, [field]: value };
-      // Remove from draft if no actual changes compared to original
-      const original = exercises?.find((e) => e.id === exerciseId);
-      if (original) {
-        const hasChanges =
-          (updated.priority !== undefined &&
-            updated.priority !== original.priority) ||
-          (updated.frequency !== undefined &&
-            updated.frequency !== original.frequency);
-        if (!hasChanges) {
-          // eslint-disable-next-line @typescript-eslint/no-unused-vars
-          const { [exerciseId]: _, ...rest } = prev;
-          return rest;
-        }
-      }
-      return { ...prev, [exerciseId]: updated };
+      const next = { ...prev, [exerciseId]: { ...current, [field]: value } };
+      return pruneDraft(next);
     });
   };
+
+  const updateCollections = (exerciseId: string, nextIds: string[]) => {
+    setDraft((prev) => {
+      const current = prev[exerciseId] || {};
+      const next = {
+        ...prev,
+        [exerciseId]: { ...current, collectionIds: nextIds },
+      };
+      return pruneDraft(next);
+    });
+  };
+
+  function addCollection(exerciseId: string, collectionId: string) {
+    const current = currentCollectionIds(exerciseId);
+    if (current.includes(collectionId)) {
+      setOpenPickerId(null);
+      return;
+    }
+    updateCollections(exerciseId, [...current, collectionId]);
+    setOpenPickerId(null);
+  }
+
+  function createCollection(exerciseId: string, name: string) {
+    const tempId = `temp-${crypto.randomUUID()}`;
+    setNewCollections((prev) => [...prev, { tempId, name }]);
+    updateCollections(exerciseId, [
+      ...currentCollectionIds(exerciseId),
+      tempId,
+    ]);
+    setOpenPickerId(null);
+  }
+
+  function removeCollection(exerciseId: string, collectionId: string) {
+    updateCollections(
+      exerciseId,
+      currentCollectionIds(exerciseId).filter((id) => id !== collectionId),
+    );
+  }
 
   const handleSave = async () => {
     const changedIds = Object.keys(draft);
@@ -153,29 +373,53 @@ export default function EditExercisesPage() {
         const ex = exercises?.find((e) => e.id === id);
         if (!ex) return null;
         const d = draft[id];
-        return {
-          id,
-          priority: d.priority !== undefined ? d.priority : ex.priority,
-          frequency:
-            d.frequency !== undefined
-              ? d.frequency === ''
-                ? null
-                : d.frequency
-              : ex.frequency,
-        };
+        const payload: {
+          id: string;
+          priority?: number;
+          frequency?: string | null;
+          collectionIds?: string[];
+        } = { id };
+        if (d.priority !== undefined && d.priority !== ex.priority) {
+          payload.priority = d.priority;
+        }
+        if (d.frequency !== undefined && d.frequency !== ex.frequency) {
+          payload.frequency = d.frequency === '' ? null : d.frequency;
+        }
+        if (
+          d.collectionIds !== undefined &&
+          !sameIdSet(d.collectionIds, originalCollectionIds(id))
+        ) {
+          payload.collectionIds = d.collectionIds;
+        }
+        return payload;
       })
       .filter((u) => u !== null);
 
+    const referencedTempIds = new Set(
+      updates.flatMap((u) => u.collectionIds ?? []),
+    );
+    const newCollectionsToSend = newCollections.filter((c) =>
+      referencedTempIds.has(c.tempId),
+    );
+
     setIsSaving(true);
     try {
-      await apiClient.patch('/exercises/bulk/update', updates);
-      toast.success(`Updated ${updates.length} exercise(s)`);
+      await apiClient.patch('/exercises/bulk/update', {
+        newCollections: newCollectionsToSend.map((c) => ({
+          tempId: c.tempId,
+          name: c.name,
+        })),
+        updates,
+      });
+      setJustSaved(true);
       setDraft({});
-      // Invalidate caches as per spec
+      setNewCollections([]);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['exercises'] }),
         queryClient.invalidateQueries({ queryKey: ['practice'] }),
+        queryClient.invalidateQueries({ queryKey: ['collections'] }),
       ]);
+      window.setTimeout(() => setJustSaved(false), 1600);
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Failed to save changes';
@@ -187,16 +431,30 @@ export default function EditExercisesPage() {
 
   const handleDiscard = () => {
     setDraft({});
+    setNewCollections([]);
+    setOpenPickerId(null);
     toast.info('Changes discarded');
   };
+
+  // Warn before an accidental tab close/navigation with real unsaved work.
+  useEffect(() => {
+    function onBeforeUnload(e: BeforeUnloadEvent) {
+      if (changedCount > 0) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    }
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [changedCount]);
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Edit Exercises</h1>
         <p className="text-sm text-muted-foreground">
-          Modify frequency and priority for multiple exercises. All changes are
-          saved together.
+          Modify frequency, priority, and collections for multiple exercises.
+          All changes are saved together.
         </p>
       </div>
 
@@ -225,16 +483,44 @@ export default function EditExercisesPage() {
                 </Button>
                 <Button
                   onClick={handleSave}
-                  disabled={changedCount === 0 || isSaving}
+                  disabled={changedCount === 0 || isSaving || justSaved}
+                  className="min-w-32"
                 >
-                  {isSaving
-                    ? 'Saving...'
-                    : `Save ${changedCount} change${changedCount !== 1 ? 's' : ''}`}
+                  <AnimatePresence mode="wait" initial={false}>
+                    {justSaved ? (
+                      <motion.span
+                        key="saved"
+                        initial={{ opacity: 0, scale: 0.8 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="flex items-center gap-1.5"
+                      >
+                        <motion.span
+                          initial={{ scale: 0.4 }}
+                          animate={{ scale: 1 }}
+                          transition={{
+                            type: 'spring',
+                            stiffness: 500,
+                            damping: 18,
+                          }}
+                        >
+                          <Check className="size-4" />
+                        </motion.span>
+                        Saved
+                      </motion.span>
+                    ) : (
+                      <motion.span key="save">
+                        {isSaving
+                          ? 'Saving...'
+                          : `Save ${changedCount} change${changedCount !== 1 ? 's' : ''}`}
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
                 </Button>
               </div>
             </div>
 
-            {collections.length > 0 && (
+            {existingCollections.length > 0 && (
               <div className="flex flex-wrap gap-2">
                 <button
                   onClick={() => setSelectedCollection(null)}
@@ -246,7 +532,7 @@ export default function EditExercisesPage() {
                 >
                   All
                 </button>
-                {collections.map((coll) => (
+                {existingCollections.map((coll) => (
                   <button
                     key={coll.id}
                     onClick={() => setSelectedCollection(coll.id)}
@@ -280,13 +566,18 @@ export default function EditExercisesPage() {
                 const frequency =
                   d?.frequency !== undefined ? d.frequency : exercise.frequency;
                 const hasChanges = exercise.id in draft;
+                const currentIds = currentCollectionIds(exercise.id);
+                const pickerOpen = openPickerId === exercise.id;
+                const pickerOptions = allCollectionOptions.filter(
+                  (o) => !currentIds.includes(o.id),
+                );
 
                 return (
                   <motion.div
                     key={exercise.id}
                     layout
                     className={`flex flex-col gap-3 rounded-lg border p-4 transition-colors ${
-                      hasChanges ? 'border-primary/50 bg-primary/5' : ''
+                      hasChanges ? 'border-amber-400/50 bg-amber-400/5' : ''
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -294,8 +585,19 @@ export default function EditExercisesPage() {
                         href={`/exercises/detail?id=${exercise.id}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="font-medium hover:underline"
+                        className="flex items-center gap-1.5 font-medium hover:underline"
                       >
+                        <AnimatePresence>
+                          {hasChanges && (
+                            <motion.span
+                              initial={{ scale: 0, opacity: 0 }}
+                              animate={{ scale: 1, opacity: 1 }}
+                              exit={{ scale: 0, opacity: 0 }}
+                              className="size-1.5 shrink-0 rounded-full bg-amber-500"
+                              aria-hidden
+                            />
+                          )}
+                        </AnimatePresence>
                         {exercise.name}
                       </Link>
                       <AnimatePresence>
@@ -304,7 +606,7 @@ export default function EditExercisesPage() {
                             initial={{ opacity: 0, scale: 0.8 }}
                             animate={{ opacity: 1, scale: 1 }}
                             exit={{ opacity: 0, scale: 0.8 }}
-                            className="shrink-0 rounded-full bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary"
+                            className="shrink-0 rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400"
                           >
                             Unsaved
                           </motion.span>
@@ -321,7 +623,7 @@ export default function EditExercisesPage() {
                           <PriorityStepper
                             value={priority}
                             onChange={(next) =>
-                              updateDraft(exercise.id, 'priority', next)
+                              updateField(exercise.id, 'priority', next)
                             }
                           />
                         </div>
@@ -331,7 +633,7 @@ export default function EditExercisesPage() {
                         <Select
                           value={frequency ?? ''}
                           onValueChange={(value) =>
-                            updateDraft(
+                            updateField(
                               exercise.id,
                               'frequency',
                               value === '' ? null : value,
@@ -357,6 +659,74 @@ export default function EditExercisesPage() {
                           </SelectContent>
                         </Select>
                       </div>
+                    </div>
+
+                    <div>
+                      <label className="text-sm font-medium">Collections</label>
+                      <motion.div
+                        layout
+                        className="mt-1.5 flex flex-wrap items-center gap-1.5"
+                      >
+                        <AnimatePresence initial={false}>
+                          {currentIds.map((id) => (
+                            <motion.span
+                              key={id}
+                              layout
+                              initial={{ opacity: 0, scale: 0.85 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              exit={{ opacity: 0, scale: 0.8 }}
+                              transition={{
+                                type: 'spring',
+                                stiffness: 500,
+                                damping: 32,
+                              }}
+                              className="flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs font-medium"
+                            >
+                              {nameById.get(id) ?? id}
+                              <motion.button
+                                type="button"
+                                whileTap={{ scale: 0.8 }}
+                                aria-label={`Remove ${nameById.get(id) ?? 'collection'}`}
+                                onClick={() =>
+                                  removeCollection(exercise.id, id)
+                                }
+                                className="rounded-full p-0.5 text-muted-foreground hover:bg-background hover:text-foreground"
+                              >
+                                <X className="size-3" />
+                              </motion.button>
+                            </motion.span>
+                          ))}
+                        </AnimatePresence>
+                        <motion.button
+                          layout
+                          type="button"
+                          whileTap={{ scale: 0.92 }}
+                          onClick={() =>
+                            setOpenPickerId(pickerOpen ? null : exercise.id)
+                          }
+                          className="rounded-full border border-dashed px-2.5 py-1 text-xs font-medium text-muted-foreground hover:bg-accent"
+                        >
+                          + Add
+                        </motion.button>
+                        {currentIds.length === 0 && (
+                          <span className="text-xs text-muted-foreground">
+                            Not in any collection yet
+                          </span>
+                        )}
+                      </motion.div>
+                      <AnimatePresence>
+                        {pickerOpen && (
+                          <CollectionPicker
+                            exerciseName={exercise.name}
+                            options={pickerOptions}
+                            onSelect={(id) => addCollection(exercise.id, id)}
+                            onCreate={(name) =>
+                              createCollection(exercise.id, name)
+                            }
+                            onClose={() => setOpenPickerId(null)}
+                          />
+                        )}
+                      </AnimatePresence>
                     </div>
                   </motion.div>
                 );

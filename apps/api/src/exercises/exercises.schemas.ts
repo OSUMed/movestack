@@ -37,14 +37,28 @@ export const addExerciseMediaSchema = z.object({
 });
 export type AddExerciseMediaDto = z.infer<typeof addExerciseMediaSchema>;
 
+/** A collection definition the client hasn't persisted yet - `tempId` is a
+ * client-generated placeholder referenced from `updates[].collectionIds`
+ * until this request resolves it to a real collection row. */
+export const bulkNewCollectionSchema = z.object({
+  tempId: z.string().trim().min(1).max(100),
+  name: z.string().trim().min(1).max(200),
+});
+export type BulkNewCollectionDto = z.infer<typeof bulkNewCollectionSchema>;
+
 export const bulkUpdateExerciseSchema = z.object({
   id: z.string().uuid(),
   priority: z.number().int().min(1).max(5).optional(),
   frequency: frequencySchema.nullable().optional(),
+  /** The exercise's complete desired collection membership - a mix of real
+   * collection UUIDs and/or `tempId`s from `newCollections`. Omitted means
+   * "don't touch memberships"; `[]` means "remove from every collection". */
+  collectionIds: z.array(z.string().trim().min(1).max(100)).max(100).optional(),
 });
 export type BulkUpdateExerciseDto = z.infer<typeof bulkUpdateExerciseSchema>;
 
-export const bulkUpdateExercisesSchema = z
-  .array(bulkUpdateExerciseSchema)
-  .min(1);
+export const bulkUpdateExercisesSchema = z.object({
+  newCollections: z.array(bulkNewCollectionSchema).max(50).default([]),
+  updates: z.array(bulkUpdateExerciseSchema).min(1).max(500),
+});
 export type BulkUpdateExercisesDto = z.infer<typeof bulkUpdateExercisesSchema>;

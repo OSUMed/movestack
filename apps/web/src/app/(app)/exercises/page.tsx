@@ -234,7 +234,13 @@ export default function ExercisesPage() {
     [filteredBase],
   );
 
+  // Shift merges the anchor-to-here range into the existing selection;
+  // otherwise this toggles just the one id. That's the whole rule both for
+  // the explicit checkboxes in Select mode and for Cmd/Ctrl(+Shift)+click
+  // on the exercise link while just browsing - entering Select mode on
+  // first use is the only thing that differs between those two triggers.
   function toggleSelect(id: string, shift: boolean) {
+    if (!selectMode) setSelectMode(true);
     const start = visibleOrder.indexOf(anchor.current ?? ''),
       end = visibleOrder.indexOf(id);
     const ids =
@@ -267,6 +273,7 @@ export default function ExercisesPage() {
         setSelected(allFilteredIds);
       } else if (e.key === 'Escape' && selected.length > 0) {
         setSelected([]);
+        setSelectMode(false);
       }
     }
     window.addEventListener('keydown', onKeyDown);
@@ -363,6 +370,16 @@ export default function ExercisesPage() {
           <motion.div whileTap={{ scale: 0.995 }} className="flex-1">
             <Link
               href={`/exercises/detail?id=${exercise.id}`}
+              onClick={(e) => {
+                // Modifier-key selection without leaving the page: Cmd/Ctrl
+                // toggles this row, Shift extends the range from the
+                // anchor, and Cmd/Ctrl+Shift does both (merges the range in
+                // rather than replacing). A plain click still navigates.
+                if (e.metaKey || e.ctrlKey || e.shiftKey) {
+                  e.preventDefault();
+                  toggleSelect(exercise.id, e.shiftKey);
+                }
+              }}
               className={cn(rowClass, 'flex-1')}
             >
               {content}

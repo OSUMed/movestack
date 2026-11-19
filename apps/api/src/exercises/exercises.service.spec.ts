@@ -130,3 +130,163 @@ describe('ExercisesService (ownership)', () => {
     });
   });
 });
+
+describe('ExercisesService.bulkUpdate (Edit Exercises bulk save)', () => {
+  let prisma: PrismaService;
+  let service: ExercisesService;
+  let aliceId: string;
+  let bobId: string;
+  let a: string, b: string, existingCollectionId: string;
+
+  beforeAll(async () => {
+    prisma = createTestPrisma();
+    service = new ExercisesService(prisma);
+    aliceId = await createTestUser(prisma, 'alice-bulk@test.local');
+    bobId = await createTestUser(prisma, 'bob-bulk@test.local');
+  });
+
+  afterAll(async () => {
+    await deleteTestUser(prisma, 'alice-bulk@test.local');
+    await deleteTestUser(prisma, 'bob-bulk@test.local');
+    await prisma.$disconnect();
+  });
+
+  beforeEach(async () => {
+    a = (
+      await prisma.exercise.create({ data: { ownerId: aliceId, name: 'A' } })
+    ).id;
+    b = (
+      await prisma.exercise.create({ data: { ownerId: aliceId, name: 'B' } })
+    ).id;
+    existingCollectionId = (
+      await prisma.collection.create({
+        data: { ownerId: aliceId, name: 'Existing' },
+      })
+    ).id;
+  });
+
+  afterEach(async () => {
+    await prisma.collectionExercise.deleteMany({
+      where: { exerciseId: { in: [a, b] } },
+    });
+    await prisma.exercise.deleteMany({ where: { id: { in: [a, b] } } });
+    await prisma.collection.deleteMany({ where: { ownerId: aliceId } });
+  });
+
+  it('updates priority/frequency and replaces collection membership atomically', async () => {
+    await prisma.collectionExercise.create({
+      data: { collectionId: existingCollectionId, exerciseId: a, position: 0 },
+    });
+    await service.bulkUpdate(aliceId, {
+      newCollections: [],
+      updates: [
+        { id: a, priority: 2, collectionIds: [] }, // removes the one membership
+        { id: b, frequency: 'daily' },
+      ],
+    });
+    const exA = await prisma.exercise.findUnique({ where: { id: a } });
+    const exB = await prisma.exercise.findUnique({ where: { id: b } });
+    expect(exA?.priority).toBe(2);
+    expect(exB?.frequency).toBe('daily');
+    expect(
+      await prisma.collectionExercise.count({ where: { exerciseId: a } }),
+    ).toBe(0);
+  });
+
+  it('creates a new collection inline, resolves its tempId, and assigns it to multiple exercises', async () => {
+    const result = await service.bulkUpdate(aliceId, {
+      newCollections: [{ tempId: 'temp-1', name: 'Shoulder Mobility' }],
+      updates: [
+        { id: a, collectionIds: ['temp-1'] },
+        { id: b, collectionIds: ['temp-1', existingCollectionId] },
+      ],
+    });
+    expect(result.createdCollections).toHaveLength(1);
+    const realId = result.createdCollections[0].id;
+    const created = await prisma.collection.findUnique({
+      where: { id: realId },
+    });
+    expect(created?.name).toBe('Shoulder Mobility');
+    const linksA = await prisma.collectionExercise.findMany({
+      where: { exerciseId: a },
+    });
+    expect(linksA.map((l) => l.collectionId)).toEqual([realId]);
+    const linksB = await prisma.collectionExercise.findMany({
+      where: { exerciseId: b },
+    });
+    expect(linksB.map((l) => l.collectionId).sort()).toEqual(
+      [realId, existingCollectionId].sort(),
+    );
+  });
+
+  it('never persists a new collection that ends up referenced by nothing', async () => {
+    const result = await service.bulkUpdate(aliceId, {
+      newCollections: [{ tempId: 'temp-orphan', name: 'Orphan' }],
+      updates: [{ id: a, priority: 1 }], // doesn't reference temp-orphan
+    });
+    expect(result.createdCollections).toHaveLength(0);
+    expect(
+      await prisma.collection.findFirst({ where: { name: 'Orphan' } }),
+    ).toBeNull();
+  });
+
+  it('rejects an unauthorized exercise or collection id and makes no changes', async () => {
+    const bobExercise = await prisma.exercise.create({
+      data: { ownerId: bobId, name: 'Bobs' },
+    });
+    const bobCollection = await prisma.collection.create({
+      data: { ownerId: bobId, name: 'Bobs Collection' },
+    });
+
+    await expect(
+      service.bulkUpdate(aliceId, {
+        newCollections: [],
+        updates: [{ id: bobExercise.id, priority: 1 }],
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    await expect(
+      service.bulkUpdate(aliceId, {
+        newCollections: [],
+        updates: [{ id: a, collectionIds: [bobCollection.id] }],
+      }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+
+    // Untouched by the rejected attempt.
+    const exA = await prisma.exercise.findUnique({ where: { id: a } });
+    expect(exA?.priority).toBe(3); // the model default
+
+    await prisma.exercise.delete({ where: { id: bobExercise.id } });
+    await prisma.collection.delete({ where: { id: bobCollection.id } });
+  });
+
+  it('rejects duplicate new-collection names and tempIds', async () => {
+    await expect(
+      service.bulkUpdate(aliceId, {
+        newCollections: [
+          { tempId: 'temp-1', name: 'Same Name' },
+          { tempId: 'temp-2', name: 'same name' },
+        ],
+        updates: [{ id: a, collectionIds: ['temp-1', 'temp-2'] }],
+      }),
+    ).rejects.toThrow('Duplicate new collection name');
+  });
+
+  it('removing an exercise from a collection only removes the relationship', async () => {
+    await prisma.collectionExercise.create({
+      data: { collectionId: existingCollectionId, exerciseId: a, position: 0 },
+    });
+    await service.bulkUpdate(aliceId, {
+      newCollections: [],
+      updates: [{ id: a, collectionIds: [] }],
+    });
+    expect(
+      await prisma.exercise.findUnique({ where: { id: a } }),
+    ).not.toBeNull();
+    expect(
+      await prisma.collection.findUnique({
+        where: { id: existingCollectionId },
+      }),
+    ).not.toBeNull();
+  });
+});
