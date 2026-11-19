@@ -50,6 +50,14 @@ model Exercise {
   notes       String?
   targetPerWeek Int @default(0) @map("target_per_week")
   priority Int @default(3)
+  /// One of FREQUENCY_CONFIG's keys in scheduling.util.ts (daily,
+  /// every_other_day, three_per_week, two_per_week, weekly, as_needed).
+  /// Null means "not chosen yet" - due/adherence falls back to a value
+  /// derived from targetPerWeek. See docs/schema.md.
+  frequency String?
+  /// Set once, by trigger, on an exercise's first practice_logs row.
+  /// Never reset by later log deletions - see docs/schema.md.
+  trackingStartedAt DateTime? @map("tracking_started_at") @db.Timestamptz(6)
   practiceLogs PracticeLog[]
   todayItems TodayItem[]
   visibility  String   @default("private")

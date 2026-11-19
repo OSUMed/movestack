@@ -29,6 +29,8 @@ export interface ExerciseMedia {
 export interface Exercise {
   priority: number;
   targetPerWeek: number;
+  /** Null when not explicitly set - see PracticeStats.frequency for the display/calc fallback. */
+  frequency: string | null;
   collectionExercises?: { collection: { id: string; name: string } }[];
   id: string;
   ownerId: string;

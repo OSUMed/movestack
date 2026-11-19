@@ -23,6 +23,7 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { useCreateExercise, useUpdateExercise } from '@/hooks/useExercises';
+import { FREQUENCY_LABELS, type Frequency } from '@/hooks/usePractice';
 import { apiClient } from '@/services/apiClient';
 import type { Exercise } from '@/lib/types';
 
@@ -77,6 +78,7 @@ function ExerciseFormFields({
   const [videoUrl, setVideoUrl] = useState('');
   const [priority, setPriority] = useState(exercise?.priority ?? 3);
   const [targetPerWeek, setTarget] = useState(exercise?.targetPerWeek ?? 0);
+  const [frequency, setFrequency] = useState(exercise?.frequency ?? '');
 
   const create = useCreateExercise();
   const update = useUpdateExercise(exercise?.id ?? '');
@@ -92,6 +94,7 @@ function ExerciseFormFields({
     const input = {
       priority,
       targetPerWeek,
+      frequency: (frequency || null) as Frequency | null,
       name,
       description: description || null,
       notes: notes || null,
@@ -216,6 +219,24 @@ function ExerciseFormFields({
             />
           </div>
         }
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="ex-frequency">Frequency</Label>
+          <Select
+            value={frequency}
+            onValueChange={(v) => setFrequency(v ?? '')}
+          >
+            <SelectTrigger id="ex-frequency">
+              <SelectValue placeholder="Auto (from target per week)" />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(FREQUENCY_LABELS).map(([value, label]) => (
+                <SelectItem key={value} value={value}>
+                  {label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         <div className="grid grid-cols-2 gap-3">
           <Label>
             Priority (1–5)

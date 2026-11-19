@@ -116,3 +116,45 @@ it('validates dates without rollover and rejects invalid timezones', () => {
       .success,
   ).toBe(false);
 });
+it('sets tracking_started_at on first completion and never resets it, even after undo', async () => {
+  const c = (
+    await prisma.exercise.create({
+      data: { ownerId: owner, name: 'C', frequency: 'daily' },
+    })
+  ).id;
+
+  const before = (await service.stats(owner, '2026-11-18', 'UTC')).find(
+    (s) => s.exerciseId === c,
+  );
+  expect(before).toMatchObject({ status14: 'not_started', dueToday: true });
+
+  const [log] = await service.complete(owner, [c], randomUUID());
+  const afterComplete = (await service.stats(owner, '2026-11-18', 'UTC')).find(
+    (s) => s.exerciseId === c,
+  );
+  expect(afterComplete?.trackingStartedDate).not.toBeNull();
+  expect(afterComplete?.status14).not.toBe('not_started');
+
+  await service.undo(owner, log.id);
+  const afterUndo = (await service.stats(owner, '2026-11-18', 'UTC')).find(
+    (s) => s.exerciseId === c,
+  );
+  // Tracking start persists even though the only log that established it is gone.
+  expect(afterUndo?.trackingStartedDate).toEqual(
+    afterComplete?.trackingStartedDate,
+  );
+
+  await prisma.exercise.delete({ where: { id: c } });
+});
+it('derives a frequency from targetPerWeek when none is set explicitly', async () => {
+  const d = (
+    await prisma.exercise.create({
+      data: { ownerId: owner, name: 'D', targetPerWeek: 7, frequency: null },
+    })
+  ).id;
+  const stats = (await service.stats(owner, '2026-11-18', 'UTC')).find(
+    (s) => s.exerciseId === d,
+  );
+  expect(stats?.frequency).toBe('daily');
+  await prisma.exercise.delete({ where: { id: d } });
+});

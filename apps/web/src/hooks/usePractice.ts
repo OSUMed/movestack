@@ -7,14 +7,48 @@ export interface PracticeLog {
   exerciseId: string;
   performedAt: string;
 }
+export type Frequency =
+  | 'daily'
+  | 'every_other_day'
+  | 'three_per_week'
+  | 'two_per_week'
+  | 'weekly'
+  | 'as_needed';
+export type PracticeStatus =
+  'on_track' | 'needs_attention' | 'no_target' | 'not_started';
+
 export interface PracticeStats {
   exerciseId: string;
+  priority: number;
+  targetPerWeek: number;
+  /** The exercise's own setting, or a fallback derived from targetPerWeek - see the backend's scheduling.util.ts. */
+  frequency: Frequency;
+  trackingStartedDate: string | null;
+  lastCompletedDate: string | null;
   count14: number;
   count28: number;
+  /** Distinct practice DAYS, not raw completion count - what adherence is measured against. */
+  days14: number;
+  days28: number;
   weekCount: number;
+  dueToday: boolean;
+  /** null when there's no target to measure (as_needed, or tracking not started yet). */
+  expected14: number | null;
+  expected28: number | null;
+  status14: PracticeStatus;
+  status28: PracticeStatus;
   latest: string | null;
   todayLogs: Pick<PracticeLog, 'id' | 'performedAt'>[];
 }
+
+export const FREQUENCY_LABELS: Record<Frequency, string> = {
+  daily: 'Daily',
+  every_other_day: 'Every other day',
+  three_per_week: '3x/week',
+  two_per_week: '2x/week',
+  weekly: 'Once/week',
+  as_needed: 'As needed',
+};
 export interface TodayItem {
   id: string;
   exerciseId: string;

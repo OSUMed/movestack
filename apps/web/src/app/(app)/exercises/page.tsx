@@ -16,6 +16,13 @@ import { PracticeControls } from '@/components/practice/PracticeControls';
 import { toast } from 'sonner';
 
 const FILTERS = ['all', 'beginner', 'intermediate', 'advanced'] as const;
+const STATUS_FILTERS = ['all', 'due', 'attention14', 'attention28'] as const;
+const STATUS_FILTER_LABELS: Record<(typeof STATUS_FILTERS)[number], string> = {
+  all: 'All exercises',
+  due: 'Due today',
+  attention14: 'Needs attention - 14 days',
+  attention28: 'Needs attention - 28 days',
+};
 
 export default function ExercisesPage() {
   const practice = usePractice();
@@ -25,12 +32,23 @@ export default function ExercisesPage() {
   const [search, setSearch] = useState('');
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
+  const [statusFilter, setStatusFilter] =
+    useState<(typeof STATUS_FILTERS)[number]>('all');
   const { data, isLoading, isError } = useExercises(search || undefined);
 
   const filtered = useMemo(
     () =>
       (data ?? [])
         .filter((ex) => filter === 'all' || ex.metadata.difficulty === filter)
+        .filter((ex) => {
+          if (statusFilter === 'all') return true;
+          const s = practice.stats.data?.find((s) => s.exerciseId === ex.id);
+          if (!s) return false;
+          if (statusFilter === 'due') return s.dueToday;
+          if (statusFilter === 'attention14')
+            return s.status14 === 'needs_attention';
+          return s.status28 === 'needs_attention';
+        })
         .sort((a, b) => {
           const sa = practice.stats.data?.find((s) => s.exerciseId === a.id),
             sb = practice.stats.data?.find((s) => s.exerciseId === b.id);
@@ -41,6 +59,15 @@ export default function ExercisesPage() {
               Date.parse(sb?.latest ?? '1970-01-01');
             return sort === 'recent' ? -delta : delta;
           }
+          if (sort === 'behind14') {
+            // How far under the 14-day target each exercise is - a plain
+            // deficit, not a weighted score. Exercises with no target (null
+            // expected14) sort last; they're never "behind".
+            const deficit = (s?: typeof sa) =>
+              s?.expected14 == null ? -Infinity : s.expected14 - s.days14;
+            const delta = deficit(sb) - deficit(sa);
+            if (delta !== 0) return delta;
+          }
           if (sort === 'target') {
             const belowA =
                 a.targetPerWeek > 0 && (sa?.weekCount ?? 0) < a.targetPerWeek,
@@ -50,7 +77,7 @@ export default function ExercisesPage() {
           }
           return b.priority - a.priority || a.name.localeCompare(b.name);
         }),
-    [data, filter, sort, practice.stats.data],
+    [data, filter, statusFilter, sort, practice.stats.data],
   );
 
   function select(id: string, shift: boolean) {
@@ -147,6 +174,22 @@ export default function ExercisesPage() {
 
       <div className="flex flex-wrap items-center gap-3">
         <label>
+          Status{' '}
+          <select
+            className="rounded border bg-background p-2"
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as typeof statusFilter)
+            }
+          >
+            {STATUS_FILTERS.map((f) => (
+              <option key={f} value={f}>
+                {STATUS_FILTER_LABELS[f]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
           Sort{' '}
           <select
             className="rounded border bg-background p-2"
@@ -154,6 +197,7 @@ export default function ExercisesPage() {
             onChange={(e) => setSort(e.target.value)}
           >
             <option value="priority">Priority</option>
+            <option value="behind14">Most behind target (14 days)</option>
             <option value="target">Below weekly target</option>
             <option value="recent">Most recently practiced</option>
             <option value="least">Least recently practiced</option>

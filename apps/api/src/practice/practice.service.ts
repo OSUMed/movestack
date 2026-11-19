@@ -5,6 +5,19 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
+import {
+  adherenceTargets,
+  frequencyFromTargetPerWeek,
+  isDueToday,
+  practiceStatus,
+  type Frequency,
+} from './scheduling.util.js';
+
+/** Postgres returns `date` columns as a JS Date at UTC midnight; this reads
+ * that back as the plain YYYY-MM-DD the column actually represents. */
+function toDateString(value: Date | null): string | null {
+  return value ? value.toISOString().slice(0, 10) : null;
+}
 
 @Injectable()
 export class PracticeService {
@@ -126,14 +139,78 @@ export class PracticeService {
     });
   }
   async stats(ownerId: string, date: string, timezone: string) {
-    return this.prisma.$queryRaw`
+    const rows = await this.rawStats(ownerId, date, timezone);
+    return rows.map((row) => {
+      const frequency: Frequency =
+        (row.frequency as Frequency | null) ??
+        frequencyFromTargetPerWeek(row.targetPerWeek);
+      const trackingStartedDate = toDateString(row.trackingStartedDate);
+      const lastCompletedDate = toDateString(row.lastCompletedDate);
+      const { expected14, expected28 } = adherenceTargets(
+        frequency,
+        trackingStartedDate,
+        date,
+      );
+      return {
+        ...row,
+        frequency,
+        trackingStartedDate,
+        lastCompletedDate,
+        dueToday: isDueToday(frequency, lastCompletedDate, date),
+        expected14,
+        expected28,
+        status14: practiceStatus(
+          frequency,
+          trackingStartedDate,
+          row.days14,
+          expected14,
+        ),
+        status28: practiceStatus(
+          frequency,
+          trackingStartedDate,
+          row.days28,
+          expected28,
+        ),
+      };
+    });
+  }
+
+  private async rawStats(
+    ownerId: string,
+    date: string,
+    timezone: string,
+  ): Promise<RawStatsRow[]> {
+    return this.prisma.$queryRaw<RawStatsRow[]>`
    SELECT e.id AS "exerciseId",
+    e.priority AS "priority",
+    e.target_per_week AS "targetPerWeek",
+    e.frequency AS "frequency",
+    (e.tracking_started_at AT TIME ZONE ${timezone})::date AS "trackingStartedDate",
     count(l.id) FILTER (WHERE (l.performed_at AT TIME ZONE ${timezone})::date BETWEEN ${date}::date-13 AND ${date}::date)::int AS "count14",
     count(l.id) FILTER (WHERE (l.performed_at AT TIME ZONE ${timezone})::date BETWEEN ${date}::date-27 AND ${date}::date)::int AS "count28",
+    count(DISTINCT (l.performed_at AT TIME ZONE ${timezone})::date) FILTER (WHERE (l.performed_at AT TIME ZONE ${timezone})::date BETWEEN ${date}::date-13 AND ${date}::date)::int AS "days14",
+    count(DISTINCT (l.performed_at AT TIME ZONE ${timezone})::date) FILTER (WHERE (l.performed_at AT TIME ZONE ${timezone})::date BETWEEN ${date}::date-27 AND ${date}::date)::int AS "days28",
     count(l.id) FILTER (WHERE (l.performed_at AT TIME ZONE ${timezone})::date BETWEEN date_trunc('week',${date}::date)::date AND ${date}::date)::int AS "weekCount",
+    max((l.performed_at AT TIME ZONE ${timezone})::date) AS "lastCompletedDate",
     max(l.performed_at) AS "latest",
     coalesce(json_agg(json_build_object('id',l.id,'performedAt',l.performed_at) ORDER BY l.performed_at DESC,l.id) FILTER (WHERE (l.performed_at AT TIME ZONE ${timezone})::date=${date}::date),'[]') AS "todayLogs"
    FROM exercises e LEFT JOIN practice_logs l ON l.exercise_id=e.id AND l.owner_id=e.owner_id
    WHERE e.owner_id=${ownerId}::uuid GROUP BY e.id`;
   }
+}
+
+interface RawStatsRow {
+  exerciseId: string;
+  priority: number;
+  targetPerWeek: number;
+  frequency: string | null;
+  trackingStartedDate: Date | null;
+  count14: number;
+  count28: number;
+  days14: number;
+  days28: number;
+  weekCount: number;
+  lastCompletedDate: Date | null;
+  latest: Date | null;
+  todayLogs: { id: string; performedAt: string }[];
 }

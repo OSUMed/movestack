@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { FREQUENCIES } from '../practice/scheduling.util.js';
 
 export const visibilitySchema = z.enum(['private', 'unlisted', 'public']);
+export const frequencySchema = z.enum(FREQUENCIES);
 
 /** Must stay a JSON object: matches the exercises_metadata_is_object_check DB constraint. */
 const metadataSchema = z.record(z.string(), z.unknown());
@@ -8,6 +10,8 @@ const metadataSchema = z.record(z.string(), z.unknown());
 export const createExerciseSchema = z.object({
   priority: z.number().int().min(1).max(5).optional(),
   targetPerWeek: z.number().int().min(0).max(7).optional(),
+  /** How often to practice it. Unset = derive from targetPerWeek - see scheduling.util.ts. */
+  frequency: frequencySchema.nullable().optional(),
   name: z.string().trim().min(1).max(200),
   description: z.string().trim().max(2000).nullable().optional(),
   notes: z.string().trim().max(2000).nullable().optional(),

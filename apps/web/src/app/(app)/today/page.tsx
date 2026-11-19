@@ -132,6 +132,7 @@ export default function TodayPage() {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
+  const [suggestedSelected, setSuggestedSelected] = useState<string[]>([]);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, {
@@ -139,16 +140,26 @@ export default function TodayPage() {
     }),
   );
   const rows = p.today.data ?? [];
+  // Due today, behind the 14-day target, or behind the 28-day target -
+  // each exercise appears at most once even if multiple reasons apply.
   const suggestions = (exercises.data ?? [])
-    .filter(
-      (e) =>
-        e.targetPerWeek > 0 &&
-        (p.stats.data?.find((s) => s.exerciseId === e.id)?.weekCount ?? 0) <
-          e.targetPerWeek &&
-        !rows.some((r) => r.exerciseId === e.id),
-    )
-    .sort((a, b) => b.priority - a.priority)
-    .slice(0, 5);
+    .filter((e) => !rows.some((r) => r.exerciseId === e.id))
+    .map((e) => {
+      const s = p.stats.data?.find((stat) => stat.exerciseId === e.id);
+      if (!s) return null;
+      const reasons: string[] = [];
+      if (s.dueToday) reasons.push('Due today');
+      if (s.status14 === 'needs_attention') {
+        reasons.push(`${s.days14}/${s.expected14} in the last 14 days`);
+      }
+      if (s.status28 === 'needs_attention') {
+        reasons.push(`${s.days28}/${s.expected28} in the last 28 days`);
+      }
+      return reasons.length > 0 ? { exercise: e, reasons } : null;
+    })
+    .filter((x) => x !== null)
+    .sort((a, b) => b.exercise.priority - a.exercise.priority)
+    .slice(0, 8);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -237,34 +248,53 @@ export default function TodayPage() {
       </DndContext>
       {!p.stats.isLoading && !p.stats.isError && suggestions.length > 0 && (
         <section className="space-y-2">
-          <h2 className="font-medium">Could use some practice</h2>
-          <p className="text-xs text-muted-foreground">
-            Below the target for this week (Monday–Sunday), ordered by priority.
-          </p>
-          {suggestions.map((e) => (
-            <div
-              key={e.id}
-              className="flex items-center justify-between gap-3 rounded border p-3 text-sm"
-            >
-              <span>
-                {e.name} ·{' '}
-                {p.stats.data?.find((s) => s.exerciseId === e.id)?.weekCount ??
-                  0}
-                /{e.targetPerWeek} this week
-              </span>
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="font-medium">Suggested for Today</h2>
+              <p className="text-xs text-muted-foreground">
+                Due, or behind their 14/28-day target. You choose what to add.
+              </p>
+            </div>
+            {suggestedSelected.length > 0 && (
               <Button
                 size="sm"
-                variant="outline"
                 disabled={p.add.isPending}
                 onClick={() =>
-                  p.add.mutate([e.id], {
+                  p.add.mutate(suggestedSelected, {
+                    onSuccess: () => setSuggestedSelected([]),
                     onError: () => toast.error('Could not schedule'),
                   })
                 }
               >
-                Add
+                Add {suggestedSelected.length} to Today
               </Button>
-            </div>
+            )}
+          </div>
+          {suggestions.map(({ exercise: e, reasons }) => (
+            <label
+              key={e.id}
+              className="flex items-center gap-3 rounded border p-3 text-sm"
+            >
+              <input
+                type="checkbox"
+                aria-label={`Select ${e.name}`}
+                checked={suggestedSelected.includes(e.id)}
+                onChange={() =>
+                  setSuggestedSelected((prev) =>
+                    prev.includes(e.id)
+                      ? prev.filter((id) => id !== e.id)
+                      : [...prev, e.id],
+                  )
+                }
+              />
+              <span className="flex-1">
+                {e.name}{' '}
+                <span className="text-muted-foreground">
+                  {'· '}
+                  {reasons.join(' · ')}
+                </span>
+              </span>
+            </label>
           ))}
         </section>
       )}

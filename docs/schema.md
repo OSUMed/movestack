@@ -116,6 +116,20 @@ erDiagram
 
 **`priority` and `target_per_week` live on `exercises`, not a separate config table.** They're exercise-level settings (not per-log or per-schedule), so they follow the same pattern as `visibility`: a plain column with a `CHECK` constraint (`priority BETWEEN 1 AND 5`, `target_per_week BETWEEN 0 AND 7`), not a new table.
 
+## Due Today and 14/28-day adherence (added in `20261119060000_practice_scheduling`)
+
+**`exercises.frequency` is one of six fixed strings, not a free-form number.** `daily`, `every_other_day`, `three_per_week`, `two_per_week`, `weekly`, `as_needed` - enforced by a `CHECK` constraint. It's nullable: exercises with no explicit frequency (imported data, or anything created before this feature) fall back to a value derived from `target_per_week` at read time (`frequencyFromTargetPerWeek()` in `apps/api/src/practice/scheduling.util.ts`). That fallback never writes back to the row, so existing imported data is untouched.
+
+**`every_other_day` is its own frequency, not a rounded weekly number.** Its real cadence is 7 completions per 14 days, which doesn't correspond to any whole number of completions per single week - representing it as its own case (rather than squeezing it into `target_per_week`) is what makes that cadence expressible at all.
+
+**`tracking_started_at` is set once, by trigger, and never reset.** `set_tracking_started_at()` fires after every `practice_logs` insert and only writes the column when it's still `NULL`. There's deliberately no corresponding `DELETE` trigger - undoing or otherwise removing every log for an exercise does not un-set when tracking began, matching the brief ("persist it once established"). Before this column is set, status is `not_started`, never `needs_attention`: a never-completed exercise can still be Due Today, but it can't be "behind" a target it hasn't had a chance to meet yet.
+
+**Due/adherence/status math lives in one pure module, not in SQL.** `scheduling.util.ts` has no database dependency at all - `isDueToday()`, `adherenceTargets()`, and `practiceStatus()` are plain functions over already-localized `YYYY-MM-DD` strings (the one SQL-side `AT TIME ZONE` conversion in `practice.service.ts`'s stats query happens once per row, before these functions ever run). This is what makes the grace-period math - which has to handle three different phases over 28 days - something that's actually practical to unit test exhaustively.
+
+**The 14/28-day "expected" target is one formula, not three branches.** Capping elapsed tracking days at 14 (and separately at 28) before scaling produces exactly the three phases the brief describes - proportional during the first 14 days, a full 14-day target with a still-scaling 28-day one during days 15-28, and both full after day 28 - without an `if` for each phase. See the comment on `adherenceTargets()` for the derivation.
+
+**Adherence counts distinct practice _days_, not raw completions.** `practice.service.ts`'s stats query now returns both `count14`/`count28` (raw log counts, kept for the existing "this week" display) and `days14`/`days28` (`COUNT(DISTINCT ...::date)`), per the brief's "multiple completions on one day count as one practice day." Only the distinct-day counts feed `practiceStatus()`.
+
 ## Local-only files — never run against Supabase
 
 Hosted Supabase already has a real `auth` schema (`auth.users`, `auth.uid()`, the `anon`/`authenticated` roles). Plain local Postgres has none of that, so two scripts recreate a minimal stand-in purely for local testing:
