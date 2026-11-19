@@ -93,3 +93,24 @@ export interface Workout {
    * full `exercises` array instead, whose length serves the same purpose. */
   _count?: { exercises: number };
 }
+
+export type PlanTargetType = 'exercise' | 'collection' | 'workout';
+
+/** A scheduled intention for a future date - see docs/schema.md. Exactly
+ * one of exercise/collection/workout is populated, matching `targetType`,
+ * unless `missing` is true (the target was deleted since). */
+export interface PlanItem {
+  id: string;
+  ownerId: string;
+  /** YYYY-MM-DD, local calendar date. */
+  date: string;
+  targetType: PlanTargetType;
+  targetId: string;
+  position: number;
+  createdAt: string;
+  updatedAt: string;
+  exercise?: Exercise;
+  collection?: Collection;
+  workout?: Workout;
+  missing?: true;
+}
