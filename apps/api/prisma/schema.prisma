@@ -1,5 +1,16 @@
 // Prisma 7: the connection URL lives in prisma.config.ts (CLI) and
 // src/prisma/prisma.service.ts (runtime driver adapter), not here.
+//
+// Things Prisma can't express declaratively are hand-added as raw SQL in the
+// generated migration file (see prisma/migrations/*/migration.sql):
+//   - profiles.id -> auth.users(id): auth.users lives in Supabase's `auth`
+//     schema, which Prisma doesn't manage.
+//   - Row Level Security policies on every table.
+//   - Ownership-enforcement triggers on collection_exercises/workout_exercises
+//     (Postgres CHECK constraints can't reference other tables).
+//   - updated_at-refresh triggers.
+//   - The exercises.metadata JSON-object check constraint.
+// See docs/schema.md for the full explanation.
 
 generator client {
   provider            = "prisma-client"
@@ -12,5 +23,123 @@ datasource db {
   provider = "postgresql"
 }
 
-// No application models yet. Add them incrementally and create migrations with
-// `npm run db:migrate -- --name <change>`.
+/// Mirrors auth.users 1:1. Supabase Auth owns authentication; this table only
+/// holds the small amount of profile data the app needs.
+model Profile {
+  id          String   @id @db.Uuid
+  displayName String   @map("display_name")
+  avatarUrl   String?  @map("avatar_url")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  exercises   Exercise[]
+  collections Collection[]
+  workouts    Workout[]
+
+  @@map("profiles")
+}
+
+model Exercise {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId     String   @map("owner_id") @db.Uuid
+  name        String
+  description String?
+  notes       String?
+  visibility  String   @default("private")
+  /// Flexible attributes: equipment, muscle_groups, difficulty,
+  /// movement_pattern, tags, default_prescription. See docs/schema.md.
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  owner               Profile              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  media               ExerciseMedia[]
+  collectionExercises CollectionExercise[]
+  workoutExercises    WorkoutExercise[]
+
+  @@index([ownerId])
+  @@map("exercises")
+}
+
+/// External links only (YouTube, Instagram, ...). Never downloaded media.
+model ExerciseMedia {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  exerciseId String   @map("exercise_id") @db.Uuid
+  provider   String
+  url        String
+  title      String?
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@index([exerciseId])
+  @@map("exercise_media")
+}
+
+/// Optional organizational groups. Not workouts.
+model Collection {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId     String   @map("owner_id") @db.Uuid
+  name        String
+  description String?
+  visibility  String   @default("private")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  owner     Profile              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  exercises CollectionExercise[]
+
+  @@index([ownerId])
+  @@map("collections")
+}
+
+/// Join table. An exercise can belong to many collections and stays in the
+/// library independently of collection membership.
+model CollectionExercise {
+  collectionId String @map("collection_id") @db.Uuid
+  exerciseId   String @map("exercise_id") @db.Uuid
+  position     Int
+
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  exercise   Exercise   @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@id([collectionId, exerciseId])
+  @@index([exerciseId])
+  @@map("collection_exercises")
+}
+
+/// A reusable template, not a completed training session.
+model Workout {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId     String   @map("owner_id") @db.Uuid
+  name        String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  owner     Profile           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  exercises WorkoutExercise[]
+
+  @@index([ownerId])
+  @@map("workouts")
+}
+
+/// One prescribed exercise within a workout template. Nullable prescription
+/// fields so strength, mobility, stretching and timed exercises all fit.
+model WorkoutExercise {
+  id              String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workoutId       String @map("workout_id") @db.Uuid
+  exerciseId      String @map("exercise_id") @db.Uuid
+  position        Int
+  sets            Int?
+  reps            Int?
+  durationSeconds Int?   @map("duration_seconds")
+  restSeconds     Int?   @map("rest_seconds")
+
+  workout  Workout  @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@index([workoutId])
+  @@index([exerciseId])
+  @@map("workout_exercises")
+}
