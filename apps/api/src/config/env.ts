@@ -23,6 +23,10 @@ const envSchema = z
       .string()
       .regex(/^postgres(ql)?:\/\//, 'must be a PostgreSQL connection string'),
     CORS_ORIGINS: originList,
+    // Used to verify Supabase Auth access tokens (JWKS endpoint + issuer).
+    // No service-role or anon key needed here: verification only reads
+    // Supabase's public signing keys.
+    SUPABASE_URL: z.url({ message: 'must be the Supabase project URL' }),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && env.CORS_ORIGINS.length === 0) {
