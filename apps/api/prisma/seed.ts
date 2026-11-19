@@ -26,7 +26,7 @@ const SEED_USER_ID = process.env.SEED_USER_ID;
 if (!SEED_USER_ID && !isLocal) {
   throw new Error(
     'SEED_USER_ID is required when seeding a non-local database (e.g. Supabase). ' +
-      'Sign up for a real account first, then re-run with SEED_USER_ID=<that user\'s id>.',
+      "Sign up for a real account first, then re-run with SEED_USER_ID=<that user's id>.",
   );
 }
 
@@ -47,8 +47,10 @@ const EXERCISES: ExerciseSeed[] = [
   {
     id: '11000000-0000-0000-0000-000000000001',
     name: 'Bulgarian Split Squat',
-    description: 'Rear-foot-elevated single-leg squat targeting the front leg’s quad and glute.',
-    notes: 'Keep the torso upright; most of the weight stays on the front heel.',
+    description:
+      'Rear-foot-elevated single-leg squat targeting the front leg’s quad and glute.',
+    notes:
+      'Keep the torso upright; most of the weight stays on the front heel.',
     metadata: {
       equipment: ['dumbbell', 'bodyweight'],
       muscle_groups: ['quads', 'glutes'],
@@ -62,7 +64,8 @@ const EXERCISES: ExerciseSeed[] = [
     id: '11000000-0000-0000-0000-000000000002',
     name: 'Goblet Squat',
     description: 'Squat holding a kettlebell or dumbbell at chest height.',
-    notes: 'Elbows brush the inside of the knees at the bottom; keep the chest tall.',
+    notes:
+      'Elbows brush the inside of the knees at the bottom; keep the chest tall.',
     metadata: {
       equipment: ['kettlebell', 'dumbbell'],
       muscle_groups: ['quads', 'glutes', 'core'],
@@ -75,8 +78,10 @@ const EXERCISES: ExerciseSeed[] = [
   {
     id: '11000000-0000-0000-0000-000000000003',
     name: 'Romanian Deadlift',
-    description: 'Hip-hinge movement loading the hamstrings and glutes through a stretch.',
-    notes: 'Push the hips back, keep a soft knee bend, bar stays close to the legs.',
+    description:
+      'Hip-hinge movement loading the hamstrings and glutes through a stretch.',
+    notes:
+      'Push the hips back, keep a soft knee bend, bar stays close to the legs.',
     metadata: {
       equipment: ['barbell'],
       muscle_groups: ['hamstrings', 'glutes'],
@@ -90,7 +95,8 @@ const EXERCISES: ExerciseSeed[] = [
     id: '11000000-0000-0000-0000-000000000004',
     name: 'Conventional Deadlift',
     description: 'Full hip-hinge pull from the floor.',
-    notes: 'Set the back flat before lifting; drive through the floor rather than pulling with the back.',
+    notes:
+      'Set the back flat before lifting; drive through the floor rather than pulling with the back.',
     metadata: {
       equipment: ['barbell'],
       muscle_groups: ['hamstrings', 'glutes', 'back'],
@@ -117,8 +123,10 @@ const EXERCISES: ExerciseSeed[] = [
   {
     id: '11000000-0000-0000-0000-000000000006',
     name: 'Split Squat',
-    description: 'Stationary lunge-style squat with both feet on the ground, front-loaded on one leg.',
-    notes: 'A good entry point before progressing to the Bulgarian Split Squat.',
+    description:
+      'Stationary lunge-style squat with both feet on the ground, front-loaded on one leg.',
+    notes:
+      'A good entry point before progressing to the Bulgarian Split Squat.',
     metadata: {
       equipment: ['bodyweight', 'dumbbell'],
       muscle_groups: ['quads', 'glutes'],
@@ -132,7 +140,8 @@ const EXERCISES: ExerciseSeed[] = [
     id: '11000000-0000-0000-0000-000000000007',
     name: 'Glute Bridge',
     description: 'Hip extension drill performed lying on the back.',
-    notes: 'Squeeze the glutes hard at the top; avoid over-arching the lower back.',
+    notes:
+      'Squeeze the glutes hard at the top; avoid over-arching the lower back.',
     metadata: {
       equipment: ['none'],
       muscle_groups: ['glutes', 'hamstrings'],
@@ -145,8 +154,10 @@ const EXERCISES: ExerciseSeed[] = [
   {
     id: '11000000-0000-0000-0000-000000000008',
     name: 'Hip Flexor Stretch',
-    description: 'Kneeling stretch targeting the front of the hip (the "couch stretch" variation).',
-    notes: 'Keep the pelvis tucked under to feel it in the hip flexor, not the low back.',
+    description:
+      'Kneeling stretch targeting the front of the hip (the "couch stretch" variation).',
+    notes:
+      'Keep the pelvis tucked under to feel it in the hip flexor, not the low back.',
     metadata: {
       equipment: ['none'],
       muscle_groups: ['hip_flexors', 'quads'],
@@ -173,7 +184,8 @@ const EXERCISES: ExerciseSeed[] = [
   {
     id: '11000000-0000-0000-0000-000000000010',
     name: '90/90 Hip Switches',
-    description: 'Seated hip rotation drill switching between two 90-degree leg positions.',
+    description:
+      'Seated hip rotation drill switching between two 90-degree leg positions.',
     notes: 'Keep both sit bones on the ground as the legs rotate.',
     metadata: {
       equipment: ['none'],
@@ -189,7 +201,8 @@ const EXERCISES: ExerciseSeed[] = [
     name: 'Copenhagen Plank',
     description:
       'Side plank variation with the top leg supported on a bench, loading the inner thigh of the bottom leg.',
-    notes: 'Start with the bent-knee regression before the full straight-leg version.',
+    notes:
+      'Start with the bent-knee regression before the full straight-leg version.',
     metadata: {
       equipment: ['bench'],
       muscle_groups: ['adductors', 'core'],
@@ -202,8 +215,10 @@ const EXERCISES: ExerciseSeed[] = [
   {
     id: '11000000-0000-0000-0000-000000000012',
     name: 'Dead Bug',
-    description: 'Supine core drill moving opposite arm and leg while keeping the low back flat.',
-    notes: 'Exhale as the arm and leg extend; don’t let the low back arch off the floor.',
+    description:
+      'Supine core drill moving opposite arm and leg while keeping the low back flat.',
+    notes:
+      'Exhale as the arm and leg extend; don’t let the low back arch off the floor.',
     metadata: {
       equipment: ['none'],
       muscle_groups: ['core'],
@@ -230,7 +245,8 @@ const EXERCISES: ExerciseSeed[] = [
   {
     id: '11000000-0000-0000-0000-000000000014',
     name: 'Pallof Press',
-    description: 'Anti-rotation core press using a cable or band held at the chest.',
+    description:
+      'Anti-rotation core press using a cable or band held at the chest.',
     notes: 'Resist the band’s pull to the side; move slowly out and back.',
     metadata: {
       equipment: ['cable', 'band'],
@@ -258,8 +274,10 @@ const EXERCISES: ExerciseSeed[] = [
   {
     id: '11000000-0000-0000-0000-000000000016',
     name: 'Single-Leg RDL',
-    description: 'Romanian deadlift performed on one leg for balance and posterior-chain work.',
-    notes: 'Keep the hips square; reach the free leg back as the torso hinges forward.',
+    description:
+      'Romanian deadlift performed on one leg for balance and posterior-chain work.',
+    notes:
+      'Keep the hips square; reach the free leg back as the torso hinges forward.',
     metadata: {
       equipment: ['dumbbell', 'none'],
       muscle_groups: ['hamstrings', 'glutes'],
@@ -272,7 +290,8 @@ const EXERCISES: ExerciseSeed[] = [
   {
     id: '11000000-0000-0000-0000-000000000017',
     name: 'Step-Ups',
-    description: 'Stepping onto an elevated box or bench, driving through the lead leg.',
+    description:
+      'Stepping onto an elevated box or bench, driving through the lead leg.',
     notes: 'Avoid pushing off the bottom foot; let the top leg do the work.',
     metadata: {
       equipment: ['box', 'bench'],
@@ -300,8 +319,10 @@ const EXERCISES: ExerciseSeed[] = [
   {
     id: '11000000-0000-0000-0000-000000000019',
     name: 'Thoracic Rotations',
-    description: 'Quadruped or side-lying rotation drill for upper-back mobility.',
-    notes: 'Keep the hips stacked and still; let the rotation come from the mid-back.',
+    description:
+      'Quadruped or side-lying rotation drill for upper-back mobility.',
+    notes:
+      'Keep the hips stacked and still; let the rotation come from the mid-back.',
     metadata: {
       equipment: ['none'],
       muscle_groups: ['thoracic_spine'],
@@ -331,7 +352,12 @@ const EX = Object.fromEntries(EXERCISES.map((e) => [e.name, e.id]));
 
 // Only videos actually verified to exist and match the exercise (checked via
 // YouTube's oEmbed endpoint before being added here - see chat for the check).
-const MEDIA: { exerciseName: string; provider: string; url: string; title: string }[] = [
+const MEDIA: {
+  exerciseName: string;
+  provider: string;
+  url: string;
+  title: string;
+}[] = [
   {
     exerciseName: 'Bulgarian Split Squat',
     provider: 'youtube',
@@ -381,13 +407,25 @@ const COLLECTIONS: CollectionSeed[] = [
     id: '31000000-0000-0000-0000-000000000002',
     name: 'Hip Mobility',
     description: 'Daily hip and ankle mobility work.',
-    exerciseNames: ['Hip Flexor Stretch', 'Ankle Rocks', '90/90 Hip Switches', 'Thoracic Rotations'],
+    exerciseNames: [
+      'Hip Flexor Stretch',
+      'Ankle Rocks',
+      '90/90 Hip Switches',
+      'Thoracic Rotations',
+    ],
   },
   {
     id: '31000000-0000-0000-0000-000000000003',
     name: 'Core & Stability',
-    description: 'Anti-extension, anti-rotation, and carry work for a resilient core.',
-    exerciseNames: ['Dead Bug', 'Bird Dog', 'Pallof Press', 'Copenhagen Plank', "Farmer's Carry"],
+    description:
+      'Anti-extension, anti-rotation, and carry work for a resilient core.',
+    exerciseNames: [
+      'Dead Bug',
+      'Bird Dog',
+      'Pallof Press',
+      'Copenhagen Plank',
+      "Farmer's Carry",
+    ],
   },
   {
     id: '31000000-0000-0000-0000-000000000004',
@@ -427,7 +465,12 @@ const WORKOUTS: WorkoutSeed[] = [
     exercises: [
       { exerciseName: 'Back Squat', sets: 4, reps: 6, restSeconds: 120 },
       { exerciseName: 'Romanian Deadlift', sets: 3, reps: 8, restSeconds: 90 },
-      { exerciseName: 'Bulgarian Split Squat', sets: 3, reps: 10, restSeconds: 75 },
+      {
+        exerciseName: 'Bulgarian Split Squat',
+        sets: 3,
+        reps: 10,
+        restSeconds: 75,
+      },
       { exerciseName: 'Calf Raises', sets: 3, reps: 15, restSeconds: 45 },
     ],
   },
@@ -448,7 +491,12 @@ const WORKOUTS: WorkoutSeed[] = [
     description: 'A mixed strength-and-conditioning session.',
     exercises: [
       { exerciseName: 'Goblet Squat', sets: 3, reps: 12, restSeconds: 60 },
-      { exerciseName: "Farmer's Carry", sets: 4, durationSeconds: 30, restSeconds: 60 },
+      {
+        exerciseName: "Farmer's Carry",
+        sets: 4,
+        durationSeconds: 30,
+        restSeconds: 60,
+      },
       { exerciseName: 'Pallof Press', sets: 3, reps: 12, restSeconds: 45 },
       { exerciseName: 'Step-Ups', sets: 3, reps: 10, restSeconds: 60 },
     ],
@@ -457,7 +505,10 @@ const WORKOUTS: WorkoutSeed[] = [
 
 async function resolveTargetUserId(client: pg.PoolClient): Promise<string> {
   if (SEED_USER_ID) {
-    const { rows } = await client.query('SELECT id FROM profiles WHERE id = $1', [SEED_USER_ID]);
+    const { rows } = await client.query(
+      'SELECT id FROM profiles WHERE id = $1',
+      [SEED_USER_ID],
+    );
     if (rows.length === 0) {
       throw new Error(
         `No profile found for SEED_USER_ID=${SEED_USER_ID}. Sign up with that account first ` +
@@ -493,7 +544,14 @@ async function main() {
         `INSERT INTO exercises (id, owner_id, name, description, notes, metadata)
          VALUES ($1, $2, $3, $4, $5, $6::jsonb)
          ON CONFLICT (id) DO NOTHING`,
-        [ex.id, ownerId, ex.name, ex.description, ex.notes ?? null, JSON.stringify(ex.metadata)],
+        [
+          ex.id,
+          ownerId,
+          ex.name,
+          ex.description,
+          ex.notes ?? null,
+          JSON.stringify(ex.metadata),
+        ],
       );
     }
 
