@@ -29,13 +29,35 @@ export default function EditExercisesPage() {
   const [search, setSearch] = useState('');
   const [draft, setDraft] = useState<Draft>({});
   const [isSaving, setIsSaving] = useState(false);
+  const [selectedCollection, setSelectedCollection] = useState<string | null>(
+    null,
+  );
+
+  const collections = useMemo(() => {
+    const collMap = new Map<string, string>();
+    (exercises ?? []).forEach((e) => {
+      e.collectionExercises?.forEach(({ collection }) => {
+        collMap.set(collection.id, collection.name);
+      });
+    });
+    return Array.from(collMap.entries())
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [exercises]);
 
   const filtered = useMemo(
     () =>
-      (exercises ?? []).filter((e) =>
-        e.name.toLowerCase().includes(search.toLowerCase()),
-      ),
-    [exercises, search],
+      (exercises ?? []).filter((e) => {
+        const matchesSearch = e.name
+          .toLowerCase()
+          .includes(search.toLowerCase());
+        if (!selectedCollection) return matchesSearch;
+        const inCollection = e.collectionExercises?.some(
+          (ce) => ce.collection.id === selectedCollection,
+        );
+        return matchesSearch && inCollection;
+      }),
+    [exercises, search, selectedCollection],
   );
 
   const changedCount = Object.keys(draft).length;
@@ -129,33 +151,63 @@ export default function EditExercisesPage() {
 
       {!isError && (
         <>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-            <div className="flex-1">
-              <label className="text-sm font-medium">Search exercises</label>
-              <Input
-                placeholder="Search..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                className="mt-1"
-              />
+          <div className="space-y-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <div className="flex-1">
+                <label className="text-sm font-medium">Search exercises</label>
+                <Input
+                  placeholder="Search..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="mt-1"
+                />
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  onClick={handleDiscard}
+                  disabled={changedCount === 0 || isSaving}
+                >
+                  Discard
+                </Button>
+                <Button
+                  onClick={handleSave}
+                  disabled={changedCount === 0 || isSaving}
+                >
+                  {isSaving
+                    ? 'Saving...'
+                    : `Save ${changedCount} change${changedCount !== 1 ? 's' : ''}`}
+                </Button>
+              </div>
             </div>
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                onClick={handleDiscard}
-                disabled={changedCount === 0 || isSaving}
-              >
-                Discard
-              </Button>
-              <Button
-                onClick={handleSave}
-                disabled={changedCount === 0 || isSaving}
-              >
-                {isSaving
-                  ? 'Saving...'
-                  : `Save ${changedCount} change${changedCount !== 1 ? 's' : ''}`}
-              </Button>
-            </div>
+
+            {collections.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  onClick={() => setSelectedCollection(null)}
+                  className={`rounded-full px-3 py-1 text-sm transition-colors ${
+                    selectedCollection === null
+                      ? 'bg-primary text-primary-foreground'
+                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                  }`}
+                >
+                  All
+                </button>
+                {collections.map((coll) => (
+                  <button
+                    key={coll.id}
+                    onClick={() => setSelectedCollection(coll.id)}
+                    className={`rounded-full px-3 py-1 text-sm transition-colors ${
+                      selectedCollection === coll.id
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
+                    }`}
+                  >
+                    {coll.name}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {isLoading ? (
