@@ -6,9 +6,13 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Prisma } from '../generated/prisma/client.js';
 import {
+  addDays,
   adherenceTargets,
+  expectedForWindow,
   frequencyFromTargetPerWeek,
+  goalFulfillmentPercent,
   isDueToday,
+  paceFor,
   practiceStatus,
   type Frequency,
 } from './scheduling.util.js';
@@ -197,6 +201,133 @@ export class PracticeService {
    FROM exercises e LEFT JOIN practice_logs l ON l.exercise_id=e.id AND l.owner_id=e.owner_id
    WHERE e.owner_id=${ownerId}::uuid GROUP BY e.id`;
   }
+
+  /**
+   * Per-exercise and per-collection practice analytics for a rolling
+   * `days`-length window versus the immediately preceding, equal-length,
+   * non-overlapping window. "Qualifying practice session" follows the same
+   * definition already used for adherence elsewhere in this file: distinct
+   * calendar days with at least one log, not a raw log count - multiple
+   * logs on one day aren't double-counted, matching days14/days28 above.
+   *
+   * Frequency history isn't stored, so both windows are measured against
+   * the exercise's *current* configured frequency - exercises are flagged
+   * `insufficientHistory` when they didn't exist for the full previous
+   * window, so the frontend can show "New" there instead of a misleading
+   * comparison, rather than silently comparing against a period before the
+   * exercise existed.
+   */
+  async analytics(
+    ownerId: string,
+    days: 7 | 14 | 28,
+    date: string,
+    timezone: string,
+  ) {
+    const [rows, collections] = await Promise.all([
+      this.rawAnalytics(ownerId, days, date, timezone),
+      this.prisma.collection.findMany({
+        where: { ownerId },
+        orderBy: { name: 'asc' },
+        include: { exercises: { select: { exerciseId: true } } },
+      }),
+    ]);
+
+    const previousWindowStart = addDays(date, -(2 * days - 1));
+
+    const exercises = rows.map((row) => {
+      const frequency: Frequency =
+        (row.frequency as Frequency | null) ??
+        frequencyFromTargetPerWeek(row.targetPerWeek);
+      const expected = expectedForWindow(frequency, days);
+      const createdDate = toDateString(row.createdAt);
+      const insufficientHistory =
+        createdDate != null && createdDate > previousWindowStart;
+      return {
+        exerciseId: row.exerciseId,
+        name: row.name,
+        priority: row.priority,
+        frequency,
+        expected,
+        current: row.currentCount,
+        previous: row.previousCount,
+        delta: row.currentCount - row.previousCount,
+        pace: paceFor(frequency, row.currentCount, expected),
+        goalFulfillment: goalFulfillmentPercent(
+          frequency,
+          row.currentCount,
+          expected,
+        ),
+        previousGoalFulfillment: goalFulfillmentPercent(
+          frequency,
+          row.previousCount,
+          expected,
+        ),
+        insufficientHistory,
+      };
+    });
+
+    const exerciseById = new Map(exercises.map((e) => [e.exerciseId, e]));
+    const average = (values: number[]) =>
+      values.length === 0
+        ? null
+        : values.reduce((a, b) => a + b, 0) / values.length;
+
+    const collectionCards = collections.map((c) => {
+      const members = c.exercises
+        .map((ce) => exerciseById.get(ce.exerciseId))
+        .filter((e): e is (typeof exercises)[number] => e != null);
+      const currentScore = average(
+        members
+          .map((e) => e.goalFulfillment)
+          .filter((v): v is number => v != null),
+      );
+      const previousScore = average(
+        members
+          .filter((e) => !e.insufficientHistory)
+          .map((e) => e.previousGoalFulfillment)
+          .filter((v): v is number => v != null),
+      );
+      return {
+        id: c.id,
+        name: c.name,
+        exerciseCount: members.length,
+        score: currentScore,
+        previousScore,
+        deltaPp:
+          currentScore != null && previousScore != null
+            ? currentScore - previousScore
+            : null,
+      };
+    });
+
+    return { days, exercises, collections: collectionCards };
+  }
+
+  private async rawAnalytics(
+    ownerId: string,
+    days: number,
+    date: string,
+    timezone: string,
+  ): Promise<RawAnalyticsRow[]> {
+    return this.prisma.$queryRaw<RawAnalyticsRow[]>`
+   SELECT e.id AS "exerciseId",
+    e.name AS "name",
+    e.priority AS "priority",
+    e.target_per_week AS "targetPerWeek",
+    e.frequency AS "frequency",
+    (e.created_at AT TIME ZONE ${timezone})::date AS "createdAt",
+    count(DISTINCT (l.performed_at AT TIME ZONE ${timezone})::date)
+      FILTER (WHERE (l.performed_at AT TIME ZONE ${timezone})::date
+        BETWEEN ${date}::date - (${days}::int - 1) AND ${date}::date)::int
+      AS "currentCount",
+    count(DISTINCT (l.performed_at AT TIME ZONE ${timezone})::date)
+      FILTER (WHERE (l.performed_at AT TIME ZONE ${timezone})::date
+        BETWEEN ${date}::date - (2 * ${days}::int - 1)
+        AND ${date}::date - ${days}::int)::int
+      AS "previousCount"
+   FROM exercises e LEFT JOIN practice_logs l ON l.exercise_id=e.id AND l.owner_id=e.owner_id
+   WHERE e.owner_id=${ownerId}::uuid GROUP BY e.id`;
+  }
 }
 
 interface RawStatsRow {
@@ -213,4 +344,15 @@ interface RawStatsRow {
   lastCompletedDate: Date | null;
   latest: Date | null;
   todayLogs: { id: string; performedAt: string }[];
+}
+
+interface RawAnalyticsRow {
+  exerciseId: string;
+  name: string;
+  priority: number;
+  targetPerWeek: number;
+  frequency: string | null;
+  createdAt: Date | null;
+  currentCount: number;
+  previousCount: number;
 }

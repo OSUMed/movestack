@@ -35,3 +35,11 @@ export const reorderSchema = z.object({
     .refine((ids) => new Set(ids).size === ids.length),
   date: dateSchema,
 });
+export const analyticsSchema = contextSchema.extend({
+  days: z.coerce
+    .number()
+    .int()
+    .refine((v) => [7, 14, 28].includes(v), {
+      message: 'days must be 7, 14, or 28',
+    }),
+});

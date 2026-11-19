@@ -1,9 +1,21 @@
 import {
+  addDays,
   adherenceTargets,
+  expectedForWindow,
   frequencyFromTargetPerWeek,
+  goalFulfillmentPercent,
   isDueToday,
+  paceFor,
   practiceStatus,
 } from './scheduling.util.js';
+
+describe('addDays', () => {
+  it('shifts forward and backward across a month boundary', () => {
+    expect(addDays('2026-01-10', -10)).toBe('2025-12-31');
+    expect(addDays('2026-01-31', 1)).toBe('2026-02-01');
+    expect(addDays('2026-01-10', 0)).toBe('2026-01-10');
+  });
+});
 
 describe('isDueToday', () => {
   it('daily: due once not completed today, not due if completed today', () => {
@@ -137,5 +149,61 @@ describe('frequencyFromTargetPerWeek (fallback for exercises with no explicit fr
   it('maps 4-6 to their nearest bucket (every_other_day sits at ~3.5/week)', () => {
     expect(frequencyFromTargetPerWeek(4)).toBe('every_other_day');
     expect(frequencyFromTargetPerWeek(6)).toBe('daily');
+  });
+});
+
+describe('expectedForWindow (analytics targets for arbitrary 7/14/28-day windows)', () => {
+  it('scales proportionally from the 14-day config for every frequency', () => {
+    expect(expectedForWindow('daily', 7)).toBe(7);
+    expect(expectedForWindow('daily', 14)).toBe(14);
+    expect(expectedForWindow('daily', 28)).toBe(28);
+    expect(expectedForWindow('two_per_week', 7)).toBe(2);
+    expect(expectedForWindow('two_per_week', 14)).toBe(4);
+    expect(expectedForWindow('two_per_week', 28)).toBe(8);
+  });
+
+  it('every_other_day (7 per 14 days) lands on a whole number at every window', () => {
+    expect(expectedForWindow('every_other_day', 7)).toBe(4); // round(3.5)
+    expect(expectedForWindow('every_other_day', 14)).toBe(7);
+    expect(expectedForWindow('every_other_day', 28)).toBe(14);
+  });
+
+  it('as_needed has no target at any window', () => {
+    expect(expectedForWindow('as_needed', 7)).toBe(0);
+    expect(expectedForWindow('as_needed', 28)).toBe(0);
+  });
+});
+
+describe("goalFulfillmentPercent (one exercise's contribution to a collection score)", () => {
+  it('caps at 100% so over-practicing cannot offset another exercise', () => {
+    expect(goalFulfillmentPercent('daily', 20, 14)).toBe(100);
+  });
+
+  it('scales linearly below the target', () => {
+    expect(goalFulfillmentPercent('daily', 7, 14)).toBe(50);
+    expect(goalFulfillmentPercent('daily', 0, 14)).toBe(0);
+  });
+
+  it('is null (not 0%) for as_needed or a zero target - exclude from averages', () => {
+    expect(goalFulfillmentPercent('as_needed', 5, 0)).toBeNull();
+    expect(goalFulfillmentPercent('daily', 0, 0)).toBeNull();
+  });
+});
+
+describe('paceFor', () => {
+  it('good pace at or above target, behind below it', () => {
+    expect(paceFor('daily', 14, 14)).toBe('good');
+    expect(paceFor('daily', 20, 14)).toBe('good');
+    expect(paceFor('daily', 13, 14)).toBe('behind');
+  });
+
+  it('no_target for as_needed regardless of actual count', () => {
+    expect(paceFor('as_needed', 5, 0)).toBe('no_target');
+  });
+
+  it('is independent of priority - callers must not factor it in', () => {
+    // paceFor takes no priority argument at all; this test documents that
+    // the concepts are kept separate per the product spec.
+    expect(paceFor('daily', 10, 14)).toBe('behind');
   });
 });

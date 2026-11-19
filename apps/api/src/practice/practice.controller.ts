@@ -15,6 +15,7 @@ import type { SupabaseUser } from '../auth/supabase-user.interface.js';
 import { resourceIdSchema } from '../common/resource-id.schema.js';
 import { PracticeService } from './practice.service.js';
 import {
+  analyticsSchema,
   completeSchema,
   contextSchema,
   dateSchema,
@@ -47,6 +48,17 @@ export class PracticeController {
     @Query({ schema: contextSchema }) q: z.infer<typeof contextSchema>,
   ) {
     return this.service.stats(u.id, q.date, q.timezone);
+  }
+  @Get('analytics') analytics(
+    @CurrentUser() u: SupabaseUser,
+    @Query({ schema: analyticsSchema }) q: z.infer<typeof analyticsSchema>,
+  ) {
+    return this.service.analytics(
+      u.id,
+      q.days as 7 | 14 | 28,
+      q.date,
+      q.timezone,
+    );
   }
   @Get('today') today(
     @CurrentUser() u: SupabaseUser,

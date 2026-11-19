@@ -77,6 +77,14 @@ function daysBetween(laterDate: string, earlierDate: string): number {
   return Math.round((later - earlier) / 86_400_000);
 }
 
+/** `date` shifted by `delta` calendar days (negative to go back), as a plain
+ * YYYY-MM-DD string. Pure date-string arithmetic, no timezone involved -
+ * the caller already resolved `date` to the user's local calendar day. */
+export function addDays(date: string, delta: number): string {
+  const t = Date.parse(`${date}T00:00:00Z`) + delta * 86_400_000;
+  return new Date(t).toISOString().slice(0, 10);
+}
+
 /**
  * Due Today: whether enough calendar days have passed since the exercise's
  * last completed day. A never-completed exercise with a recurring target is
@@ -148,4 +156,49 @@ export function practiceStatus(
   if (frequency === 'as_needed') return 'no_target';
   if (!trackingStartedDate) return 'not_started';
   return actual >= (expected ?? 0) ? 'on_track' : 'needs_attention';
+}
+
+/**
+ * Expected practice count for an arbitrary rolling window of `days` calendar
+ * days (not just 14/28), scaled proportionally from the same 14-day config
+ * used everywhere else - 7/14/28 all land on exact integers for every
+ * frequency since expected28 is always exactly 2x expected14. No
+ * new-exercise grace-period ramp-up (see `adherenceTargets` for that);
+ * analytics instead flags exercises newer than the comparison window as
+ * having insufficient history. `as_needed` has no target: 0.
+ */
+export function expectedForWindow(frequency: Frequency, days: number): number {
+  const config = FREQUENCY_CONFIG[frequency];
+  if (config.dueAfterDays === null) return 0;
+  return Math.round((config.expected14 * days) / 14);
+}
+
+/**
+ * One exercise's contribution to a collection's goal-fulfillment score:
+ * `min(actual / expected, 1) * 100`, capped so practicing one exercise
+ * excessively can't offset neglecting another when averaged. `null` when
+ * there's no meaningful target to measure against (as_needed, or expected
+ * computes to 0) - callers should exclude nulls from an average rather than
+ * treating them as 0%.
+ */
+export function goalFulfillmentPercent(
+  frequency: Frequency,
+  actual: number,
+  expected: number,
+): number | null {
+  if (frequency === 'as_needed' || expected <= 0) return null;
+  return Math.min(actual / expected, 1) * 100;
+}
+
+export type Pace = 'good' | 'behind' | 'no_target';
+
+/** Whether actual practices meet the expected target for the window -
+ * independent of priority, which is importance, not intended cadence. */
+export function paceFor(
+  frequency: Frequency,
+  actual: number,
+  expected: number,
+): Pace {
+  if (frequency === 'as_needed' || expected <= 0) return 'no_target';
+  return actual >= expected ? 'good' : 'behind';
 }
