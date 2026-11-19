@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
@@ -27,7 +27,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { TodayProgress } from '@/components/practice/TodayProgress';
+import { TodayProgress } from '@/components/practice/MoveStackProgress';
+import { celebrateCompletion } from '@/lib/celebrate';
 import { useExercises } from '@/hooks/useExercises';
 import { localDate, usePractice, type TodayItem } from '@/hooks/usePractice';
 
@@ -134,6 +135,8 @@ export default function TodayPage() {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [suggestedSelected, setSuggestedSelected] = useState<string[]>([]);
+  const [celebrationId, setCelebrationId] = useState<string | null>(null);
+  const [lastProgressPercent, setLastProgressPercent] = useState(0);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
     useSensor(KeyboardSensor, {
@@ -146,6 +149,21 @@ export default function TodayPage() {
       (p.stats.data?.find((s) => s.exerciseId === item.exerciseId)?.todayLogs
         .length ?? 0) > 0,
   ).length;
+  const progressPercent =
+    rows.length > 0 ? Math.round((completedCount / rows.length) * 100) : 0;
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (lastProgressPercent < 100 && progressPercent >= 100) {
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      setCelebrationId(crypto.randomUUID()); // Animation state - intentional setState in effect
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      setLastProgressPercent(progressPercent);
+    } else if (progressPercent !== lastProgressPercent) {
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      setLastProgressPercent(progressPercent);
+    }
+  }, [progressPercent]);
   // Due today, behind the 14-day target, or behind the 28-day target -
   // each exercise appears at most once even if multiple reasons apply.
   const suggestions = (exercises.data ?? [])
@@ -185,7 +203,11 @@ export default function TodayPage() {
           Add Exercises
         </Button>
       </div>
-      <TodayProgress completed={completedCount} total={rows.length} />
+      <TodayProgress
+        value={progressPercent}
+        celebrationId={celebrationId}
+        onCelebrate={celebrateCompletion}
+      />
       <label className="flex items-center gap-2 text-sm">
         Schedule date
         <Input

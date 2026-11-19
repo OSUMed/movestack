@@ -1,0 +1,185 @@
+.ms-today-progress,
+.ms-exercise-progress {
+  width: 100%;
+}
+
+.ms-progress-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 12px;
+  gap: 12px;
+  font-size: 0.875rem;
+}
+
+.ms-progress-heading strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.ms-track {
+  position: relative;
+  width: 100%;
+  border-radius: 999px;
+  background: hsl(var(--color-muted));
+}
+
+.ms-today-track {
+  height: 27px;
+  overflow: visible;
+}
+
+.ms-today-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    95deg,
+    hsl(var(--color-primary)),
+    hsl(var(--color-primary) / 0.6)
+  );
+}
+
+.ms-orb {
+  position: absolute;
+  top: 50%;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  z-index: 2;
+  transform: translate(-50%, -50%);
+  margin-left: -12px;
+  margin-top: -12px;
+  background: radial-gradient(
+    circle at 32% 25%,
+    hsl(var(--color-primary) / 1) 0%,
+    hsl(var(--color-primary) / 0.7) 35%,
+    hsl(var(--color-primary) / 0.5) 84%
+  );
+  box-shadow: 0 0 14px 4px hsl(var(--color-primary) / 0.4);
+  pointer-events: none;
+}
+
+.ms-impact-ring {
+  position: absolute;
+  top: 50%;
+  right: -12px;
+  margin-top: -13px;
+  width: 26px;
+  height: 26px;
+  border: 2px solid hsl(var(--color-primary));
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.ms-achievement {
+  position: absolute;
+  z-index: 3;
+  inset: -4px 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 10px;
+  border-radius: 999px;
+  color: hsl(var(--color-primary) / 0.9);
+  background: linear-gradient(
+    100deg,
+    hsl(var(--color-primary) / 0.15),
+    hsl(var(--color-primary) / 0.2),
+    hsl(var(--color-primary) / 0.1)
+  );
+  box-shadow: 0 2px 20px hsl(var(--color-primary) / 0.2);
+}
+
+.ms-check {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: hsl(var(--color-primary));
+  color: white;
+  font-weight: 800;
+}
+
+.ms-exercise-track {
+  height: 18px;
+}
+
+.ms-liquid-fill {
+  height: 100%;
+  border-radius: inherit;
+  position: relative;
+  background: linear-gradient(
+    90deg,
+    hsl(var(--color-primary) / 0.8),
+    hsl(var(--color-primary) / 0.6)
+  );
+}
+
+.ms-liquid-wave {
+  position: absolute;
+  z-index: 1;
+  right: -5px;
+  top: 0;
+  width: 14px;
+  height: 100%;
+  background: hsl(var(--color-primary) / 0.6);
+  border-radius: 48% 52% 47% 53%;
+  animation: ms-wave 1.3s ease-in-out infinite alternate;
+}
+
+.ms-liquid-complete .ms-liquid-wave {
+  display: none;
+}
+
+.ms-gold-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  background: linear-gradient(
+    100deg,
+    hsl(var(--color-primary) / 0.9),
+    hsl(var(--color-primary) / 0.7) 29%,
+    hsl(var(--color-primary) / 0.5) 53%,
+    hsl(var(--color-primary) / 0.8) 80%,
+    hsl(var(--color-primary) / 0.6)
+  );
+}
+
+.ms-gold-shimmer {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    hsl(var(--color-primary) / 0.3),
+    transparent
+  );
+  animation: ms-gold-sweep 1.05s ease-out 1 both;
+}
+
+@keyframes ms-wave {
+  from {
+    transform: rotate(-18deg) scaleY(0.84);
+  }
+  to {
+    transform: rotate(17deg) scaleY(1.18);
+  }
+}
+
+@keyframes ms-gold-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ms-liquid-wave,
+  .ms-gold-shimmer {
+    animation: none !important;
+  }
+}
