@@ -7,6 +7,14 @@ export default defineConfig([
   ...nextVitals,
   ...nextTs,
   prettier,
+  {
+    // Animation state machines (progress/achievement phases) legitimately
+    // drive setState from an effect in response to prop changes (e.g. a new
+    // celebrationId) - there's no other lifecycle point to react from.
+    rules: {
+      'react-hooks/set-state-in-effect': 'warn',
+    },
+  },
   globalIgnores([
     '.next/**',
     'out/**',

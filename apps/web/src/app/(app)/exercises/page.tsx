@@ -1,8 +1,9 @@
 'use client';
 
+import { AnimatePresence, motion } from 'motion/react';
 import { ChevronRight, ListChecks, Plus, Search, X } from 'lucide-react';
 import Link from 'next/link';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,8 +13,8 @@ import {
 } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ExerciseFormDialog } from '@/components/exercises/ExerciseFormDialog';
+import { ExerciseAdherenceBar } from '@/components/practice/MoveStackProgress';
 import { useExercises } from '@/hooks/useExercises';
 import {
   FREQUENCY_LABELS,
@@ -24,7 +25,6 @@ import {
 import type { Exercise } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-const FILTERS = ['all', 'beginner', 'intermediate', 'advanced'] as const;
 const STATUS_FILTERS = ['all', 'due', 'attention14', 'attention28'] as const;
 const STATUS_FILTER_LABELS: Record<(typeof STATUS_FILTERS)[number], string> = {
   all: 'All exercises',
@@ -63,10 +63,24 @@ export default function ExercisesPage() {
   const anchor = useRef<string | null>(null);
   const [sort, setSort] = useState('priority');
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
+  const [selectedCollection, setSelectedCollection] = useState<string | null>(
+    null,
+  );
   const [statusFilter, setStatusFilter] =
     useState<(typeof STATUS_FILTERS)[number]>('all');
   const { data, isLoading, isError } = useExercises(search || undefined);
+
+  const collections = useMemo(() => {
+    const collMap = new Map<string, string>();
+    (data ?? []).forEach((e) => {
+      e.collectionExercises?.forEach(({ collection }) => {
+        collMap.set(collection.id, collection.name);
+      });
+    });
+    return Array.from(collMap.entries())
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [data]);
 
   // null until the user manually expands/collapses a group - until then the
   // first group (alphabetically) is expanded by default.
@@ -110,7 +124,13 @@ export default function ExercisesPage() {
   const filteredBase = useMemo(
     () =>
       (data ?? [])
-        .filter((ex) => filter === 'all' || ex.metadata.difficulty === filter)
+        .filter(
+          (ex) =>
+            !selectedCollection ||
+            ex.collectionExercises?.some(
+              (ce) => ce.collection.id === selectedCollection,
+            ),
+        )
         .filter((ex) => {
           if (statusFilter === 'all') return true;
           const s = practice.stats.data?.find(
@@ -122,7 +142,7 @@ export default function ExercisesPage() {
             return s.status14 === 'needs_attention';
           return s.status28 === 'needs_attention';
         }),
-    [data, filter, statusFilter, practice.stats.data],
+    [data, selectedCollection, statusFilter, practice.stats.data],
   );
 
   interface Group {
@@ -218,6 +238,28 @@ export default function ExercisesPage() {
     anchor.current = id;
   }
 
+  // Cmd/Ctrl+A selects all filtered exercises, Escape clears the selection.
+  // Both skip while typing in an input/textarea/select so they don't hijack
+  // ordinary text editing (e.g. selecting text in the search box).
+  useEffect(() => {
+    if (!selectMode) return;
+    function onKeyDown(e: KeyboardEvent) {
+      const target = e.target as HTMLElement | null;
+      const typing =
+        target &&
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) &&
+        !(target instanceof HTMLInputElement && target.type === 'checkbox');
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && !typing) {
+        e.preventDefault();
+        setSelected(allFilteredIds);
+      } else if (e.key === 'Escape' && selected.length > 0) {
+        setSelected([]);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectMode, allFilteredIds, selected.length]);
+
   async function justDidIt(id: string) {
     try {
       const logs = await practice.complete.mutateAsync({
@@ -244,6 +286,10 @@ export default function ExercisesPage() {
     const stats = practice.stats.data?.find(
       (s) => s.exerciseId === exercise.id,
     );
+    const adherence14 =
+      stats?.expected14 != null && stats.expected14 > 0
+        ? (stats.days14 / stats.expected14) * 100
+        : null;
     const content = (
       <>
         {selectMode && (
@@ -274,40 +320,54 @@ export default function ExercisesPage() {
           <p className="truncate text-xs text-muted-foreground">
             {secondaryLine(stats)}
           </p>
+          {adherence14 !== null && (
+            <ExerciseAdherenceBar
+              value={adherence14}
+              label="14-day adherence"
+              className="mt-1.5 max-w-xs"
+            />
+          )}
         </div>
       </>
     );
     const rowClass =
-      'group flex min-h-[60px] items-center gap-3 border-b px-3 py-2.5 last:border-b-0 hover:bg-accent/50';
+      'group flex min-h-[60px] items-center gap-3 border-b px-3 py-2.5 last:border-b-0 transition-colors hover:bg-accent/50';
 
     return (
       <div className="flex items-center">
         {selectMode ? (
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.995 }}
             onClick={() => toggleSelect(exercise.id, false)}
             className={cn(rowClass, 'flex-1 text-left')}
           >
             {content}
-          </button>
+          </motion.button>
         ) : (
-          <Link
-            href={`/exercises/detail?id=${exercise.id}`}
-            className={cn(rowClass, 'flex-1')}
-          >
-            {content}
-          </Link>
+          <motion.div whileTap={{ scale: 0.995 }} className="flex-1">
+            <Link
+              href={`/exercises/detail?id=${exercise.id}`}
+              className={cn(rowClass, 'flex-1')}
+            >
+              {content}
+            </Link>
+          </motion.div>
         )}
         {!selectMode && (
-          <Button
-            size="sm"
-            variant="ghost"
+          <motion.div
+            whileTap={{ scale: 0.92 }}
             className="mr-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100"
-            disabled={practice.complete.isPending}
-            onClick={() => void justDidIt(exercise.id)}
           >
-            Just Did It
-          </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={practice.complete.isPending}
+              onClick={() => void justDidIt(exercise.id)}
+            >
+              Just Did It
+            </Button>
+          </motion.div>
         )}
       </div>
     );
@@ -341,18 +401,6 @@ export default function ExercisesPage() {
             className="pl-8"
           />
         </div>
-        <Tabs
-          value={filter}
-          onValueChange={(v) => setFilter(v as typeof filter)}
-        >
-          <TabsList>
-            {FILTERS.map((f) => (
-              <TabsTrigger key={f} value={f} className="capitalize">
-                {f}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
         <Button
           variant={selectMode ? 'secondary' : 'outline'}
           size="sm"
@@ -364,6 +412,40 @@ export default function ExercisesPage() {
           <ListChecks /> {selectMode ? 'Done selecting' : 'Select'}
         </Button>
       </div>
+
+      {collections.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => setSelectedCollection(null)}
+            className={cn(
+              'rounded-full px-3 py-1 text-sm transition-colors',
+              selectedCollection === null
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-muted text-muted-foreground hover:bg-muted/80',
+            )}
+          >
+            All
+          </button>
+          {collections.map((coll) => (
+            <button
+              key={coll.id}
+              onClick={() =>
+                setSelectedCollection((prev) =>
+                  prev === coll.id ? null : coll.id,
+                )
+              }
+              className={cn(
+                'rounded-full px-3 py-1 text-sm transition-colors',
+                selectedCollection === coll.id
+                  ? 'bg-primary text-primary-foreground'
+                  : 'bg-muted text-muted-foreground hover:bg-muted/80',
+              )}
+            >
+              {coll.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <label className="text-sm">
@@ -421,7 +503,7 @@ export default function ExercisesPage() {
         </div>
       ) : isError ? null : filteredBase.length === 0 ? (
         <p className="py-12 text-center text-muted-foreground">
-          {search || filter !== 'all' || statusFilter !== 'all'
+          {search || selectedCollection || statusFilter !== 'all'
             ? 'No exercises match.'
             : 'No exercises yet - add your first one.'}
         </p>
@@ -459,48 +541,58 @@ export default function ExercisesPage() {
         </div>
       )}
 
-      {selectMode && selected.length > 0 && (
-        <div className="fixed inset-x-3 bottom-20 z-20 flex flex-wrap items-center gap-2 rounded border bg-background p-3 shadow-lg md:bottom-4 md:left-60">
-          <span className="text-sm">{selected.length} selected</span>
-          <Button
-            size="sm"
-            disabled={practice.add.isPending}
-            onClick={async () => {
-              try {
-                await practice.add.mutateAsync(selected);
-                toast.success('Added to Today');
-                setSelected([]);
-              } catch {
-                toast.error('Could not schedule exercises');
-              }
-            }}
+      <AnimatePresence>
+        {selectMode && selected.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 24, scale: 0.95 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 24, scale: 0.95 }}
+            transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+            className="fixed inset-x-3 bottom-20 z-20 flex flex-wrap items-center gap-2 rounded-xl border bg-background p-3 shadow-lg md:bottom-4 md:left-60"
           >
-            Add to Today
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={practice.complete.isPending}
-            onClick={async () => {
-              try {
-                await practice.complete.mutateAsync({
-                  exerciseIds: selected,
-                  requestId: crypto.randomUUID(),
-                });
-                toast.success('Practice recorded');
-                setSelected([]);
-              } catch {
-                toast.error('Could not record practice');
-              }
-            }}
-          >
-            Just Did It
-          </Button>
-          <Button size="sm" variant="ghost" onClick={() => setSelected([])}>
-            <X /> Clear
-          </Button>
-        </div>
-      )}
+            <span className="text-sm font-medium">
+              {selected.length} selected
+            </span>
+            <Button
+              size="sm"
+              disabled={practice.add.isPending}
+              onClick={async () => {
+                try {
+                  await practice.add.mutateAsync(selected);
+                  toast.success('Added to Today');
+                  setSelected([]);
+                } catch {
+                  toast.error('Could not schedule exercises');
+                }
+              }}
+            >
+              Add to Today
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={practice.complete.isPending}
+              onClick={async () => {
+                try {
+                  await practice.complete.mutateAsync({
+                    exerciseIds: selected,
+                    requestId: crypto.randomUUID(),
+                  });
+                  toast.success('Practice recorded');
+                  setSelected([]);
+                } catch {
+                  toast.error('Could not record practice');
+                }
+              }}
+            >
+              Just Did It
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setSelected([])}>
+              <X /> Clear
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

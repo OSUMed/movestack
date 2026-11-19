@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
@@ -27,7 +28,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { TodayProgress } from '@/components/practice/MoveStackProgress';
+import {
+  AnimatedNumber,
+  TodayProgress,
+} from '@/components/practice/MoveStackProgress';
 import { celebrateCompletion } from '@/lib/celebrate';
 import { useExercises } from '@/hooks/useExercises';
 import { localDate, usePractice, type TodayItem } from '@/hooks/usePractice';
@@ -48,11 +52,15 @@ function TodayRow({
   const undoId =
     actionLog && logs.some((l) => l.id === actionLog) ? actionLog : logs[0]?.id;
   const busy = p.complete.isPending || p.undo.isPending || p.remove.isPending;
+  const completed = logs.length > 0;
   return (
-    <li
+    <motion.li
       ref={setNodeRef}
+      layout
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`flex flex-wrap items-center gap-3 rounded-lg border p-3 ${logs.length ? 'bg-primary/10' : ''}`}
+      className={`flex flex-wrap items-center gap-3 rounded-lg border p-3 transition-colors duration-300 ${
+        completed ? 'bg-primary/10' : ''
+      }`}
     >
       <button
         {...attributes}
@@ -72,59 +80,80 @@ function TodayRow({
         <p className="line-clamp-2 whitespace-pre-line text-sm text-muted-foreground">
           {item.exercise.notes}
         </p>
-        {logs.length > 0 && (
-          <p className="text-sm text-primary">
-            Completed · {logs.length} today
-          </p>
-        )}
+        <AnimatePresence>
+          {completed && (
+            <motion.p
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              className="flex items-center gap-1 text-sm text-primary"
+            >
+              <motion.span
+                key={logs.length}
+                initial={{ scale: 0.4 }}
+                animate={{ scale: 1 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 18 }}
+              >
+                ✓
+              </motion.span>
+              Completed · {logs.length} today
+            </motion.p>
+          )}
+        </AnimatePresence>
       </div>
-      <Button
-        disabled={busy || p.stats.isLoading || p.stats.isError}
-        variant={logs.length ? 'outline' : 'default'}
-        onClick={async () => {
-          try {
-            const created = await p.complete.mutateAsync({
-              exerciseIds: [item.exerciseId],
-              requestId: crypto.randomUUID(),
-            });
-            setActionLog(created[0]?.id ?? null);
-            toast.success('Practice recorded');
-          } catch {
-            toast.error('Could not record practice');
-          }
-        }}
-      >
-        {logs.length ? 'Do again' : '✓ Complete'}
-      </Button>
-      {undoId && (
+      <motion.div whileTap={{ scale: 0.93 }} whileHover={{ scale: 1.03 }}>
         <Button
-          variant="ghost"
-          disabled={busy}
+          disabled={busy || p.stats.isLoading || p.stats.isError}
+          variant={completed ? 'outline' : 'default'}
           onClick={async () => {
             try {
-              await p.undo.mutateAsync(undoId);
-              setActionLog(null);
-              toast.success('Completion undone');
+              const created = await p.complete.mutateAsync({
+                exerciseIds: [item.exerciseId],
+                requestId: crypto.randomUUID(),
+              });
+              setActionLog(created[0]?.id ?? null);
+              toast.success('Practice recorded');
             } catch {
-              toast.error('Could not undo');
+              toast.error('Could not record practice');
             }
           }}
         >
-          Undo latest
+          {completed ? 'Do again' : '✓ Complete'}
         </Button>
+      </motion.div>
+      {undoId && (
+        <motion.div whileTap={{ scale: 0.93 }}>
+          <Button
+            variant="ghost"
+            disabled={busy}
+            onClick={async () => {
+              try {
+                await p.undo.mutateAsync(undoId);
+                setActionLog(null);
+                toast.success('Completion undone');
+              } catch {
+                toast.error('Could not undo');
+              }
+            }}
+          >
+            Undo latest
+          </Button>
+        </motion.div>
       )}
-      <Button
-        variant="ghost"
-        disabled={busy}
-        onClick={() =>
-          p.remove.mutate(item.id, {
-            onError: () => toast.error('Could not remove exercise'),
-          })
-        }
-      >
-        Remove
-      </Button>
-    </li>
+      <motion.div whileTap={{ scale: 0.93 }}>
+        <Button
+          variant="ghost"
+          disabled={busy}
+          onClick={() =>
+            p.remove.mutate(item.id, {
+              onError: () => toast.error('Could not remove exercise'),
+            })
+          }
+        >
+          Remove
+        </Button>
+      </motion.div>
+    </motion.li>
   );
 }
 export default function TodayPage() {
@@ -152,17 +181,15 @@ export default function TodayPage() {
   const progressPercent =
     rows.length > 0 ? Math.round((completedCount / rows.length) * 100) : 0;
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // Tracks the previous progress percent deliberately, so a celebration only
+  // fires the instant it crosses up into 100% - not on every render where it
+  // happens to already be there (e.g. navigating back to this page).
   useEffect(() => {
     if (lastProgressPercent < 100 && progressPercent >= 100) {
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      setCelebrationId(crypto.randomUUID()); // Animation state - intentional setState in effect
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      setLastProgressPercent(progressPercent);
-    } else if (progressPercent !== lastProgressPercent) {
-      // eslint-disable-next-line react-hooks/exhaustive-deps
-      setLastProgressPercent(progressPercent);
+      setCelebrationId(crypto.randomUUID());
     }
+    setLastProgressPercent(progressPercent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progressPercent]);
   // Due today, behind the 14-day target, or behind the 28-day target -
   // each exercise appears at most once even if multiple reasons apply.
@@ -208,6 +235,11 @@ export default function TodayPage() {
         celebrationId={celebrationId}
         onCelebrate={celebrateCompletion}
       />
+      {rows.length > 0 && (
+        <p className="-mt-2 text-sm text-muted-foreground">
+          <AnimatedNumber value={completedCount} />/{rows.length} completed
+        </p>
+      )}
       <label className="flex items-center gap-2 text-sm">
         Schedule date
         <Input

@@ -9,6 +9,7 @@ import {
   Settings,
   Users,
 } from 'lucide-react';
+import { motion } from 'motion/react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, type ReactNode } from 'react';
@@ -47,6 +48,35 @@ const NAV_ITEMS = [
   { href: '/community', label: 'Community', icon: Users },
 ];
 
+/** Shared-layout mint pill that glides between nav items as the active route changes. */
+function ActiveIndicator() {
+  return (
+    <motion.div
+      layoutId="sidebar-active-pill"
+      transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+      className="absolute inset-0 rounded-xl border border-primary/30 bg-primary/15"
+    />
+  );
+}
+
+function NavIcon({
+  icon: Icon,
+  active,
+}: {
+  icon: typeof Dumbbell;
+  active: boolean;
+}) {
+  return (
+    <motion.span
+      className="relative z-10 flex items-center"
+      whileHover={{ rotate: active ? 0 : [0, -8, 8, -4, 0] }}
+      transition={{ duration: 0.4 }}
+    >
+      <Icon className={active ? 'text-primary' : ''} />
+    </motion.span>
+  );
+}
+
 /** Redirects to /login if there's no session; renders nothing while deciding. */
 export function AppShell({ children }: { children: ReactNode }) {
   const { session, loading } = useAuthStore();
@@ -62,60 +92,100 @@ export function AppShell({ children }: { children: ReactNode }) {
   const initial = session.user.email?.[0]?.toUpperCase() ?? '?';
 
   return (
-    <SidebarProvider>
+    <SidebarProvider
+      style={{ '--sidebar-width': '17.5rem' } as React.CSSProperties}
+    >
       <Sidebar collapsible="icon">
-        <SidebarHeader>
+        <SidebarHeader className="px-3 pt-4 pb-2">
           <Link
             href="/exercises"
-            className="flex items-center gap-2 px-2 py-1.5 font-heading font-semibold"
+            className="group flex items-center gap-3 rounded-xl px-1 py-1.5 transition-colors hover:bg-sidebar-accent/60"
           >
-            <Dumbbell className="size-5 text-primary" />
-            <span className="group-data-[collapsible=icon]:hidden">
-              MoveStack
-            </span>
+            <motion.span
+              whileHover={{ scale: 1.08, rotate: -6 }}
+              whileTap={{ scale: 0.94 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 15 }}
+              className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm"
+            >
+              <Dumbbell className="size-5" />
+            </motion.span>
+            <div className="min-w-0 group-data-[collapsible=icon]:hidden">
+              <p className="font-heading text-lg leading-tight font-semibold">
+                MoveStack
+              </p>
+              <p className="truncate text-xs leading-tight text-muted-foreground">
+                Small moves. Big progress.
+              </p>
+            </div>
           </Link>
         </SidebarHeader>
-        <SidebarContent>
+        <SidebarContent className="px-1">
           <SidebarGroup>
             <SidebarGroupContent>
-              <SidebarMenu>
-                {NAV_ITEMS.map((item) => (
-                  <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton
-                      render={<Link href={item.href} />}
-                      isActive={pathname.startsWith(item.href)}
-                      tooltip={item.label}
-                    >
-                      <item.icon />
-                      <span>{item.label}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
+              <SidebarMenu className="gap-1.5">
+                {NAV_ITEMS.map((item) => {
+                  const active = pathname.startsWith(item.href);
+                  return (
+                    <SidebarMenuItem key={item.href}>
+                      <SidebarMenuButton
+                        render={<Link href={item.href} />}
+                        isActive={active}
+                        tooltip={item.label}
+                        className="relative h-11 overflow-visible rounded-xl px-3 text-[15px] data-active:bg-transparent"
+                      >
+                        <motion.span
+                          whileTap={{ scale: 0.97 }}
+                          className="relative flex w-full items-center gap-3"
+                        >
+                          {active && <ActiveIndicator />}
+                          <NavIcon icon={item.icon} active={active} />
+                          <span
+                            className={`relative z-10 ${active ? 'font-semibold text-primary' : ''}`}
+                          >
+                            {item.label}
+                          </span>
+                        </motion.span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  );
+                })}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-        <SidebarFooter>
+        <SidebarFooter className="gap-1 px-1 pb-3">
           <SidebarMenu>
             <SidebarMenuItem>
               <SidebarMenuButton
                 render={<Link href="/settings" />}
                 isActive={pathname === '/settings'}
                 tooltip="Settings"
+                className="h-10 rounded-xl px-3 text-sm"
               >
-                <Settings />
+                <Settings className="size-4" />
                 <span>Settings</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
               <DropdownMenu>
-                <DropdownMenuTrigger render={<SidebarMenuButton />}>
-                  <Avatar className="size-5">
-                    <AvatarFallback className="text-[10px]">
+                <DropdownMenuTrigger
+                  render={
+                    <SidebarMenuButton className="h-12 rounded-xl px-2.5" />
+                  }
+                >
+                  <Avatar className="size-7 shrink-0 border border-border">
+                    <AvatarFallback className="bg-primary/10 text-xs font-medium text-primary">
                       {initial}
                     </AvatarFallback>
                   </Avatar>
-                  <span className="truncate">{session.user.email}</span>
+                  <div className="min-w-0 flex-1 text-left group-data-[collapsible=icon]:hidden">
+                    <p className="truncate text-sm leading-tight font-medium">
+                      {session.user.email?.split('@')[0]}
+                    </p>
+                    <p className="truncate text-xs leading-tight text-muted-foreground">
+                      {session.user.email}
+                    </p>
+                  </div>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent side="top" align="start" className="w-56">
                   <DropdownMenuItem disabled className="truncate opacity-100">

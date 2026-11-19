@@ -129,3 +129,19 @@
     @apply font-sans;
   }
 }
+
+/* Smooth height animation for Base UI collapsible panels (group expand/collapse). */
+[data-slot='collapsible-content'] {
+  overflow: hidden;
+  height: var(--collapsible-panel-height, auto);
+  transition: height 0.25s ease-out;
+}
+[data-slot='collapsible-content'][data-starting-style],
+[data-slot='collapsible-content'][data-ending-style] {
+  height: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot='collapsible-content'] {
+    transition: none;
+  }
+}

@@ -38,7 +38,6 @@ export function TodayProgress({
     celebrateRef.current = onCelebrate;
   }, [onCelebrate]);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
   useEffect(() => {
     if (!initialized.current) {
       initialized.current = true;
@@ -68,7 +67,6 @@ export function TodayProgress({
     };
   }, [celebrationId, percent, reducedMotion]);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect
   useEffect(() => {
     if (percent < 100) setPhase('normal');
   }, [percent]);
@@ -236,5 +234,33 @@ export function AnimatedExerciseDetails({
         </motion.div>
       )}
     </AnimatePresence>
+  );
+}
+
+/** A number that pops/slides into place whenever it changes - used for small
+ * counters (e.g. "2/5 completed") so routine progress still feels alive. */
+export function AnimatedNumber({
+  value,
+  className = '',
+}: {
+  value: number | string;
+  className?: string;
+}) {
+  const reducedMotion = useReducedMotion();
+  return (
+    <span className={`relative inline-grid ${className}`}>
+      <AnimatePresence mode="popLayout" initial={false}>
+        <motion.span
+          key={value}
+          initial={reducedMotion ? false : { y: 10, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: -10, opacity: 0 }}
+          transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+          className="col-start-1 row-start-1 tabular-nums"
+        >
+          {value}
+        </motion.span>
+      </AnimatePresence>
+    </span>
   );
 }
