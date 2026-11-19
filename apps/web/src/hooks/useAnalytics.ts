@@ -11,6 +11,7 @@ export interface AnalyticsExercise {
   name: string;
   priority: number;
   frequency: string;
+  sleeping: boolean;
   expected: number;
   current: number;
   previous: number;
@@ -38,16 +39,25 @@ export interface AnalyticsResponse {
 
 /** Practice analytics for a rolling `days`-length window, computed entirely
  * server-side (see apps/api practice.service.ts#analytics) - this hook never
- * fetches raw log history. */
-export function useAnalytics(days: AnalyticsDays) {
+ * fetches raw log history. Sleeping exercises are excluded unless
+ * `includeArchived` is set, for the explicit historical-inspection view. */
+export function useAnalytics(days: AnalyticsDays, includeArchived = false) {
   const session = useAuthStore((s) => s.session);
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const date = localDate();
   return useQuery<AnalyticsResponse>({
-    queryKey: ['practice', 'analytics', session?.user.id, days, date, timezone],
+    queryKey: [
+      'practice',
+      'analytics',
+      session?.user.id,
+      days,
+      date,
+      timezone,
+      includeArchived,
+    ],
     queryFn: () =>
       apiClient.get<AnalyticsResponse>(
-        `/practice/analytics?days=${days}&date=${date}&timezone=${encodeURIComponent(timezone)}`,
+        `/practice/analytics?days=${days}&date=${date}&timezone=${encodeURIComponent(timezone)}&includeArchived=${includeArchived}`,
       ),
     enabled: !!session,
   });

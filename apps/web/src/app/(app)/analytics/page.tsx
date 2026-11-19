@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   CircleDashed,
   Clock3,
+  Moon,
   Search,
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -209,8 +210,9 @@ const PACE_RANK: Record<AnalyticsPace, number> = {
 
 export default function AnalyticsPage() {
   const [days, setDays] = useState<AnalyticsDays>(14);
-  const { data, isLoading, isError } = useAnalytics(days);
-  const { data: exercises } = useExercises();
+  const [includeSleeping, setIncludeSleeping] = useState(false);
+  const { data, isLoading, isError } = useAnalytics(days, includeSleeping);
+  const { data: exercises } = useExercises(undefined, 'all');
 
   const [search, setSearch] = useState('');
   const [collectionFilter, setCollectionFilter] = useState('all');
@@ -328,7 +330,18 @@ export default function AnalyticsPage() {
             What you&apos;re keeping up with, and what needs attention.
           </p>
         </div>
-        <PeriodSelector value={days} onChange={setDays} />
+        <div className="flex flex-col items-end gap-2">
+          <PeriodSelector value={days} onChange={setDays} />
+          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={includeSleeping}
+              onChange={(e) => setIncludeSleeping(e.target.checked)}
+              className="size-3.5"
+            />
+            Include sleeping exercises
+          </label>
+        </div>
       </div>
 
       {isError && <p className="text-destructive">Could not load analytics.</p>}
@@ -505,9 +518,13 @@ function ExerciseRow({ exercise: e }: { exercise: AnalyticsExercise }) {
     >
       <Link
         href={`/exercises/detail?id=${e.exerciseId}`}
-        className="min-w-0 truncate font-medium hover:underline"
+        className={cn(
+          'flex min-w-0 items-center gap-1.5 truncate font-medium hover:underline',
+          e.sleeping && 'text-muted-foreground',
+        )}
       >
-        {e.name}
+        {e.sleeping && <Moon className="size-3.5 shrink-0" />}
+        <span className="truncate">{e.name}</span>
       </Link>
       <div>
         <p className="text-sm tabular-nums">

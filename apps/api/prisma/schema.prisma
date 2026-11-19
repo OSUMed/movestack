@@ -58,6 +58,11 @@ model Exercise {
   /// Set once, by trigger, on an exercise's first practice_logs row.
   /// Never reset by later log deletions - see docs/schema.md.
   trackingStartedAt DateTime? @map("tracking_started_at") @db.Timestamptz(6)
+  /// Null = active. Non-null = "sleeping" (archived) - hidden from the
+  /// default library, Today suggestions, and new Focus Basket picks, but
+  /// never deleted: collection memberships, notes, and practice history
+  /// are untouched, and existing Today schedule rows stay as they are.
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
   practiceLogs PracticeLog[]
   todayItems TodayItem[]
   visibility  String   @default("private")

@@ -19,11 +19,26 @@ export interface ExerciseInput {
   metadata?: ExerciseMetadata;
 }
 
-export function useExercises(search?: string) {
+export type ExerciseStatus = 'active' | 'sleeping' | 'all';
+
+/** `status` defaults to 'active' server-side - sleeping exercises stay out
+ * of the default library, Today suggestions, and new Focus Basket picks
+ * without every caller having to remember to ask for that. Only Edit
+ * Exercises (which needs to manage sleeping ones) passes a different value. */
+export function useExercises(search?: string, status?: ExerciseStatus) {
   const session = useAuthStore((s) => s.session);
-  const query = search ? `?search=${encodeURIComponent(search)}` : '';
+  const params = new URLSearchParams();
+  if (search) params.set('search', search);
+  if (status) params.set('status', status);
+  const query = params.toString() ? `?${params.toString()}` : '';
   return useQuery<Exercise[]>({
-    queryKey: ['exercises', 'list', session?.user.id, search ?? ''],
+    queryKey: [
+      'exercises',
+      'list',
+      session?.user.id,
+      search ?? '',
+      status ?? '',
+    ],
     queryFn: () => apiClient.get<Exercise[]>(`/exercises${query}`),
     enabled: !!session,
   });

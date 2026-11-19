@@ -58,6 +58,7 @@ export class PracticeController {
       q.days as 7 | 14 | 28,
       q.date,
       q.timezone,
+      q.includeArchived,
     );
   }
   @Get('today') today(

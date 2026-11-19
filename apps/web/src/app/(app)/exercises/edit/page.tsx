@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState, useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Check, Minus, Plus, Search, X } from 'lucide-react';
+import { Check, Minus, Moon, Plus, Search, Sunrise, X } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -24,7 +24,16 @@ interface DraftEntry {
   /** The exercise's complete desired collection membership once touched -
    * a mix of real collection ids and tempIds from `newCollections`. */
   collectionIds?: string[];
+  /** true = sleep (archive), false = wake. Undefined = unchanged. */
+  archived?: boolean;
 }
+const STATUS_TABS = ['active', 'sleeping', 'all'] as const;
+type StatusTab = (typeof STATUS_TABS)[number];
+const STATUS_TAB_LABELS: Record<StatusTab, string> = {
+  active: 'Active',
+  sleeping: 'Sleeping',
+  all: 'All',
+};
 type Draft = Record<string, DraftEntry>;
 interface NewCollectionDraft {
   tempId: string;
@@ -214,7 +223,14 @@ function CollectionPicker({
 }
 
 export default function EditExercisesPage() {
-  const { data: exercises, isLoading, isError } = useExercises();
+  // Always fetch every status - the Active/Sleeping/All tab below filters
+  // client-side so it can account for *pending* Sleep/Wake drafts too, not
+  // just each exercise's saved state.
+  const {
+    data: exercises,
+    isLoading,
+    isError,
+  } = useExercises(undefined, 'all');
   const queryClient = useQueryClient();
 
   const [search, setSearch] = useState('');
@@ -228,6 +244,7 @@ export default function EditExercisesPage() {
   const [selectedCollection, setSelectedCollection] = useState<string | null>(
     null,
   );
+  const [statusTab, setStatusTab] = useState<StatusTab>('active');
 
   const existingCollections = useMemo(() => {
     const collMap = new Map<string, string>();
@@ -255,19 +272,29 @@ export default function EditExercisesPage() {
     [allCollectionOptions],
   );
 
+  function isSleeping(exercise: { id: string; archivedAt: string | null }) {
+    const d = draft[exercise.id];
+    return d?.archived !== undefined ? d.archived : exercise.archivedAt != null;
+  }
+
   const filtered = useMemo(
     () =>
       (exercises ?? []).filter((e) => {
         const matchesSearch = e.name
           .toLowerCase()
           .includes(search.toLowerCase());
-        if (!selectedCollection) return matchesSearch;
-        const inCollection = e.collectionExercises?.some(
-          (ce) => ce.collection.id === selectedCollection,
-        );
-        return matchesSearch && inCollection;
+        if (!matchesSearch) return false;
+        if (selectedCollection) {
+          const inCollection = e.collectionExercises?.some(
+            (ce) => ce.collection.id === selectedCollection,
+          );
+          if (!inCollection) return false;
+        }
+        if (statusTab === 'all') return true;
+        return statusTab === 'sleeping' ? isSleeping(e) : !isSleeping(e);
       }),
-    [exercises, search, selectedCollection],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [exercises, search, selectedCollection, statusTab, draft],
   );
 
   const changedCount = Object.keys(draft).length;
@@ -297,7 +324,15 @@ export default function EditExercisesPage() {
       const collectionsChanged =
         entry.collectionIds !== undefined &&
         !sameIdSet(entry.collectionIds, originalCollectionIds(id));
-      if (priorityChanged || frequencyChanged || collectionsChanged) {
+      const archivedChanged =
+        entry.archived !== undefined &&
+        entry.archived !== (original.archivedAt != null);
+      if (
+        priorityChanged ||
+        frequencyChanged ||
+        collectionsChanged ||
+        archivedChanged
+      ) {
         result[id] = entry;
       }
     }
@@ -319,6 +354,20 @@ export default function EditExercisesPage() {
     setDraft((prev) => {
       const current = prev[exerciseId] || {};
       const next = { ...prev, [exerciseId]: { ...current, [field]: value } };
+      return pruneDraft(next);
+    });
+  };
+
+  const toggleArchived = (exerciseId: string) => {
+    const exercise = exercises?.find((e) => e.id === exerciseId);
+    if (!exercise) return;
+    const nextArchived = !isSleeping(exercise);
+    setDraft((prev) => {
+      const current = prev[exerciseId] || {};
+      const next = {
+        ...prev,
+        [exerciseId]: { ...current, archived: nextArchived },
+      };
       return pruneDraft(next);
     });
   };
@@ -378,6 +427,7 @@ export default function EditExercisesPage() {
           priority?: number;
           frequency?: string | null;
           collectionIds?: string[];
+          archived?: boolean;
         } = { id };
         if (d.priority !== undefined && d.priority !== ex.priority) {
           payload.priority = d.priority;
@@ -390,6 +440,12 @@ export default function EditExercisesPage() {
           !sameIdSet(d.collectionIds, originalCollectionIds(id))
         ) {
           payload.collectionIds = d.collectionIds;
+        }
+        if (
+          d.archived !== undefined &&
+          d.archived !== (ex.archivedAt != null)
+        ) {
+          payload.archived = d.archived;
         }
         return payload;
       })
@@ -547,6 +603,23 @@ export default function EditExercisesPage() {
                 ))}
               </div>
             )}
+
+            <div className="inline-flex gap-1 rounded-full border bg-muted/40 p-1">
+              {STATUS_TABS.map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setStatusTab(tab)}
+                  className={`relative rounded-full px-3 py-1 text-sm font-medium transition-colors ${
+                    statusTab === tab
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {STATUS_TAB_LABELS[tab]}
+                </button>
+              ))}
+            </div>
           </div>
 
           {isLoading ? (
@@ -566,6 +639,7 @@ export default function EditExercisesPage() {
                 const frequency =
                   d?.frequency !== undefined ? d.frequency : exercise.frequency;
                 const hasChanges = exercise.id in draft;
+                const sleeping = isSleeping(exercise);
                 const currentIds = currentCollectionIds(exercise.id);
                 const pickerOpen = openPickerId === exercise.id;
                 const pickerOptions = allCollectionOptions.filter(
@@ -576,6 +650,8 @@ export default function EditExercisesPage() {
                   <motion.div
                     key={exercise.id}
                     layout
+                    animate={{ opacity: sleeping ? 0.6 : 1 }}
+                    transition={{ duration: 0.25 }}
                     className={`flex flex-col gap-3 rounded-lg border p-4 transition-colors ${
                       hasChanges ? 'border-amber-400/50 bg-amber-400/5' : ''
                     }`}
@@ -598,20 +674,42 @@ export default function EditExercisesPage() {
                             />
                           )}
                         </AnimatePresence>
+                        {sleeping && (
+                          <Moon className="size-3.5 shrink-0 text-muted-foreground" />
+                        )}
                         {exercise.name}
                       </Link>
-                      <AnimatePresence>
-                        {hasChanges && (
-                          <motion.span
-                            initial={{ opacity: 0, scale: 0.8 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            exit={{ opacity: 0, scale: 0.8 }}
-                            className="shrink-0 rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400"
+                      <div className="flex shrink-0 items-center gap-2">
+                        <AnimatePresence>
+                          {hasChanges && (
+                            <motion.span
+                              initial={{ opacity: 0, scale: 0.8 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              exit={{ opacity: 0, scale: 0.8 }}
+                              className="rounded-full bg-amber-400/15 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400"
+                            >
+                              Unsaved
+                            </motion.span>
+                          )}
+                        </AnimatePresence>
+                        <motion.div whileTap={{ scale: 0.92 }}>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => toggleArchived(exercise.id)}
                           >
-                            Unsaved
-                          </motion.span>
-                        )}
-                      </AnimatePresence>
+                            {sleeping ? (
+                              <>
+                                <Sunrise className="size-3.5" /> Wake up
+                              </>
+                            ) : (
+                              <>
+                                <Moon className="size-3.5" /> Sleep
+                              </>
+                            )}
+                          </Button>
+                        </motion.div>
+                      </div>
                     </div>
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:gap-6">
                       <div>

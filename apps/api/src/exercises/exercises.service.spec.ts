@@ -98,7 +98,7 @@ describe('ExercisesService (ownership)', () => {
       metadata: {},
     });
 
-    const aliceList = await service.list(aliceId, {});
+    const aliceList = await service.list(aliceId, { status: 'all' });
     expect(aliceList.every((e) => e.ownerId === aliceId)).toBe(true);
     expect(aliceList.some((e) => e.name === 'Bob A')).toBe(false);
   });
@@ -287,6 +287,52 @@ describe('ExercisesService.bulkUpdate (Edit Exercises bulk save)', () => {
       await prisma.collection.findUnique({
         where: { id: existingCollectionId },
       }),
+    ).not.toBeNull();
+  });
+
+  it('sleeps and wakes an exercise, excluding/including it from list() accordingly', async () => {
+    await service.bulkUpdate(aliceId, {
+      newCollections: [],
+      updates: [{ id: a, archived: true }],
+    });
+    const active = await service.list(aliceId, { status: 'active' });
+    expect(active.some((e) => e.id === a)).toBe(false);
+    const sleeping = await service.list(aliceId, { status: 'sleeping' });
+    expect(sleeping.some((e) => e.id === a)).toBe(true);
+    const all = await service.list(aliceId, { status: 'all' });
+    expect(all.some((e) => e.id === a)).toBe(true);
+
+    await service.bulkUpdate(aliceId, {
+      newCollections: [],
+      updates: [{ id: a, archived: false }],
+    });
+    const activeAfterWake = await service.list(aliceId, { status: 'active' });
+    expect(activeAfterWake.some((e) => e.id === a)).toBe(true);
+  });
+
+  it('sleeping an exercise preserves its collection membership and practice history', async () => {
+    await prisma.collectionExercise.create({
+      data: { collectionId: existingCollectionId, exerciseId: a, position: 0 },
+    });
+    const log = await prisma.practiceLog.create({
+      data: { ownerId: aliceId, exerciseId: a },
+    });
+    await service.bulkUpdate(aliceId, {
+      newCollections: [],
+      updates: [{ id: a, archived: true }],
+    });
+    expect(
+      await prisma.collectionExercise.findUnique({
+        where: {
+          collectionId_exerciseId: {
+            collectionId: existingCollectionId,
+            exerciseId: a,
+          },
+        },
+      }),
+    ).not.toBeNull();
+    expect(
+      await prisma.practiceLog.findUnique({ where: { id: log.id } }),
     ).not.toBeNull();
   });
 });

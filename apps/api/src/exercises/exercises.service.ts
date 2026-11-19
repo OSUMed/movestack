@@ -33,6 +33,12 @@ export class ExercisesService {
         name: query.search
           ? { contains: query.search, mode: 'insensitive' }
           : undefined,
+        archivedAt:
+          query.status === 'active'
+            ? null
+            : query.status === 'sleeping'
+              ? { not: null }
+              : undefined,
       },
       include: {
         media: true,
@@ -199,6 +205,9 @@ export class ExercisesService {
         const data: Prisma.ExerciseUpdateInput = {};
         if (u.priority !== undefined) data.priority = u.priority;
         if (u.frequency !== undefined) data.frequency = u.frequency;
+        if (u.archived !== undefined) {
+          data.archivedAt = u.archived ? new Date() : null;
+        }
         exercises.push(await tx.exercise.update({ where: { id: u.id }, data }));
 
         if (u.collectionIds === undefined) continue;

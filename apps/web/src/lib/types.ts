@@ -42,6 +42,8 @@ export interface Exercise {
   createdAt: string;
   updatedAt: string;
   media?: ExerciseMedia[];
+  /** Null = active. Non-null = sleeping (archived) - see docs/schema.md. */
+  archivedAt: string | null;
 }
 
 export interface Collection {

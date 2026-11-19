@@ -222,9 +222,10 @@ export class PracticeService {
     days: 7 | 14 | 28,
     date: string,
     timezone: string,
+    includeArchived = false,
   ) {
     const [rows, collections] = await Promise.all([
-      this.rawAnalytics(ownerId, days, date, timezone),
+      this.rawAnalytics(ownerId, days, date, timezone, includeArchived),
       this.prisma.collection.findMany({
         where: { ownerId },
         orderBy: { name: 'asc' },
@@ -247,6 +248,7 @@ export class PracticeService {
         name: row.name,
         priority: row.priority,
         frequency,
+        sleeping: row.archivedAt != null,
         expected,
         current: row.currentCount,
         previous: row.previousCount,
@@ -308,6 +310,7 @@ export class PracticeService {
     days: number,
     date: string,
     timezone: string,
+    includeArchived: boolean,
   ): Promise<RawAnalyticsRow[]> {
     return this.prisma.$queryRaw<RawAnalyticsRow[]>`
    SELECT e.id AS "exerciseId",
@@ -315,6 +318,7 @@ export class PracticeService {
     e.priority AS "priority",
     e.target_per_week AS "targetPerWeek",
     e.frequency AS "frequency",
+    e.archived_at AS "archivedAt",
     (e.created_at AT TIME ZONE ${timezone})::date AS "createdAt",
     count(DISTINCT (l.performed_at AT TIME ZONE ${timezone})::date)
       FILTER (WHERE (l.performed_at AT TIME ZONE ${timezone})::date
@@ -326,7 +330,9 @@ export class PracticeService {
         AND ${date}::date - ${days}::int)::int
       AS "previousCount"
    FROM exercises e LEFT JOIN practice_logs l ON l.exercise_id=e.id AND l.owner_id=e.owner_id
-   WHERE e.owner_id=${ownerId}::uuid GROUP BY e.id`;
+   WHERE e.owner_id=${ownerId}::uuid
+    AND (${includeArchived} OR e.archived_at IS NULL)
+   GROUP BY e.id`;
   }
 }
 
@@ -352,6 +358,7 @@ interface RawAnalyticsRow {
   priority: number;
   targetPerWeek: number;
   frequency: string | null;
+  archivedAt: Date | null;
   createdAt: Date | null;
   currentCount: number;
   previousCount: number;

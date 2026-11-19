@@ -42,4 +42,8 @@ export const analyticsSchema = contextSchema.extend({
     .refine((v) => [7, 14, 28].includes(v), {
       message: 'days must be 7, 14, or 28',
     }),
+  /** Sleeping exercises are excluded from the table and collection scores by
+   * default - they shouldn't count as a decline or appear newly overdue.
+   * Set true only for the explicit "include sleeping" historical view. */
+  includeArchived: z.coerce.boolean().default(false),
 });

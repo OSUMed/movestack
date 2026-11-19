@@ -24,10 +24,18 @@ export type CreateExerciseDto = z.infer<typeof createExerciseSchema>;
 export const updateExerciseSchema = createExerciseSchema.partial();
 export type UpdateExerciseDto = z.infer<typeof updateExerciseSchema>;
 
+/** Active = not sleeping (the default: the library, Today suggestions, and
+ * new Focus Basket picks). Sleeping = archived only. All = both, for Edit
+ * Exercises' own status filter and Analytics' historical-inspection toggle. */
+export const exerciseStatusSchema = z
+  .enum(['active', 'sleeping', 'all'])
+  .default('active');
+
 export const listExercisesQuerySchema = z.object({
   /** Case-insensitive substring match on name. */
   search: z.string().trim().min(1).max(200).optional(),
   visibility: visibilitySchema.optional(),
+  status: exerciseStatusSchema,
 });
 export type ListExercisesQuery = z.infer<typeof listExercisesQuerySchema>;
 
@@ -55,6 +63,8 @@ export const bulkUpdateExerciseSchema = z.object({
    * collection UUIDs and/or `tempId`s from `newCollections`. Omitted means
    * "don't touch memberships"; `[]` means "remove from every collection". */
   collectionIds: z.array(z.string().trim().min(1).max(100)).max(100).optional(),
+  /** true = sleep (archive), false = wake. Omitted = don't touch. */
+  archived: z.boolean().optional(),
 });
 export type BulkUpdateExerciseDto = z.infer<typeof bulkUpdateExerciseSchema>;
 
