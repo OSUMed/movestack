@@ -40,6 +40,7 @@ import { MobileNav } from './MobileNav';
 import { FloatingFocusBasket } from '@/components/focus/FloatingFocusBasket';
 import { supabase } from '@/services/supabaseClient';
 import { useAuthStore } from '@/stores/authStore';
+import { activeNavHref } from '@/lib/utils';
 
 const NAV_ITEMS = [
   { href: '/today', label: 'Today', icon: Sun },
@@ -82,6 +83,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (loading || !session) return null;
 
   const initial = session.user.email?.[0]?.toUpperCase() ?? '?';
+  const activeHref = activeNavHref(
+    pathname,
+    NAV_ITEMS.map((i) => i.href),
+  );
 
   return (
     <SidebarProvider
@@ -116,7 +121,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <SidebarGroupContent>
               <SidebarMenu className="gap-1.5">
                 {NAV_ITEMS.map((item) => {
-                  const active = pathname.startsWith(item.href);
+                  const active = item.href === activeHref;
                   return (
                     <SidebarMenuItem key={item.href}>
                       <SidebarMenuButton

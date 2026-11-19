@@ -3,7 +3,7 @@
 import type { LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { cn } from '@/lib/utils';
+import { activeNavHref, cn } from '@/lib/utils';
 
 interface NavItem {
   href: string;
@@ -14,11 +14,15 @@ interface NavItem {
 /** Bottom tab bar, shown instead of the sidebar below the md breakpoint. */
 export function MobileNav({ items }: { items: NavItem[] }) {
   const pathname = usePathname();
+  const activeHref = activeNavHref(
+    pathname,
+    items.map((i) => i.href),
+  );
 
   return (
     <nav className="fixed inset-x-0 bottom-0 z-10 flex border-t bg-background/95 backdrop-blur md:hidden">
       {items.map((item) => {
-        const active = pathname.startsWith(item.href);
+        const active = item.href === activeHref;
         return (
           <Link
             key={item.href}
