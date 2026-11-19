@@ -27,6 +27,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { TodayProgress } from '@/components/practice/TodayProgress';
 import { useExercises } from '@/hooks/useExercises';
 import { localDate, usePractice, type TodayItem } from '@/hooks/usePractice';
 
@@ -140,6 +141,11 @@ export default function TodayPage() {
     }),
   );
   const rows = p.today.data ?? [];
+  const completedCount = rows.filter(
+    (item) =>
+      (p.stats.data?.find((s) => s.exerciseId === item.exerciseId)?.todayLogs
+        .length ?? 0) > 0,
+  ).length;
   // Due today, behind the 14-day target, or behind the 28-day target -
   // each exercise appears at most once even if multiple reasons apply.
   const suggestions = (exercises.data ?? [])
@@ -179,6 +185,7 @@ export default function TodayPage() {
           Add Exercises
         </Button>
       </div>
+      <TodayProgress completed={completedCount} total={rows.length} />
       <label className="flex items-center gap-2 text-sm">
         Schedule date
         <Input

@@ -1,0 +1,795 @@
+{
+  "_comment": "Reviewed proposal v2: short daily combined ab/glute activation; a small rotating group of foot, core, and movement drills; all other exercises neutral (priority 3, targetPerWeek 0). Only priority and targetPerWeek changed. targetPerWeek 4 approximates every-other-day. Review and dry-run before applying; no database changes have been made.",
+  "exportedAt": "2026-11-19T05:00:26.054Z",
+  "ownerId": "ec959276-4221-4eb0-b800-fa407a2060cf",
+  "totalExercises": 71,
+  "totalInDatabase": 71,
+  "allExercisesIncluded": true,
+  "exercises": [
+    {
+      "id": "11000000-0000-0000-0000-000000000010",
+      "name": "90/90 Hip Switches",
+      "description": "Seated hip rotation drill switching between two 90-degree leg positions.",
+      "notes": "Keep both sit bones on the ground as the legs rotate.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Hip Mobility"
+      ]
+    },
+    {
+      "id": "ed9b03e3-77c3-4016-874f-4f18abacd77c",
+      "name": "Ab + glute activation: supported to standing progression",
+      "description": null,
+      "notes": "1. Legs on block.\n2. Legs on block + stick pushing into legs.\n3. Stick pushing only (without block).\n4. Standing version.",
+      "priority": 5,
+      "targetPerWeek": 7,
+      "collections": [
+        "Foundations"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000009",
+      "name": "Ankle Rocks",
+      "description": "Knee-to-wall ankle mobility drill.",
+      "notes": "Keep the heel flat on the ground throughout the rock.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Hip Mobility"
+      ]
+    },
+    {
+      "id": "ad667ee8-a68b-4023-a27b-7c416e424735",
+      "name": "Back Rotation Stabalizing",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Shoulders Resilience"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000005",
+      "name": "Back Squat",
+      "description": "Barbell squat with the bar on the upper back.",
+      "notes": "Brace the core before descending; knees track over the toes.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Lower Body Strength"
+      ]
+    },
+    {
+      "id": "49ea126d-6e4f-45b3-bb13-5617977a2533",
+      "name": "Banded Crab Walks",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Single Legged Workouts"
+      ]
+    },
+    {
+      "id": "354109e5-cde7-4ba7-bc4a-af1f45208aa2",
+      "name": "Banded Wall Sits",
+      "description": null,
+      "notes": "- Brace abs: Keep ribs stacked over pelvis.\n- Engage glutes: Maintain outward tension against the band.\n- Relax lower back: Avoid excessive arching or using it to hold your position.\n- Hold steady: Keep knees aligned with toes.\nKey cue: Abs braced + glutes engaged → no excessive lower-back arch.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Foundations"
+      ]
+    },
+    {
+      "id": "94f69f61-4bd2-4fb8-8c43-99b63ea94e19",
+      "name": "Baynesian Cable Curl",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Special Workouts"
+      ]
+    },
+    {
+      "id": "c35afe25-7327-4268-a140-9aeed2ae1bfe",
+      "name": "Belly button psoas lacrosse ball stretch",
+      "description": null,
+      "notes": "1 inch on each side",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Mobility Main"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000013",
+      "name": "Bird Dog",
+      "description": "Quadruped core drill extending opposite arm and leg.",
+      "notes": "Move slowly; keep the hips square to the floor.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Core & Stability"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000001",
+      "name": "Bulgarian Split Squat",
+      "description": "Rear-foot-elevated single-leg squat targeting the front leg’s quad and glute.",
+      "notes": "Keep the torso upright; most of the weight stays on the front heel.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Favorites",
+        "Lower Body Strength"
+      ]
+    },
+    {
+      "id": "8eca767b-1a9a-459c-bbef-faaa4ced29ac",
+      "name": "Cable Ab Crunch",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Special Workouts"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000018",
+      "name": "Calf Raises",
+      "description": "Standing raise onto the toes to load the calves.",
+      "notes": "Pause briefly at the top; lower under control.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Lower Body Strength"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000004",
+      "name": "Conventional Deadlift",
+      "description": "Full hip-hinge pull from the floor.",
+      "notes": "Set the back flat before lifting; drive through the floor rather than pulling with the back.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Lower Body Strength"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000011",
+      "name": "Copenhagen Plank",
+      "description": "Side plank variation with the top leg supported on a bench, loading the inner thigh of the bottom leg.",
+      "notes": "Start with the bent-knee regression before the full straight-leg version.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Core & Stability"
+      ]
+    },
+    {
+      "id": "c3730226-d199-4fb9-9562-b9afeae68827",
+      "name": "DB wrist curls and extensions",
+      "description": null,
+      "notes": "Makes your arms look big, just flex your arm back and forth",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Special Workouts"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000012",
+      "name": "Dead Bug",
+      "description": "Supine core drill moving opposite arm and leg while keeping the low back flat.",
+      "notes": "Exhale as the arm and leg extend; don’t let the low back arch off the floor.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Core & Stability",
+        "Favorites"
+      ]
+    },
+    {
+      "id": "3b4117ca-588c-4cbb-bcec-62159ddb268f",
+      "name": "Deadbugs",
+      "description": null,
+      "notes": "- opposite leg and arm\n- one pair goes out and other pair has arm press against leg",
+      "priority": 5,
+      "targetPerWeek": 3,
+      "collections": [
+        "Foundations"
+      ]
+    },
+    {
+      "id": "5ac5c0a7-43da-4108-b497-a8348516b57b",
+      "name": "Dumbbell shrugs",
+      "description": null,
+      "notes": "Note: upper traps make you look buff, this targets them!\nHow to do them:\n1. pack your shoulders\n2. go up and then down",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Special Workouts"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000015",
+      "name": "Farmer's Carry",
+      "description": "Loaded carry holding a weight in each hand while walking.",
+      "notes": "Keep the shoulders back and down; take controlled steps.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Core & Stability",
+        "Favorites"
+      ]
+    },
+    {
+      "id": "fb059fc4-633d-4a27-bd83-e334b3bba110",
+      "name": "Glute Activation - Prone hip abduction",
+      "description": null,
+      "notes": null,
+      "priority": 4,
+      "targetPerWeek": 2,
+      "collections": [
+        "Foundations"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000007",
+      "name": "Glute Bridge",
+      "description": "Hip extension drill performed lying on the back.",
+      "notes": "Squeeze the glutes hard at the top; avoid over-arching the lower back.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": []
+    },
+    {
+      "id": "cd1f6014-7292-468d-b12f-e06284e06fc1",
+      "name": "Glute Workouts",
+      "description": null,
+      "notes": "The Best & Worst Glute Exercises (According To Science): https://www.youtube.com/watch?v=3ryh7PNhz3E",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Foundations"
+      ]
+    },
+    {
+      "id": "b6924aa5-91c8-45cd-80b0-128646d2bfbf",
+      "name": "Glutes - 45 degree back extension: Just round your back! 12-15 reps",
+      "description": null,
+      "notes": "1. Mid thighs on machine\n2. Round back\n3. Plate held against your chest\n4. Go all the way down and then back up until glutes contract(parallel)\n5. 12-15 reps\nMind muscle connection with glutes is automatic!\nRound your back -> glutes do more of the hip extension",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Special Workouts"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000002",
+      "name": "Goblet Squat",
+      "description": "Squat holding a kettlebell or dumbbell at chest height.",
+      "notes": "Elbows brush the inside of the knees at the bottom; keep the chest tall.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Favorites",
+        "Lower Body Strength"
+      ]
+    },
+    {
+      "id": "55478f30-1e4e-4cc0-bec3-2123aaa74503",
+      "name": "Groin Warm ups - CARs, Step outs",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Mobility Main"
+      ]
+    },
+    {
+      "id": "86391d76-23ee-4ad3-8c43-970b5abf4876",
+      "name": "Half-kneeling glute squeeze",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 1,
+      "collections": [
+        "Foundations"
+      ]
+    },
+    {
+      "id": "1d939030-dd4d-4152-900f-6956ca372563",
+      "name": "Hamstring band stretch",
+      "description": null,
+      "notes": "Keep legs straight, wrap band over toes, lay down, lift leg to feel stretch",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Mobility Main"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000008",
+      "name": "Hip Flexor Stretch",
+      "description": "Kneeling stretch targeting the front of the hip (the \"couch stretch\" variation).",
+      "notes": "Keep the pelvis tucked under to feel it in the hip flexor, not the low back.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Favorites",
+        "Hip Mobility"
+      ]
+    },
+    {
+      "id": "996541fc-0259-414c-902b-6ba6a7863b81",
+      "name": "Hip hinge with three point touch",
+      "description": null,
+      "notes": "Hint: Poke butt out for the bottom touch point!",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Mobility Main"
+      ]
+    },
+    {
+      "id": "ea8e506f-f626-419a-838b-b2aa2041f0c1",
+      "name": "Hip thrusts",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Special Workouts"
+      ]
+    },
+    {
+      "id": "1dc4879b-e5fb-4eb9-876a-40629dc369cd",
+      "name": "Incline Bench Press on Smith Machine",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Special Workouts"
+      ]
+    },
+    {
+      "id": "fce9c29a-4bee-4f9a-9b13-0d7c681dbdbd",
+      "name": "J shape to the upper mid chest",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Spec- Bench Press"
+      ]
+    },
+    {
+      "id": "ad307915-cc54-4f37-aba2-6ee039bd4fd6",
+      "name": "Knees out whole time and foot press",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Spec- Bench Press"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000020",
+      "name": "Lateral Lunges",
+      "description": "Side-stepping lunge loading the hips in the frontal plane.",
+      "notes": "Sit back into the bent hip; keep the straight leg’s foot flat.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Lower Body Strength"
+      ]
+    },
+    {
+      "id": "79361a7a-1194-4813-89fe-f8af270a9790",
+      "name": "Lateral Raises",
+      "description": null,
+      "notes": "Note: Dumbbells, machines, cables.. don’t matter!",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Special Workouts"
+      ]
+    },
+    {
+      "id": "e1b36544-0b81-4320-99bf-b76e1011ec41",
+      "name": "Machine Lat pulldown",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Special Workouts"
+      ]
+    },
+    {
+      "id": "f312a0f7-43e8-4f51-8085-60250fde0316",
+      "name": "Neck curls",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Special Workouts"
+      ]
+    },
+    {
+      "id": "c231cca4-5cfc-4986-8da8-ae94ff9f1087",
+      "name": "Nordic Hamstring Curl / Glute Ham Raise",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Single Legged Workouts"
+      ]
+    },
+    {
+      "id": "f6b97676-0cb8-47e5-a012-c12862e50adc",
+      "name": "Oblique and crocodile breathing — 5 min",
+      "description": null,
+      "notes": "- Breathe to obliques so traverses muscle gets stretched on\n- Crocodile breathing practice too",
+      "priority": 3,
+      "targetPerWeek": 1,
+      "collections": [
+        "Foundations"
+      ]
+    },
+    {
+      "id": "6a737139-6aa1-41c5-b281-02137d4af9bc",
+      "name": "OH cable triceps extension",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Special Workouts"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000014",
+      "name": "Pallof Press",
+      "description": "Anti-rotation core press using a cable or band held at the chest.",
+      "notes": "Resist the band’s pull to the side; move slowly out and back.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Core & Stability"
+      ]
+    },
+    {
+      "id": "f949620d-695b-450e-bb09-db4ddf38eb91",
+      "name": "Pancake adductor stretch",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Mobility Main"
+      ]
+    },
+    {
+      "id": "378408a1-b4ef-4acb-876e-b7e619424ab5",
+      "name": "Preacher Curls",
+      "description": null,
+      "notes": "- Look where he puts his other arm, wrapped around\n- Use dumbbells!!",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Special Workouts"
+      ]
+    },
+    {
+      "id": "4fb5a9e6-cace-42fd-962d-44158eb66af6",
+      "name": "Psoas muscle couch relax",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Mobility Main"
+      ]
+    },
+    {
+      "id": "84ed65bb-f4ed-4174-b9c2-ca635fa4f9da",
+      "name": "Rear Delts on Cable machine",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Special Workouts"
+      ]
+    },
+    {
+      "id": "0df5fc23-d9db-4992-a778-07ad139248e8",
+      "name": "Ribs-down breathing during squats — 5 min",
+      "description": null,
+      "notes": "coughing, defecation, etc",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Foundations"
+      ]
+    },
+    {
+      "id": "5913a8d2-2918-432f-a10a-42aedaa11bbb",
+      "name": "Ribs-over-pelvis stack + pubic bone up- posterior pelvic tilt",
+      "description": null,
+      "notes": "stack ribs over pelvis by \"bringing your pubic bone up\". Does posterior pelvis rotation",
+      "priority": 4,
+      "targetPerWeek": 2,
+      "collections": [
+        "Foundations"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000003",
+      "name": "Romanian Deadlift",
+      "description": "Hip-hinge movement loading the hamstrings and glutes through a stretch.",
+      "notes": "Push the hips back, keep a soft knee bend, bar stays close to the legs.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Favorites",
+        "Lower Body Strength"
+      ]
+    },
+    {
+      "id": "6e583c85-22f4-4352-83a4-bf8d370acea2",
+      "name": "Romanian Deadlifts",
+      "description": null,
+      "notes": "1. Bend forward on negative\n2. Extend hips on the positive\nAlternatives: Prefers it over the alternatives!",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Special Workouts"
+      ]
+    },
+    {
+      "id": "23b7c133-bb3b-439a-bc44-a096ad4a4712",
+      "name": "Scaption",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Shoulders Resilience"
+      ]
+    },
+    {
+      "id": "86ab2204-9362-43d3-ac70-79bb81e2f011",
+      "name": "Seated Leg extensions and and leg curls",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Special Workouts"
+      ]
+    },
+    {
+      "id": "5d5f874a-60ba-4b67-9a4f-9e28cfb46287",
+      "name": "Sharp air at the top to lock rod",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Spec- Bench Press"
+      ]
+    },
+    {
+      "id": "3bd39472-c141-4474-8248-48b4dd395e7d",
+      "name": "Shoulder bolted to bench and back of pockets",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Spec- Bench Press"
+      ]
+    },
+    {
+      "id": "a07f673e-f22b-4f03-963c-c0299802facc",
+      "name": "Shoulder CARS",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Shoulders Resilience"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000016",
+      "name": "Single-Leg RDL",
+      "description": "Romanian deadlift performed on one leg for balance and posterior-chain work.",
+      "notes": "Keep the hips square; reach the free leg back as the torso hinges forward.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Lower Body Strength"
+      ]
+    },
+    {
+      "id": "8302c14d-2887-470b-88ae-54f0d952fd1f",
+      "name": "Slow Banded Crab Walks — Sideways, Forward & Backward",
+      "description": null,
+      "notes": "- Band: Just below the knees.\n- Hinge first: Push hips back, knees slightly bent.\n- Move from hips: Lead each step with the hips, not the knees.\n- Knees out: Keep knees aligned with toes against band tension.\n- Stay low: Maintain the hinge and take slow, controlled steps.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Foundations"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000006",
+      "name": "Split Squat",
+      "description": "Stationary lunge-style squat with both feet on the ground, front-loaded on one leg.",
+      "notes": "A good entry point before progressing to the Bulgarian Split Squat.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Lower Body Strength"
+      ]
+    },
+    {
+      "id": "62e481bf-54c5-457d-b20e-fa677e03e93b",
+      "name": "Split Squats with Slider",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Single Legged Workouts"
+      ]
+    },
+    {
+      "id": "1fa821f2-52d1-4cbd-b181-c5c260ca5fb9",
+      "name": "Squat ascent: squeeze adductors, knees tracked, glutes — 5 min",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Foundations"
+      ]
+    },
+    {
+      "id": "e3021ab7-91d1-42c1-8a9a-66a2abd00cb4",
+      "name": "Squat descent: screw legs out, knees out, big toe down, foot straight",
+      "description": null,
+      "notes": null,
+      "priority": 4,
+      "targetPerWeek": 2,
+      "collections": [
+        "Foundations"
+      ]
+    },
+    {
+      "id": "8b43c4ee-60ca-4b6f-9d69-ffb6eeab2f76",
+      "name": "Standing calf raises",
+      "description": null,
+      "notes": "Way more effective than sitting ones",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Special Workouts"
+      ]
+    },
+    {
+      "id": "6c51a46b-7841-4f5c-9d47-7b692990c8d2",
+      "name": "Standing T, Y, Angel",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Shoulders Resilience"
+      ]
+    },
+    {
+      "id": "f32b331b-2735-4d6a-9e93-6a78591a6e80",
+      "name": "Step ups w/ variations",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Single Legged Workouts"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000017",
+      "name": "Step-Ups",
+      "description": "Stepping onto an elevated box or bench, driving through the lead leg.",
+      "notes": "Avoid pushing off the bottom foot; let the top leg do the work.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Lower Body Strength"
+      ]
+    },
+    {
+      "id": "11000000-0000-0000-0000-000000000019",
+      "name": "Thoracic Rotations",
+      "description": "Quadruped or side-lying rotation drill for upper-back mobility.",
+      "notes": "Keep the hips stacked and still; let the rotation come from the mid-back.",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Hip Mobility"
+      ]
+    },
+    {
+      "id": "4f5b40b5-e18e-4319-940f-a4ba919c4613",
+      "name": "Toe control: big toe, tripod, toe lifts",
+      "description": null,
+      "notes": "test",
+      "priority": 4,
+      "targetPerWeek": 2,
+      "collections": [
+        "Mobility Main"
+      ]
+    },
+    {
+      "id": "9c256164-a927-4c2d-8bf2-4e10109bba31",
+      "name": "Tripod foot while squatting — 5 min",
+      "description": null,
+      "notes": "- Keep three foot contacts throughout squat: heel, base of big toe, base of little toe.\n- Spread toes apart",
+      "priority": 5,
+      "targetPerWeek": 4,
+      "collections": [
+        "Foundations"
+      ]
+    },
+    {
+      "id": "4a764f76-8591-477b-ad33-ba5427065a8e",
+      "name": "Unrack barbell horizontally",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Spec- Bench Press"
+      ]
+    },
+    {
+      "id": "23cfe8cc-711f-45d9-b025-beef88ed7124",
+      "name": "Vertical forearms(heel of palm), 1 inch in inner rails",
+      "description": null,
+      "notes": null,
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Spec- Bench Press"
+      ]
+    },
+    {
+      "id": "7c680915-d049-4728-a083-347ddb5c34f9",
+      "name": "Walking Lunges",
+      "description": null,
+      "notes": "Glute heavy - wide lunge\nQuad heavy - shorter step with forwards knee",
+      "priority": 3,
+      "targetPerWeek": 0,
+      "collections": [
+        "Special Workouts"
+      ]
+    }
+  ]
+}

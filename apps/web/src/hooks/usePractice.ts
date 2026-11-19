@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/services/apiClient';
+import { celebrateCompletion } from '@/lib/celebrate';
 import { useAuthStore } from '@/stores/authStore';
 import type { Exercise } from '@/lib/types';
 export interface PracticeLog {
@@ -80,7 +81,10 @@ export function usePractice(date = localDate()) {
     mutationFn: (body: { exerciseIds: string[]; requestId: string }) =>
       apiClient.post<PracticeLog[]>('/practice/logs', body),
     retry: 2,
-    onSuccess: invalidate,
+    onSuccess: () => {
+      celebrateCompletion();
+      invalidate();
+    },
   });
   const undo = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/practice/logs/${id}`),
