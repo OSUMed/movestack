@@ -1,19 +1,28 @@
 'use client';
 
-import { Plus, Search, LayoutGrid, List } from 'lucide-react';
+import { ChevronRight, ListChecks, Plus, Search, X } from 'lucide-react';
 import Link from 'next/link';
-import { useMemo, useState, useRef } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ExerciseCard } from '@/components/exercises/ExerciseCard';
 import { ExerciseFormDialog } from '@/components/exercises/ExerciseFormDialog';
 import { useExercises } from '@/hooks/useExercises';
-
-import { usePractice } from '@/hooks/usePractice';
-import { PracticeControls } from '@/components/practice/PracticeControls';
-import { toast } from 'sonner';
+import {
+  FREQUENCY_LABELS,
+  usePractice,
+  type PracticeStats,
+  type PracticeStatus,
+} from '@/hooks/usePractice';
+import type { Exercise } from '@/lib/types';
+import { cn } from '@/lib/utils';
 
 const FILTERS = ['all', 'beginner', 'intermediate', 'advanced'] as const;
 const STATUS_FILTERS = ['all', 'due', 'attention14', 'attention28'] as const;
@@ -23,71 +32,180 @@ const STATUS_FILTER_LABELS: Record<(typeof STATUS_FILTERS)[number], string> = {
   attention14: 'Needs attention - 14 days',
   attention28: 'Needs attention - 28 days',
 };
+const STATUS_DOT: Record<PracticeStatus, string> = {
+  on_track: 'bg-emerald-500',
+  needs_attention: 'bg-amber-500',
+  no_target: 'bg-muted-foreground/40',
+  not_started: 'bg-muted-foreground/40',
+};
+const UNCATEGORIZED = '__uncategorized__';
+
+/** "Daily · 9/14 in 14 days · On Track" - or just the frequency if nothing's tracked yet. */
+function secondaryLine(stats: PracticeStats | undefined): string {
+  if (!stats) return '';
+  const parts: string[] = [];
+  if (stats.frequency && FREQUENCY_LABELS[stats.frequency]) {
+    parts.push(FREQUENCY_LABELS[stats.frequency]);
+  }
+  if (stats.expected14 != null && stats.days14 != null) {
+    parts.push(`${stats.days14}/${stats.expected14} in 14 days`);
+  }
+  if (stats.status14 === 'needs_attention') parts.push('Needs attention');
+  else if (stats.status14 === 'on_track') parts.push('On track');
+  return parts.join(' · ');
+}
 
 export default function ExercisesPage() {
   const practice = usePractice();
+  const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const anchor = useRef<string | null>(null);
   const [sort, setSort] = useState('priority');
   const [search, setSearch] = useState('');
-  const [view, setView] = useState<'grid' | 'list'>('grid');
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
   const [statusFilter, setStatusFilter] =
     useState<(typeof STATUS_FILTERS)[number]>('all');
   const { data, isLoading, isError } = useExercises(search || undefined);
 
-  const filtered = useMemo(
+  // null until the user manually expands/collapses a group - until then the
+  // first group (alphabetically) is expanded by default.
+  const [expanded, setExpanded] = useState<Set<string> | null>(null);
+
+  const sortExercises = useMemo(() => {
+    const stat = (id: string) =>
+      practice.stats.data?.find((s) => s.exerciseId === id);
+    return (list: Exercise[]) =>
+      [...list].sort((a, b) => {
+        const sa = stat(a.id),
+          sb = stat(b.id);
+        if (sort === 'name') return a.name.localeCompare(b.name);
+        if (sort === 'recent' || sort === 'least') {
+          const delta =
+            Date.parse(sa?.latest ?? '1970-01-01') -
+            Date.parse(sb?.latest ?? '1970-01-01');
+          return sort === 'recent' ? -delta : delta;
+        }
+        if (sort === 'behind14') {
+          // How far under the 14-day target each exercise is - a plain
+          // deficit, not a weighted score. No target (null) sorts last.
+          const deficit = (s?: PracticeStats) =>
+            s?.expected14 == null ? -Infinity : s.expected14 - s.days14;
+          const delta = deficit(sb) - deficit(sa);
+          if (delta !== 0) return delta;
+        }
+        if (sort === 'target') {
+          const belowA =
+              a.targetPerWeek > 0 && (sa?.weekCount ?? 0) < a.targetPerWeek,
+            belowB =
+              b.targetPerWeek > 0 && (sb?.weekCount ?? 0) < b.targetPerWeek;
+          if (belowA !== belowB) return Number(belowB) - Number(belowA);
+        }
+        return b.priority - a.priority || a.name.localeCompare(b.name);
+      });
+  }, [sort, practice.stats.data]);
+
+  // Search and difficulty/status filters only - not sorted yet, and not yet
+  // split into collection groups. The server already applies `search`.
+  const filteredBase = useMemo(
     () =>
       (data ?? [])
         .filter((ex) => filter === 'all' || ex.metadata.difficulty === filter)
         .filter((ex) => {
           if (statusFilter === 'all') return true;
-          const s = practice.stats.data?.find((s) => s.exerciseId === ex.id);
+          const s = practice.stats.data?.find(
+            (stat) => stat.exerciseId === ex.id,
+          );
           if (!s) return false;
           if (statusFilter === 'due') return s.dueToday;
           if (statusFilter === 'attention14')
             return s.status14 === 'needs_attention';
           return s.status28 === 'needs_attention';
-        })
-        .sort((a, b) => {
-          const sa = practice.stats.data?.find((s) => s.exerciseId === a.id),
-            sb = practice.stats.data?.find((s) => s.exerciseId === b.id);
-          if (sort === 'name') return a.name.localeCompare(b.name);
-          if (sort === 'recent' || sort === 'least') {
-            const delta =
-              Date.parse(sa?.latest ?? '1970-01-01') -
-              Date.parse(sb?.latest ?? '1970-01-01');
-            return sort === 'recent' ? -delta : delta;
-          }
-          if (sort === 'behind14') {
-            // How far under the 14-day target each exercise is - a plain
-            // deficit, not a weighted score. Exercises with no target (null
-            // expected14) sort last; they're never "behind".
-            const deficit = (s?: typeof sa) =>
-              s?.expected14 == null ? -Infinity : s.expected14 - s.days14;
-            const delta = deficit(sb) - deficit(sa);
-            if (delta !== 0) return delta;
-          }
-          if (sort === 'target') {
-            const belowA =
-                a.targetPerWeek > 0 && (sa?.weekCount ?? 0) < a.targetPerWeek,
-              belowB =
-                b.targetPerWeek > 0 && (sb?.weekCount ?? 0) < b.targetPerWeek;
-            if (belowA !== belowB) return Number(belowB) - Number(belowA);
-          }
-          return b.priority - a.priority || a.name.localeCompare(b.name);
         }),
-    [data, filter, statusFilter, sort, practice.stats.data],
+    [data, filter, statusFilter, practice.stats.data],
   );
 
-  function select(id: string, shift: boolean) {
-    const start = filtered.findIndex((e) => e.id === anchor.current),
-      end = filtered.findIndex((e) => e.id === id);
+  interface Group {
+    key: string;
+    name: string;
+    exercises: Exercise[];
+  }
+
+  const groups = useMemo<Group[]>(() => {
+    const byCollection = new Map<string, Group>();
+    const uncategorized: Exercise[] = [];
+    for (const ex of filteredBase) {
+      const memberships = ex.collectionExercises ?? [];
+      if (memberships.length === 0) {
+        uncategorized.push(ex);
+        continue;
+      }
+      for (const { collection } of memberships) {
+        const g = byCollection.get(collection.id) ?? {
+          key: collection.id,
+          name: collection.name,
+          exercises: [],
+        };
+        g.exercises.push(ex);
+        byCollection.set(collection.id, g);
+      }
+    }
+    const sorted = [...byCollection.values()].sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+    for (const g of sorted) g.exercises = sortExercises(g.exercises);
+    if (uncategorized.length > 0) {
+      sorted.push({
+        key: UNCATEGORIZED,
+        name: 'Uncategorized',
+        exercises: sortExercises(uncategorized),
+      });
+    }
+    return sorted;
+  }, [filteredBase, sortExercises]);
+
+  // The user's own expand/collapse choices, independent of search. Falls
+  // back to "first group only" until they touch a group themselves.
+  const baseExpanded = useMemo(
+    () => expanded ?? new Set(groups.length > 0 ? [groups[0].key] : []),
+    [expanded, groups],
+  );
+  // While searching, every remaining group already matches (the server did
+  // the filtering), so reveal them all without touching `expanded` - it's
+  // restored automatically once the search is cleared.
+  const effectiveExpanded = useMemo(
+    () => (search ? new Set(groups.map((g) => g.key)) : baseExpanded),
+    [search, groups, baseExpanded],
+  );
+
+  function toggleGroup(key: string) {
+    const next = new Set(baseExpanded);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    setExpanded(next);
+  }
+
+  // Flattened, visible (expanded groups only) order - what shift-click range
+  // selection actually operates on.
+  const visibleOrder = useMemo(
+    () =>
+      groups
+        .filter((g) => effectiveExpanded.has(g.key))
+        .flatMap((g) => g.exercises.map((e) => e.id)),
+    [groups, effectiveExpanded],
+  );
+  // All currently filtered exercises, regardless of collapse state - what
+  // "Select all filtered" selects.
+  const allFilteredIds = useMemo(
+    () => filteredBase.map((e) => e.id),
+    [filteredBase],
+  );
+
+  function toggleSelect(id: string, shift: boolean) {
+    const start = visibleOrder.indexOf(anchor.current ?? ''),
+      end = visibleOrder.indexOf(id);
     const ids =
-      shift && start >= 0
-        ? filtered
-            .slice(Math.min(start, end), Math.max(start, end) + 1)
-            .map((e) => e.id)
+      shift && start >= 0 && end >= 0
+        ? visibleOrder.slice(Math.min(start, end), Math.max(start, end) + 1)
         : [id];
     setSelected((prev) =>
       shift
@@ -98,18 +216,102 @@ export default function ExercisesPage() {
     );
     anchor.current = id;
   }
-  const checkbox = (id: string, name: string) => (
-    <label className="flex items-center gap-2 p-3 text-xs">
-      <input
-        type="checkbox"
-        aria-label={`Select ${name}`}
-        checked={selected.includes(id)}
-        onChange={() => {}}
-        onClick={(e) => select(id, e.shiftKey)}
-      />{' '}
-      Select
-    </label>
-  );
+
+  async function justDidIt(id: string) {
+    try {
+      const logs = await practice.complete.mutateAsync({
+        exerciseIds: [id],
+        requestId: crypto.randomUUID(),
+      });
+      toast.success('Practice recorded', {
+        action: logs[0]
+          ? {
+              label: 'Undo',
+              onClick: () =>
+                practice.undo.mutate(logs[0].id, {
+                  onError: () => toast.error('Could not undo'),
+                }),
+            }
+          : undefined,
+      });
+    } catch {
+      toast.error('Could not record practice.');
+    }
+  }
+
+  function ExerciseRow({ exercise }: { exercise: Exercise }) {
+    const stats = practice.stats.data?.find(
+      (s) => s.exerciseId === exercise.id,
+    );
+    const content = (
+      <>
+        {selectMode && (
+          <input
+            type="checkbox"
+            aria-label={`Select ${exercise.name}`}
+            checked={selected.includes(exercise.id)}
+            onChange={() => {}}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              toggleSelect(exercise.id, e.shiftKey);
+            }}
+            className="size-4 shrink-0"
+          />
+        )}
+        {stats?.status14 && (
+          <span
+            className={cn(
+              'size-1.5 shrink-0 rounded-full',
+              STATUS_DOT[stats.status14],
+            )}
+            aria-hidden
+          />
+        )}
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-medium">{exercise.name}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {secondaryLine(stats)}
+          </p>
+        </div>
+      </>
+    );
+    const rowClass =
+      'group flex min-h-[60px] items-center gap-3 border-b px-3 py-2.5 last:border-b-0 hover:bg-accent/50';
+
+    return (
+      <div className="flex items-center">
+        {selectMode ? (
+          <button
+            type="button"
+            onClick={() => toggleSelect(exercise.id, false)}
+            className={cn(rowClass, 'flex-1 text-left')}
+          >
+            {content}
+          </button>
+        ) : (
+          <Link
+            href={`/exercises/detail?id=${exercise.id}`}
+            className={cn(rowClass, 'flex-1')}
+          >
+            {content}
+          </Link>
+        )}
+        {!selectMode && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="mr-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100"
+            disabled={practice.complete.isPending}
+            onClick={() => void justDidIt(exercise.id)}
+          >
+            Just Did It
+          </Button>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -150,30 +352,20 @@ export default function ExercisesPage() {
             ))}
           </TabsList>
         </Tabs>
-        <div className="flex gap-1" aria-label="Exercise view">
-          <Button
-            variant={view === 'grid' ? 'secondary' : 'ghost'}
-            size="icon"
-            aria-label="Grid view"
-            aria-pressed={view === 'grid'}
-            onClick={() => setView('grid')}
-          >
-            <LayoutGrid />
-          </Button>
-          <Button
-            variant={view === 'list' ? 'secondary' : 'ghost'}
-            size="icon"
-            aria-label="List view"
-            aria-pressed={view === 'list'}
-            onClick={() => setView('list')}
-          >
-            <List />
-          </Button>
-        </div>
+        <Button
+          variant={selectMode ? 'secondary' : 'outline'}
+          size="sm"
+          onClick={() => {
+            setSelectMode((v) => !v);
+            setSelected([]);
+          }}
+        >
+          <ListChecks /> {selectMode ? 'Done selecting' : 'Select'}
+        </Button>
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
-        <label>
+        <label className="text-sm">
           Status{' '}
           <select
             className="rounded border bg-background p-2"
@@ -189,7 +381,7 @@ export default function ExercisesPage() {
             ))}
           </select>
         </label>
-        <label>
+        <label className="text-sm">
           Sort{' '}
           <select
             className="rounded border bg-background p-2"
@@ -204,26 +396,73 @@ export default function ExercisesPage() {
             <option value="name">Name</option>
           </select>
         </label>
-        <Button
-          variant="outline"
-          onClick={() => setSelected(filtered.map((e) => e.id))}
-        >
-          Select all filtered
-        </Button>
+        {selectMode && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setSelected(allFilteredIds)}
+          >
+            Select all filtered
+          </Button>
+        )}
       </div>
-      {sort === 'target' && (
-        <p className="text-sm text-muted-foreground">
-          Below this week&apos;s target first, then priority. Weeks start
-          Monday; target 0 is excluded.
-        </p>
-      )}
+
       {(practice.stats.isError || practice.today.isError) && (
         <p role="alert">Practice data could not be loaded. Refresh to retry.</p>
       )}
-      {selected.length > 0 && (
-        <div className="fixed inset-x-3 bottom-20 z-20 md:left-60 md:bottom-4 flex flex-wrap items-center gap-2 rounded border bg-background p-3">
-          <span>{selected.length} selected</span>
+      {isError && <p className="text-destructive">Failed to load exercises.</p>}
+
+      {isLoading ? (
+        <div className="flex flex-col gap-2">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-[60px] rounded-md" />
+          ))}
+        </div>
+      ) : isError ? null : filteredBase.length === 0 ? (
+        <p className="py-12 text-center text-muted-foreground">
+          {search || filter !== 'all' || statusFilter !== 'all'
+            ? 'No exercises match.'
+            : 'No exercises yet - add your first one.'}
+        </p>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {groups.map((group) => (
+            <Collapsible
+              key={group.key}
+              open={effectiveExpanded.has(group.key)}
+              onOpenChange={() => toggleGroup(group.key)}
+              className="rounded-md border"
+            >
+              <CollapsibleTrigger
+                render={<button type="button" />}
+                className="flex w-full items-center gap-2 px-3 py-2.5 text-left font-medium hover:bg-accent/50"
+              >
+                <ChevronRight
+                  className={cn(
+                    'size-4 shrink-0 text-muted-foreground transition-transform',
+                    effectiveExpanded.has(group.key) && 'rotate-90',
+                  )}
+                />
+                {group.name}
+                <span className="text-sm font-normal text-muted-foreground">
+                  ({group.exercises.length})
+                </span>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="border-t">
+                {group.exercises.map((exercise) => (
+                  <ExerciseRow key={exercise.id} exercise={exercise} />
+                ))}
+              </CollapsibleContent>
+            </Collapsible>
+          ))}
+        </div>
+      )}
+
+      {selectMode && selected.length > 0 && (
+        <div className="fixed inset-x-3 bottom-20 z-20 flex flex-wrap items-center gap-2 rounded border bg-background p-3 shadow-lg md:bottom-4 md:left-60">
+          <span className="text-sm">{selected.length} selected</span>
           <Button
+            size="sm"
             disabled={practice.add.isPending}
             onClick={async () => {
               try {
@@ -238,6 +477,8 @@ export default function ExercisesPage() {
             Add to Today
           </Button>
           <Button
+            size="sm"
+            variant="outline"
             disabled={practice.complete.isPending}
             onClick={async () => {
               try {
@@ -254,52 +495,9 @@ export default function ExercisesPage() {
           >
             Just Did It
           </Button>
-          <Button variant="ghost" onClick={() => setSelected([])}>
-            Clear
+          <Button size="sm" variant="ghost" onClick={() => setSelected([])}>
+            <X /> Clear
           </Button>
-        </div>
-      )}
-      {isError && <p className="text-destructive">Failed to load exercises.</p>}
-
-      {isLoading ? (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton key={i} className="aspect-[4/5] rounded-lg" />
-          ))}
-        </div>
-      ) : isError ? null : filtered.length === 0 ? (
-        <p className="py-12 text-center text-muted-foreground">
-          {search || filter !== 'all'
-            ? 'No exercises match.'
-            : 'No exercises yet - add your first one.'}
-        </p>
-      ) : view === 'list' ? (
-        <ul className="divide-y rounded-md border">
-          {filtered.map((exercise) => (
-            <li key={exercise.id}>
-              {checkbox(exercise.id, exercise.name)}
-              <Link
-                className="flex items-center justify-between gap-3 p-4 hover:bg-accent"
-                href={`/exercises/detail?id=${exercise.id}`}
-              >
-                <span className="font-medium">{exercise.name}</span>
-                <span className="text-sm capitalize text-muted-foreground">
-                  {exercise.metadata.difficulty}
-                </span>
-              </Link>
-              <PracticeControls exercise={exercise} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-          {filtered.map((exercise) => (
-            <div key={exercise.id} className="rounded-lg border">
-              {checkbox(exercise.id, exercise.name)}
-              <ExerciseCard exercise={exercise} />
-              <PracticeControls exercise={exercise} />
-            </div>
-          ))}
         </div>
       )}
     </div>
