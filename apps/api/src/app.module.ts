@@ -10,6 +10,7 @@ import { ExercisesModule } from './exercises/exercises.module.js';
 import { CollectionsModule } from './collections/collections.module.js';
 import { WorkoutsModule } from './workouts/workouts.module.js';
 import { OnboardingModule } from './onboarding/onboarding.module.js';
+import { PlanModule } from './plan/plan.module.js';
 
 @Module({
   imports: [
@@ -31,6 +32,7 @@ import { OnboardingModule } from './onboarding/onboarding.module.js';
     WorkoutsModule,
     PracticeModule,
     OnboardingModule,
+    PlanModule,
   ],
 })
 export class AppModule {}

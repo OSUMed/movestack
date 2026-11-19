@@ -49,6 +49,7 @@ model Profile {
   exercises   Exercise[]
   collections Collection[]
   workouts    Workout[]
+  planItems   PlanItem[]
 
   @@map("profiles")
 }
@@ -211,4 +212,30 @@ model PracticeRequest {
  owner Profile @relation(fields: [ownerId], references: [id], onDelete: Cascade)
  @@id([ownerId, id])
  @@map("practice_requests")
+}
+
+/// A scheduled intention for a future date - a lightweight whiteboard, not a
+/// task manager or a completion record. No Prisma relation to Exercise/
+/// Collection/Workout: Prisma can't express a polymorphic FK, same reason
+/// collection_exercises/workout_exercises use a hand-written trigger instead
+/// of a CHECK constraint - enforce_plan_item_owner() is that trigger here.
+/// Deleting the referenced exercise/collection/workout does not cascade-
+/// delete this row; the API resolves the target live and reports it as
+/// missing instead, so a plan never silently disappears or crashes.
+model PlanItem {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId    String   @map("owner_id") @db.Uuid
+  date       DateTime @map("date") @db.Date
+  /// One of 'exercise' | 'collection' | 'workout' - see plan.schemas.ts.
+  targetType String   @map("target_type")
+  targetId   String   @map("target_id") @db.Uuid
+  position   Int
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  owner Profile @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, date, targetType, targetId])
+  @@index([ownerId, date, position])
+  @@map("plan_items")
 }

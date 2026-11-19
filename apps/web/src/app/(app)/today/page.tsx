@@ -30,6 +30,7 @@ import {
 } from '@/lib/celebrate';
 import { useExercises } from '@/hooks/useExercises';
 import { localDate, usePractice, type TodayItem } from '@/hooks/usePractice';
+import { useSuggestedExercises } from '@/hooks/useSuggestedExercises';
 import { useFocusStore } from '@/stores/focusStore';
 
 function TodayRow({
@@ -301,25 +302,11 @@ export default function TodayPage() {
     (stat) => stat.todayLogs.length > 0,
   );
   // Due today, behind the 14-day target, or behind the 28-day target -
-  // each exercise appears at most once even if multiple reasons apply.
-  const suggestions = (exercises.data ?? [])
-    .filter((e) => !rows.some((r) => r.exerciseId === e.id))
-    .map((e) => {
-      const s = p.stats.data?.find((stat) => stat.exerciseId === e.id);
-      if (!s) return null;
-      const reasons: string[] = [];
-      if (s.dueToday) reasons.push('Due today');
-      if (s.status14 === 'needs_attention') {
-        reasons.push(`${s.days14}/${s.expected14} in the last 14 days`);
-      }
-      if (s.status28 === 'needs_attention') {
-        reasons.push(`${s.days28}/${s.expected28} in the last 28 days`);
-      }
-      return reasons.length > 0 ? { exercise: e, reasons } : null;
-    })
-    .filter((x) => x !== null)
-    .sort((a, b) => b.exercise.priority - a.exercise.priority)
-    .slice(0, 8);
+  // shared with Plan's "Suggested Exercises" category (useSuggestedExercises).
+  const { suggestions } = useSuggestedExercises({
+    excludeExerciseIds: rows.map((r) => r.exerciseId),
+    date,
+  });
 
   function openAddDialog() {
     setSelected([]);

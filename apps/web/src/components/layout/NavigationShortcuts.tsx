@@ -13,6 +13,7 @@ const destinations = [
   ['w', 'Workouts', '/workouts'],
   ['a', 'Analytics', '/analytics'],
   ['f', 'Focus', '/focus'],
+  ['p', 'Plan', '/plan'],
 ] as const;
 
 export function NavigationShortcuts() {

@@ -7,5 +7,6 @@ import { WorkoutsService } from './workouts.service.js';
   imports: [ExercisesModule],
   controllers: [WorkoutsController],
   providers: [WorkoutsService],
+  exports: [WorkoutsService],
 })
 export class WorkoutsModule {}
