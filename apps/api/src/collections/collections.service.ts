@@ -1,0 +1,109 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { ExercisesService } from '../exercises/exercises.service.js';
+import { assertFound } from '../common/assert-found.js';
+import type {
+  AddCollectionExerciseDto,
+  CreateCollectionDto,
+  ReorderCollectionExerciseDto,
+  UpdateCollectionDto,
+} from './collections.schemas.js';
+
+@Injectable()
+export class CollectionsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly exercises: ExercisesService,
+  ) {}
+
+  list(ownerId: string) {
+    return this.prisma.collection.findMany({
+      where: { ownerId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  async get(ownerId: string, id: string) {
+    const collection = await this.prisma.collection.findFirst({
+      where: { id, ownerId },
+      include: {
+        exercises: {
+          orderBy: { position: 'asc' },
+          include: { exercise: true },
+        },
+      },
+    });
+    return assertFound(collection, 'Collection not found');
+  }
+
+  create(ownerId: string, dto: CreateCollectionDto) {
+    return this.prisma.collection.create({ data: { ...dto, ownerId } });
+  }
+
+  async update(ownerId: string, id: string, dto: UpdateCollectionDto) {
+    const { count } = await this.prisma.collection.updateMany({
+      where: { id, ownerId },
+      data: dto,
+    });
+    assertFound(count > 0 ? true : null, 'Collection not found');
+    return this.prisma.collection.findFirst({ where: { id, ownerId } });
+  }
+
+  async remove(ownerId: string, id: string) {
+    const { count } = await this.prisma.collection.deleteMany({
+      where: { id, ownerId },
+    });
+    assertFound(count > 0 ? true : null, 'Collection not found');
+  }
+
+  /**
+   * Links an exercise into a collection. Both resources are looked up
+   * scoped to `ownerId` first, so trying to link someone else's exercise
+   * (or into someone else's collection) 404s cleanly here - the
+   * collection_exercises ownership trigger is the backstop, not the first
+   * line of defense (see docs/schema.md).
+   */
+  async addExercise(
+    ownerId: string,
+    collectionId: string,
+    dto: AddCollectionExerciseDto,
+  ) {
+    await this.get(ownerId, collectionId);
+    await this.exercises.get(ownerId, dto.exerciseId);
+
+    return this.prisma.collectionExercise.create({
+      data: {
+        collectionId,
+        exerciseId: dto.exerciseId,
+        position: dto.position,
+      },
+    });
+  }
+
+  async reorderExercise(
+    ownerId: string,
+    collectionId: string,
+    exerciseId: string,
+    dto: ReorderCollectionExerciseDto,
+  ) {
+    await this.get(ownerId, collectionId);
+    const { count } = await this.prisma.collectionExercise.updateMany({
+      where: { collectionId, exerciseId },
+      data: { position: dto.position },
+    });
+    assertFound(count > 0 ? true : null, 'Exercise is not in this collection');
+  }
+
+  /** Removes the link only. The exercise itself stays in the library. */
+  async removeExercise(
+    ownerId: string,
+    collectionId: string,
+    exerciseId: string,
+  ) {
+    await this.get(ownerId, collectionId);
+    const { count } = await this.prisma.collectionExercise.deleteMany({
+      where: { collectionId, exerciseId },
+    });
+    assertFound(count > 0 ? true : null, 'Exercise is not in this collection');
+  }
+}

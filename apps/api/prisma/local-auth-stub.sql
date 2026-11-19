@@ -15,7 +15,7 @@ CREATE SCHEMA IF NOT EXISTS auth;
 
 CREATE TABLE IF NOT EXISTS auth.users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  email TEXT,
+  email TEXT UNIQUE, -- matches the real auth.users, and lets tests upsert by email
   raw_user_meta_data JSONB NOT NULL DEFAULT '{}',
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
