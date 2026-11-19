@@ -9,7 +9,7 @@ import {
 } from 'motion/react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { GripVertical } from 'lucide-react';
+import { GripVertical, ListPlus, ListX } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -30,6 +30,7 @@ import {
 } from '@/lib/celebrate';
 import { useExercises } from '@/hooks/useExercises';
 import { localDate, usePractice, type TodayItem } from '@/hooks/usePractice';
+import { useFocusStore } from '@/stores/focusStore';
 
 function TodayRow({
   item,
@@ -56,6 +57,10 @@ function TodayRow({
     actionLog && logs.some((l) => l.id === actionLog) ? actionLog : logs[0]?.id;
   const busy = p.complete.isPending || p.undo.isPending || p.remove.isPending;
   const completed = logs.length > 0;
+  const basketIds = useFocusStore((s) => s.basketIds);
+  const addToBasket = useFocusStore((s) => s.addToBasket);
+  const removeFromBasket = useFocusStore((s) => s.removeFromBasket);
+  const inFocusBasket = basketIds.includes(item.exerciseId);
 
   return (
     <Reorder.Item
@@ -181,6 +186,29 @@ function TodayRow({
           }
         >
           Remove
+        </Button>
+      </motion.div>
+      <motion.div whileTap={{ scale: 0.93 }}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-label={
+            inFocusBasket
+              ? `Remove ${item.exercise.name} from Focus Basket`
+              : `Add ${item.exercise.name} to Focus Basket`
+          }
+          onClick={() =>
+            inFocusBasket
+              ? removeFromBasket(item.exerciseId)
+              : addToBasket(item.exerciseId)
+          }
+        >
+          {inFocusBasket ? (
+            <ListX className="size-4" />
+          ) : (
+            <ListPlus className="size-4" />
+          )}
+          {inFocusBasket ? 'In Focus' : 'Add to Focus'}
         </Button>
       </motion.div>
     </Reorder.Item>

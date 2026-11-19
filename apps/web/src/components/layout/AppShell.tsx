@@ -36,6 +36,7 @@ import {
 } from '@/components/ui/sidebar';
 import { ThemeToggle } from './ThemeToggle';
 import { MobileNav } from './MobileNav';
+import { FloatingFocusBasket } from '@/components/focus/FloatingFocusBasket';
 import { supabase } from '@/services/supabaseClient';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -222,6 +223,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {children}
         </main>
         <MobileNav items={NAV_ITEMS} />
+        <FloatingFocusBasket />
       </SidebarInset>
     </SidebarProvider>
   );

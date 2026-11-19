@@ -1,7 +1,15 @@
 'use client';
 
 import { AnimatePresence, motion } from 'motion/react';
-import { ChevronRight, ListChecks, Plus, Search, X } from 'lucide-react';
+import {
+  ChevronRight,
+  ListChecks,
+  ListPlus,
+  ListX,
+  Plus,
+  Search,
+  X,
+} from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -25,6 +33,7 @@ import {
 } from '@/hooks/usePractice';
 import type { Exercise } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { useFocusStore } from '@/stores/focusStore';
 
 const STATUS_FILTERS = ['all', 'due', 'attention14', 'attention28'] as const;
 const STATUS_FILTER_LABELS: Record<(typeof STATUS_FILTERS)[number], string> = {
@@ -59,6 +68,9 @@ function secondaryLine(stats: PracticeStats | undefined): string {
 
 export default function ExercisesPage() {
   const practice = usePractice();
+  const basketIds = useFocusStore((s) => s.basketIds);
+  const addToBasket = useFocusStore((s) => s.addToBasket);
+  const removeFromBasket = useFocusStore((s) => s.removeFromBasket);
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const anchor = useRef<string | null>(null);
@@ -288,6 +300,7 @@ export default function ExercisesPage() {
     const stats = practice.stats.data?.find(
       (s) => s.exerciseId === exercise.id,
     );
+    const inFocusBasket = basketIds.includes(exercise.id);
     const adherence14 =
       stats?.expected14 != null && stats.expected14 > 0
         ? (stats.days14 / stats.expected14) * 100
@@ -357,19 +370,40 @@ export default function ExercisesPage() {
           </motion.div>
         )}
         {!selectMode && (
-          <motion.div
-            whileTap={{ scale: 0.92 }}
-            className="mr-2 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100"
-          >
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={practice.complete.isPending}
-              onClick={(e) => void justDidIt(exercise.id, originFromEvent(e))}
-            >
-              Just Did It
-            </Button>
-          </motion.div>
+          <div className="mr-2 flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
+            <motion.div whileTap={{ scale: 0.92 }}>
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-label={
+                  inFocusBasket
+                    ? `Remove ${exercise.name} from Focus Basket`
+                    : `Add ${exercise.name} to Focus Basket`
+                }
+                onClick={() =>
+                  inFocusBasket
+                    ? removeFromBasket(exercise.id)
+                    : addToBasket(exercise.id)
+                }
+              >
+                {inFocusBasket ? (
+                  <ListX className="size-4" />
+                ) : (
+                  <ListPlus className="size-4" />
+                )}
+              </Button>
+            </motion.div>
+            <motion.div whileTap={{ scale: 0.92 }}>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={practice.complete.isPending}
+                onClick={(e) => void justDidIt(exercise.id, originFromEvent(e))}
+              >
+                Just Did It
+              </Button>
+            </motion.div>
+          </div>
         )}
       </div>
     );
