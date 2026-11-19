@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { toast } from 'sonner';
-import { getYoutubeId } from '@/lib/youtube';
+import { getVideoEmbedUrl } from '@/lib/video-embed';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -90,12 +90,12 @@ function ExerciseDetailContent() {
           <h2 className="font-medium">Media</h2>
           <ul className="flex flex-col gap-2">
             {exercise.media.map((m) => {
-              const videoId = getYoutubeId(m.url);
+              const embedUrl = getVideoEmbedUrl(m.url);
               return (
                 <li key={m.id} className="flex flex-col gap-2">
-                  {videoId && (
+                  {embedUrl && (
                     <iframe
-                      src={`https://www.youtube.com/embed/${videoId}?playsinline=1`}
+                      src={embedUrl}
                       title={m.title ?? `${exercise.name} video`}
                       className="aspect-video min-h-[200px] w-full rounded-md border"
                       loading="lazy"
