@@ -3,14 +3,17 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronUp, ChevronDown, ListTodo, X } from 'lucide-react';
+import { ChevronUp, ChevronDown, ListTodo, Play, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useExercises } from '@/hooks/useExercises';
 import { useFocusStore } from '@/stores/focusStore';
 
 /** Compact floating widget showing the Focus Basket outside the Focus
  * Session itself - visible on Today/Exercises whenever at least one
- * exercise has been added, and hidden while a session is in progress. */
+ * exercise has been added. While a session is active it collapses to a
+ * one-line "Resume Focus Session" link rather than disappearing entirely -
+ * there's otherwise no other way back into /focus once you've navigated
+ * away, short of editing the URL. */
 export function FloatingFocusBasket() {
   const pathname = usePathname();
   const router = useRouter();
@@ -22,14 +25,34 @@ export function FloatingFocusBasket() {
   const startSession = useFocusStore((s) => s.startSession);
   const [expanded, setExpanded] = useState(false);
 
-  const hidden = pathname.startsWith('/focus') || sessionActive;
+  const hidden = pathname.startsWith('/focus');
   const items = basketIds
     .map((id) => exercises?.find((e) => e.id === id))
     .filter((e) => e != null);
 
+  if (hidden || items.length === 0) return null;
+
+  if (sessionActive) {
+    return (
+      <AnimatePresence>
+        <motion.div
+          initial={{ opacity: 0, y: 24, scale: 0.95 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: 24, scale: 0.95 }}
+          transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+          className="fixed right-3 bottom-20 z-30 md:right-6 md:bottom-6"
+        >
+          <Button className="shadow-lg" onClick={() => router.push('/focus')}>
+            <Play className="size-4" /> Resume Focus Session
+          </Button>
+        </motion.div>
+      </AnimatePresence>
+    );
+  }
+
   return (
     <AnimatePresence>
-      {!hidden && items.length > 0 && (
+      {items.length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: 24, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}

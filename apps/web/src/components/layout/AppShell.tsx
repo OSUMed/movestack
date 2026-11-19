@@ -1,11 +1,13 @@
 'use client';
 
 import {
+  BarChart3,
   Dumbbell,
   Folder,
   LogOut,
   Pencil,
   Settings,
+  Sun,
   Users,
 } from 'lucide-react';
 import { motion } from 'motion/react';
@@ -40,24 +42,14 @@ import { supabase } from '@/services/supabaseClient';
 import { useAuthStore } from '@/stores/authStore';
 
 const NAV_ITEMS = [
-  { href: '/today', label: 'Today', icon: Dumbbell },
+  { href: '/today', label: 'Today', icon: Sun },
   { href: '/exercises', label: 'Exercises', icon: Dumbbell },
   { href: '/exercises/edit', label: 'Edit Exercises', icon: Pencil },
   { href: '/collections', label: 'Collections', icon: Folder },
+  { href: '/analytics', label: 'Analytics', icon: BarChart3 },
   // Workouts tab hidden for now - route still exists, just not linked.
   { href: '/community', label: 'Community', icon: Users },
 ];
-
-/** Shared-layout mint pill that glides between nav items as the active route changes. */
-function ActiveIndicator() {
-  return (
-    <motion.div
-      layoutId="sidebar-active-pill"
-      transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-      className="absolute inset-0 rounded-xl border border-primary/30 bg-primary/15"
-    />
-  );
-}
 
 function NavIcon({
   icon: Icon,
@@ -68,7 +60,7 @@ function NavIcon({
 }) {
   return (
     <motion.span
-      className="relative z-10 flex items-center"
+      className="flex items-center"
       whileHover={{ rotate: active ? 0 : [0, -8, 8, -4, 0] }}
       transition={{ duration: 0.4 }}
     >
@@ -131,20 +123,23 @@ export function AppShell({ children }: { children: ReactNode }) {
                         render={<Link href={item.href} />}
                         isActive={active}
                         tooltip={item.label}
-                        style={{ minHeight: 54 }}
-                        className="relative !h-auto overflow-visible rounded-xl px-3.5 py-3 text-[15px] data-active:bg-transparent"
+                        className="h-auto rounded-xl p-0 text-[15px] data-active:bg-transparent"
                       >
+                        {/* Background, padding, and rounding all live on this
+                            one element - the icon sits inside the exact same
+                            padded box the active fill covers, so there's no
+                            absolute-overlay alignment to get wrong. */}
                         <motion.span
                           whileTap={{ scale: 0.97 }}
-                          className="relative flex w-full items-center gap-3 self-stretch"
+                          style={{ minHeight: 54 }}
+                          className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-3 transition-colors duration-150 ${
+                            active
+                              ? 'border border-primary/30 bg-primary/15 font-semibold text-primary'
+                              : ''
+                          }`}
                         >
-                          {active && <ActiveIndicator />}
                           <NavIcon icon={item.icon} active={active} />
-                          <span
-                            className={`relative z-10 ${active ? 'font-semibold text-primary' : ''}`}
-                          >
-                            {item.label}
-                          </span>
+                          <span>{item.label}</span>
                         </motion.span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>

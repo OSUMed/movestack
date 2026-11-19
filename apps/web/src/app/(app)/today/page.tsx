@@ -391,6 +391,7 @@ export default function TodayPage() {
           className="flex flex-col items-center gap-4 rounded-lg border border-dashed p-8 text-center"
         >
           <motion.div
+            className="w-full max-w-xs"
             variants={{
               hidden: reducedMotion ? {} : { opacity: 0, y: 10, scale: 0.95 },
               show: { opacity: 1, y: 0, scale: 1 },
