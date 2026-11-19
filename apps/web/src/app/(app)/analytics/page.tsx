@@ -323,7 +323,10 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        data-tour="tour-analytics"
+        className="flex flex-wrap items-center justify-between gap-3"
+      >
         <div>
           <h1 className="font-heading text-2xl font-semibold">Analytics</h1>
           <p className="text-sm text-muted-foreground">

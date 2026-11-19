@@ -9,12 +9,16 @@ import {
 } from '@/hooks/useOnboarding';
 import { supabase } from '@/services/supabaseClient';
 import { useAuthStore } from '@/stores/authStore';
+import { useTourStore } from '@/stores/tourStore';
 
 export default function SettingsPage() {
   const session = useAuthStore((s) => s.session);
   const setOnboardingDismissed = useAuthStore((s) => s.setOnboardingDismissed);
   const { data: onboarding } = useOnboardingStatus();
   const setVisibility = useSetOnboardingVisibility();
+  const tourEnabled = useTourStore((s) => s.enabled);
+  const setTourEnabled = useTourStore((s) => s.setEnabled);
+  const startTour = useTourStore((s) => s.start);
 
   function toggleOnboarding() {
     const next = !onboarding?.onboardingVisible;
@@ -74,6 +78,35 @@ export default function SettingsPage() {
             onClick={toggleOnboarding}
           >
             {onboarding?.onboardingVisible ? 'On' : 'Off'}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Product Tour</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm text-muted-foreground">
+                Offer the interactive walkthrough
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Controls whether &ldquo;Take a Tour&rdquo; is offered from the
+                Starter Guide. Turning this off doesn&apos;t stop a tour already
+                running.
+              </p>
+            </div>
+            <Button
+              variant={tourEnabled ? 'secondary' : 'outline'}
+              onClick={() => setTourEnabled(!tourEnabled)}
+            >
+              {tourEnabled ? 'On' : 'Off'}
+            </Button>
+          </div>
+          <Button variant="outline" onClick={() => startTour()}>
+            Take a Tour now
           </Button>
         </CardContent>
       </Card>

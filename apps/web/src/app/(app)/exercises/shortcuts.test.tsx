@@ -13,7 +13,10 @@ import { NavigationShortcuts } from '@/components/layout/NavigationShortcuts';
 import { useAuthStore } from '@/stores/authStore';
 import { useFocusStore } from '@/stores/focusStore';
 const { router } = vi.hoisted(() => ({ router: { push: vi.fn() } }));
-vi.mock('next/navigation', () => ({ useRouter: () => router }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => router,
+  useSearchParams: () => new URLSearchParams(),
+}));
 vi.mock('@/services/supabaseClient', () => ({
   supabase: { auth: { getSession: async () => ({ data: { session: null } }) } },
 }));

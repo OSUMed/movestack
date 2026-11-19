@@ -145,3 +145,66 @@
     transition: none;
   }
 }
+
+/* Product tour (Driver.js) popover - themed to match MoveStack rather than
+ * the library's default light-only look. See components/tour/ProductTour. */
+.movestack-tour-popover.driver-popover {
+  background-color: var(--popover);
+  color: var(--popover-foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.18);
+  max-width: 320px;
+}
+.movestack-tour-popover .driver-popover-title {
+  font-weight: 600;
+  color: var(--popover-foreground);
+}
+.movestack-tour-popover .driver-popover-description {
+  color: var(--muted-foreground);
+}
+.movestack-tour-popover .driver-popover-progress-text {
+  color: var(--muted-foreground);
+}
+.movestack-tour-popover .driver-popover-footer-btn {
+  background-color: var(--background);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 4px 10px;
+  transition:
+    transform 0.15s ease,
+    background-color 0.15s ease;
+}
+.movestack-tour-popover .driver-popover-footer-btn:hover {
+  background-color: var(--accent);
+}
+.movestack-tour-popover .driver-popover-footer-btn:active {
+  transform: scale(0.96);
+}
+.movestack-tour-popover .driver-popover-next-btn {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+  border-color: transparent;
+}
+.movestack-tour-popover .driver-popover-next-btn:hover {
+  background-color: var(--primary);
+  opacity: 0.9;
+}
+.movestack-tour-popover .driver-popover-arrow-side-left {
+  border-right-color: var(--popover);
+}
+.movestack-tour-popover .driver-popover-arrow-side-right {
+  border-left-color: var(--popover);
+}
+.movestack-tour-popover .driver-popover-arrow-side-top {
+  border-bottom-color: var(--popover);
+}
+.movestack-tour-popover .driver-popover-arrow-side-bottom {
+  border-top-color: var(--popover);
+}
+@media (prefers-reduced-motion: reduce) {
+  .movestack-tour-popover .driver-popover-footer-btn {
+    transition: none;
+  }
+}

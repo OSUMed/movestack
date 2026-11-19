@@ -13,7 +13,7 @@ import {
 import { motion } from 'motion/react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
+import { Suspense, useEffect, type ReactNode } from 'react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -39,6 +39,8 @@ import { NavigationShortcuts } from './NavigationShortcuts';
 import { ThemeToggle } from './ThemeToggle';
 import { MobileNav } from './MobileNav';
 import { FloatingFocusBasket } from '@/components/focus/FloatingFocusBasket';
+import { ProductTour } from '@/components/tour/ProductTour';
+import { TourQueryStarter } from '@/components/tour/TourQueryStarter';
 import { supabase } from '@/services/supabaseClient';
 import { useAuthStore } from '@/stores/authStore';
 import { useOnboardingStatus } from '@/hooks/useOnboarding';
@@ -245,6 +247,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         <MobileNav items={NAV_ITEMS} />
         <FloatingFocusBasket />
         <NavigationShortcuts key={pathname} />
+        <ProductTour />
+        <Suspense fallback={null}>
+          <TourQueryStarter />
+        </Suspense>
       </SidebarInset>
     </SidebarProvider>
   );

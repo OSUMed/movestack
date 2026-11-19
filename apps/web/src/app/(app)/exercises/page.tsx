@@ -11,7 +11,15 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
+import {
+  Suspense,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -104,7 +112,7 @@ function StarterGuideBanner() {
   );
 }
 
-export default function ExercisesPage() {
+function ExercisesPageContent() {
   const practice = usePractice();
   const [quickAdd, setQuickAdd] = useState(false);
   const [quickAddMounted, setQuickAddMounted] = useState(false);
@@ -124,6 +132,21 @@ export default function ExercisesPage() {
   const [statusFilter, setStatusFilter] =
     useState<(typeof STATUS_FILTERS)[number]>('all');
   const { data, isLoading, isError } = useExercises(search || undefined);
+
+  // Deep links from the Starter Guide / product tour: `?collection=<id>`
+  // pre-selects a filter, `?select=1` opens Select mode so the user picks
+  // exercises themselves (for Add to Today / Add to Focus Basket) rather
+  // than anything being scheduled automatically. Applied once on mount.
+  const searchParams = useSearchParams();
+  const appliedDeepLink = useRef(false);
+  useEffect(() => {
+    if (appliedDeepLink.current) return;
+    appliedDeepLink.current = true;
+    const collection = searchParams.get('collection');
+    if (collection) setSelectedCollection(collection);
+    if (searchParams.get('select') === '1') setSelectMode(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const collections = useMemo(() => {
     const collMap = new Map<string, string>();
@@ -380,7 +403,13 @@ export default function ExercisesPage() {
     }
   }
 
-  function ExerciseRow({ exercise }: { exercise: Exercise }) {
+  function ExerciseRow({
+    exercise,
+    tourTarget,
+  }: {
+    exercise: Exercise;
+    tourTarget?: boolean;
+  }) {
     const stats = practice.stats.data?.find(
       (s) => s.exerciseId === exercise.id,
     );
@@ -433,7 +462,10 @@ export default function ExercisesPage() {
       'group flex min-h-[60px] items-center gap-3 border-b px-3 py-2.5 last:border-b-0 transition-colors hover:bg-accent/50';
 
     return (
-      <div className="flex items-center">
+      <div
+        data-tour={tourTarget ? 'tour-focus' : undefined}
+        className="flex items-center"
+      >
         {selectMode ? (
           <motion.button
             type="button"
@@ -557,7 +589,10 @@ export default function ExercisesPage() {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <div
+        data-tour="tour-exercises"
+        className="flex flex-wrap items-center gap-3"
+      >
         <div className="relative max-w-xs flex-1">
           <Search className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -675,7 +710,7 @@ export default function ExercisesPage() {
         </p>
       ) : (
         <div className="flex flex-col gap-2">
-          {groups.map((group) => (
+          {groups.map((group, groupIndex) => (
             <Collapsible
               key={group.key}
               open={effectiveExpanded.has(group.key)}
@@ -698,7 +733,7 @@ export default function ExercisesPage() {
                 </span>
               </CollapsibleTrigger>
               <CollapsibleContent className="border-t">
-                {group.exercises.map((exercise) => (
+                {group.exercises.map((exercise, exerciseIndex) => (
                   <motion.div
                     key={
                       exercise.id === newId ? `${exercise.id}-new` : exercise.id
@@ -716,7 +751,10 @@ export default function ExercisesPage() {
                         : { type: 'spring', stiffness: 400, damping: 32 }
                     }
                   >
-                    <ExerciseRow exercise={exercise} />
+                    <ExerciseRow
+                      exercise={exercise}
+                      tourTarget={groupIndex === 0 && exerciseIndex === 0}
+                    />
                   </motion.div>
                 ))}
               </CollapsibleContent>
@@ -771,5 +809,13 @@ export default function ExercisesPage() {
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+export default function ExercisesPage() {
+  return (
+    <Suspense>
+      <ExercisesPageContent />
+    </Suspense>
   );
 }
