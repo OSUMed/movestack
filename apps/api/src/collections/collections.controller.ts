@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { z } from 'zod';
+import { resourceIdSchema } from '../common/resource-id.schema.js';
 import type { SupabaseUser } from '../auth/supabase-user.interface.js';
 import { CollectionsService } from './collections.service.js';
 import {
@@ -19,7 +20,7 @@ import {
   updateCollectionSchema,
 } from './collections.schemas.js';
 
-const uuid = z.uuid();
+const uuid = resourceIdSchema;
 
 @Controller('collections')
 export class CollectionsController {

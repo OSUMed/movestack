@@ -35,6 +35,10 @@ apps/api/src/
 apps/api/prisma/ schema.prisma, migrations/
 ```
 
+## Course development workflow
+
+`npm run dev` starts only the local frontend, using the production Render API and existing Supabase project. No separate development Supabase project is needed yet. Local UI changes affect shared production data. `dev:local` and database tests remain optional isolated local workflows.
+
 ## Frontend rules
 
 - Next.js is a client-side React shell. **No** API routes, Server Actions, or server-side data fetching. `output: 'export'` must keep building.

@@ -1,4 +1,4 @@
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, StandardSchemaValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
@@ -32,6 +32,7 @@ describe('Authentication (e2e)', () => {
       .compile();
 
     app = moduleRef.createNestApplication();
+    app.useGlobalPipes(new StandardSchemaValidationPipe());
     await app.init();
 
     prisma = createTestPrisma();
@@ -79,6 +80,47 @@ describe('Authentication (e2e)', () => {
     await request(app.getHttpServer())
       .get('/health')
       .expect(200, { status: 'ok' });
+  });
+
+  it('accepts stored seed-style IDs in detail routes and membership inputs', async () => {
+    const headers = { Authorization: `Bearer ${signTestToken(aliceId)}` };
+    const exerciseId = '99000000-0000-0000-0000-000000000001';
+    const collectionId = '99000000-0000-0000-0000-000000000002';
+    const workoutId = '99000000-0000-0000-0000-000000000003';
+    await prisma.exercise.create({
+      data: { id: exerciseId, ownerId: aliceId, name: 'Seed ID regression' },
+    });
+    await prisma.collection.create({
+      data: { id: collectionId, ownerId: aliceId, name: 'Seed collection' },
+    });
+    await prisma.workout.create({
+      data: { id: workoutId, ownerId: aliceId, name: 'Seed workout' },
+    });
+    for (const path of [
+      `/exercises/${exerciseId}`,
+      `/collections/${collectionId}`,
+      `/workouts/${workoutId}`,
+    ]) {
+      await request(app.getHttpServer()).get(path).set(headers).expect(200);
+      await request(app.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${signTestToken(bobId)}`)
+        .expect(404);
+    }
+    await request(app.getHttpServer())
+      .post(`/collections/${collectionId}/exercises`)
+      .set(headers)
+      .send({ exerciseId, position: 0 })
+      .expect(201);
+    await request(app.getHttpServer())
+      .post(`/workouts/${workoutId}/exercises`)
+      .set(headers)
+      .send({ exerciseId, position: 0 })
+      .expect(201);
+    await request(app.getHttpServer())
+      .get('/exercises/not-a-uuid')
+      .set(headers)
+      .expect(400);
   });
 
   it('accepts a valid token and scopes data to that user (two-user isolation)', async () => {

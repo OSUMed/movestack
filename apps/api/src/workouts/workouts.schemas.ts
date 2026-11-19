@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { resourceIdSchema } from '../common/resource-id.schema.js';
 
 export const createWorkoutSchema = z.object({
   name: z.string().trim().min(1).max(200),
@@ -19,7 +20,7 @@ const prescription = {
 };
 
 export const addWorkoutExerciseSchema = z.object({
-  exerciseId: z.uuid(),
+  exerciseId: resourceIdSchema,
   ...prescription,
 });
 export type AddWorkoutExerciseDto = z.infer<typeof addWorkoutExerciseSchema>;

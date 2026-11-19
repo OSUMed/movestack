@@ -29,6 +29,6 @@ services:
       - key: DIRECT_URL
         sync: false
       - key: CORS_ORIGINS
-        sync: false
+        value: https://movestack-five.vercel.app,http://localhost:3000
       - key: SUPABASE_URL
         value: https://wujaixtozyjfthofmrbu.supabase.co

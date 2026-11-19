@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { CurrentUser } from '@nestjs/authentication';
 import { z } from 'zod';
+import { resourceIdSchema } from '../common/resource-id.schema.js';
 import type { SupabaseUser } from '../auth/supabase-user.interface.js';
 import { ExercisesService } from './exercises.service.js';
 import {
@@ -20,7 +21,7 @@ import {
   updateExerciseSchema,
 } from './exercises.schemas.js';
 
-const uuid = z.uuid();
+const uuid = resourceIdSchema;
 
 @Controller('exercises')
 export class ExercisesController {

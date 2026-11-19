@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { resourceIdSchema } from '../common/resource-id.schema.js';
 import { visibilitySchema } from '../exercises/exercises.schemas.js';
 
 export const createCollectionSchema = z.object({
@@ -12,7 +13,7 @@ export const updateCollectionSchema = createCollectionSchema.partial();
 export type UpdateCollectionDto = z.infer<typeof updateCollectionSchema>;
 
 export const addCollectionExerciseSchema = z.object({
-  exerciseId: z.uuid(),
+  exerciseId: resourceIdSchema,
   position: z.number().int().min(0).default(0),
 });
 export type AddCollectionExerciseDto = z.infer<
