@@ -23,7 +23,7 @@ Deploy in this order: Supabase, then Render, then Vercel. Each step needs a URL 
 
 With the Session pooler, one URL serves both purposes, so `DIRECT_URL` can stay unset. Prisma CLI falls back to `DATABASE_URL`, as configured in `apps/api/prisma.config.ts`.
 
-SSL: Supabase accepts TLS connections. We'll confirm and document the exact `sslmode` query parameter for the `pg` driver when we first connect to the real Supabase database. Until then it is unverified.
+SSL: Supabase's Session pooler uses TLS by default. No `sslmode` parameter is needed; the connection just works.
 
 ## 2. Render (NestJS API)
 
