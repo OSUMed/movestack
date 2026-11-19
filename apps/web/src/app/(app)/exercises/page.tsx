@@ -370,11 +370,18 @@ export default function ExercisesPage() {
           </motion.div>
         )}
         {!selectMode && (
-          <div className="mr-2 flex items-center gap-1 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-within:opacity-100">
+          // Always visible by default (touch devices, including tablets at
+          // md+ width with no hover capability). Only devices that actually
+          // support hover get the hover-reveal treatment, via a real
+          // hover-capability media query rather than a viewport breakpoint -
+          // a touch tablet at desktop width must never lose these to a
+          // hover it can't perform.
+          <div className="mr-2 flex items-center gap-1 opacity-100 [@media(hover:hover)_and_(pointer:fine)]:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-focus-within:opacity-100">
             <motion.div whileTap={{ scale: 0.92 }}>
               <Button
                 size="sm"
                 variant="ghost"
+                className="size-11 p-0"
                 aria-label={
                   inFocusBasket
                     ? `Remove ${exercise.name} from Focus Basket`
@@ -397,6 +404,7 @@ export default function ExercisesPage() {
               <Button
                 size="sm"
                 variant="ghost"
+                className="min-h-11 px-3"
                 disabled={practice.complete.isPending}
                 onClick={(e) => void justDidIt(exercise.id, originFromEvent(e))}
               >

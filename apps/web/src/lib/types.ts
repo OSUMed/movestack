@@ -80,4 +80,7 @@ export interface Workout {
   createdAt: string;
   updatedAt: string;
   exercises?: WorkoutExercise[];
+  /** Present on the list endpoint only - the detail endpoint returns the
+   * full `exercises` array instead, whose length serves the same purpose. */
+  _count?: { exercises: number };
 }

@@ -290,19 +290,14 @@ export default function EditExercisesPage() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex flex-col gap-0.5">
-                        <Link
-                          href={`/exercises/detail?id=${exercise.id}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-medium hover:underline"
-                        >
-                          {exercise.name}
-                        </Link>
-                        <p className="text-xs text-muted-foreground">
-                          {exercise.id}
-                        </p>
-                      </div>
+                      <Link
+                        href={`/exercises/detail?id=${exercise.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium hover:underline"
+                      >
+                        {exercise.name}
+                      </Link>
                       <AnimatePresence>
                         {hasChanges && (
                           <motion.span

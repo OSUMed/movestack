@@ -20,6 +20,7 @@ export class WorkoutsService {
     return this.prisma.workout.findMany({
       where: { ownerId },
       orderBy: { createdAt: 'desc' },
+      include: { _count: { select: { exercises: true } } },
     });
   }
 

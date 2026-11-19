@@ -216,6 +216,7 @@ function TodayRow({
 }
 export default function TodayPage() {
   const [date, setDate] = useState(localDate);
+  const reducedMotion = useReducedMotion();
   const p = usePractice(date);
   const exercises = useExercises();
   const [open, setOpen] = useState(false);
@@ -376,16 +377,54 @@ export default function TodayPage() {
       {p.today.isLoading ? (
         <p>Loading your practice…</p>
       ) : !p.today.isError && rows.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 rounded-lg border border-dashed p-8 text-center">
-          <EmptyTodayIllustration />
-          <div>
+        <motion.div
+          initial={reducedMotion ? false : 'hidden'}
+          animate="show"
+          variants={{
+            hidden: {},
+            show: {
+              transition: reducedMotion
+                ? undefined
+                : { staggerChildren: 0.12, delayChildren: 0.05 },
+            },
+          }}
+          className="flex flex-col items-center gap-4 rounded-lg border border-dashed p-8 text-center"
+        >
+          <motion.div
+            variants={{
+              hidden: reducedMotion ? {} : { opacity: 0, y: 10, scale: 0.95 },
+              show: { opacity: 1, y: 0, scale: 1 },
+            }}
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : { type: 'spring', stiffness: 260, damping: 22 }
+            }
+          >
+            <EmptyTodayIllustration />
+          </motion.div>
+          <motion.div
+            variants={{
+              hidden: reducedMotion ? {} : { opacity: 0, y: 8 },
+              show: { opacity: 1, y: 0 },
+            }}
+            transition={{ duration: reducedMotion ? 0 : 0.35, ease: 'easeOut' }}
+          >
             <p className="font-medium">Nothing scheduled for today</p>
             <p className="text-sm text-muted-foreground">
               Add an exercise or choose from suggestions below.
             </p>
-          </div>
-          <Button onClick={openAddDialog}>Add Exercises</Button>
-        </div>
+          </motion.div>
+          <motion.div
+            variants={{
+              hidden: reducedMotion ? {} : { opacity: 0, y: 8 },
+              show: { opacity: 1, y: 0 },
+            }}
+            transition={{ duration: reducedMotion ? 0 : 0.35, ease: 'easeOut' }}
+          >
+            <Button onClick={openAddDialog}>Add Exercises</Button>
+          </motion.div>
+        </motion.div>
       ) : null}
       <Reorder.Group
         as="ul"

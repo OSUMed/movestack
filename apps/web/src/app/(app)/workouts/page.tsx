@@ -1,6 +1,6 @@
 'use client';
 
-import { LayoutGrid, Plus } from 'lucide-react';
+import { Dumbbell, LayoutGrid, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -52,13 +52,18 @@ export default function WorkoutsPage() {
                     {workout.name}
                   </CardTitle>
                 </CardHeader>
-                {workout.description && (
-                  <CardContent>
+                <CardContent className="space-y-2">
+                  {workout.description && (
                     <p className="line-clamp-2 text-sm text-muted-foreground">
                       {workout.description}
                     </p>
-                  </CardContent>
-                )}
+                  )}
+                  <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <Dumbbell className="size-3.5" />
+                    {workout._count?.exercises ?? 0} exercise
+                    {workout._count?.exercises === 1 ? '' : 's'}
+                  </p>
+                </CardContent>
               </Card>
             </Link>
           ))}
