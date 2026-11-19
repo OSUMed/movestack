@@ -29,6 +29,12 @@ export class ExercisesService {
           ? { contains: query.search, mode: 'insensitive' }
           : undefined,
       },
+      include: {
+        media: true,
+        collectionExercises: {
+          include: { collection: { select: { id: true, name: true } } },
+        },
+      },
       orderBy: { createdAt: 'desc' },
     });
   }

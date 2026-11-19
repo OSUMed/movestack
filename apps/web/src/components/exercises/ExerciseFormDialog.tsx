@@ -75,6 +75,8 @@ function ExerciseFormFields({
     exercise?.metadata.muscle_groups?.join(', ') ?? '',
   );
   const [videoUrl, setVideoUrl] = useState('');
+  const [priority, setPriority] = useState(exercise?.priority ?? 3);
+  const [targetPerWeek, setTarget] = useState(exercise?.targetPerWeek ?? 0);
 
   const create = useCreateExercise();
   const update = useUpdateExercise(exercise?.id ?? '');
@@ -88,6 +90,8 @@ function ExerciseFormFields({
       muscle_groups: toList(muscleGroups),
     } as Exercise['metadata'];
     const input = {
+      priority,
+      targetPerWeek,
       name,
       description: description || null,
       notes: notes || null,
@@ -212,6 +216,30 @@ function ExerciseFormFields({
             />
           </div>
         }
+        <div className="grid grid-cols-2 gap-3">
+          <Label>
+            Priority (1–5)
+            <Input
+              type="number"
+              min={1}
+              max={5}
+              required
+              value={priority}
+              onChange={(e) => setPriority(Number(e.target.value))}
+            />
+          </Label>
+          <Label>
+            Target per week (0–7)
+            <Input
+              type="number"
+              min={0}
+              max={7}
+              required
+              value={targetPerWeek}
+              onChange={(e) => setTarget(Number(e.target.value))}
+            />
+          </Label>
+        </div>
         <DialogFooter>
           <Button type="submit" disabled={saving}>
             {saving ? 'Saving...' : isEdit ? 'Save changes' : 'Create exercise'}

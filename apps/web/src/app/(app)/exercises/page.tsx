@@ -2,7 +2,7 @@
 
 import { Plus, Search, LayoutGrid, List } from 'lucide-react';
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -11,9 +11,17 @@ import { ExerciseCard } from '@/components/exercises/ExerciseCard';
 import { ExerciseFormDialog } from '@/components/exercises/ExerciseFormDialog';
 import { useExercises } from '@/hooks/useExercises';
 
+import { usePractice } from '@/hooks/usePractice';
+import { PracticeControls } from '@/components/practice/PracticeControls';
+import { toast } from 'sonner';
+
 const FILTERS = ['all', 'beginner', 'intermediate', 'advanced'] as const;
 
 export default function ExercisesPage() {
+  const practice = usePractice();
+  const [selected, setSelected] = useState<string[]>([]);
+  const anchor = useRef<string | null>(null);
+  const [sort, setSort] = useState('priority');
   const [search, setSearch] = useState('');
   const [view, setView] = useState<'grid' | 'list'>('grid');
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
@@ -21,12 +29,60 @@ export default function ExercisesPage() {
 
   const filtered = useMemo(
     () =>
-      (data ?? []).filter(
-        (ex) => filter === 'all' || ex.metadata.difficulty === filter,
-      ),
-    [data, filter],
+      (data ?? [])
+        .filter((ex) => filter === 'all' || ex.metadata.difficulty === filter)
+        .sort((a, b) => {
+          const sa = practice.stats.data?.find((s) => s.exerciseId === a.id),
+            sb = practice.stats.data?.find((s) => s.exerciseId === b.id);
+          if (sort === 'name') return a.name.localeCompare(b.name);
+          if (sort === 'recent' || sort === 'least') {
+            const delta =
+              Date.parse(sa?.latest ?? '1970-01-01') -
+              Date.parse(sb?.latest ?? '1970-01-01');
+            return sort === 'recent' ? -delta : delta;
+          }
+          if (sort === 'target') {
+            const belowA =
+                a.targetPerWeek > 0 && (sa?.weekCount ?? 0) < a.targetPerWeek,
+              belowB =
+                b.targetPerWeek > 0 && (sb?.weekCount ?? 0) < b.targetPerWeek;
+            if (belowA !== belowB) return Number(belowB) - Number(belowA);
+          }
+          return b.priority - a.priority || a.name.localeCompare(b.name);
+        }),
+    [data, filter, sort, practice.stats.data],
   );
 
+  function select(id: string, shift: boolean) {
+    const start = filtered.findIndex((e) => e.id === anchor.current),
+      end = filtered.findIndex((e) => e.id === id);
+    const ids =
+      shift && start >= 0
+        ? filtered
+            .slice(Math.min(start, end), Math.max(start, end) + 1)
+            .map((e) => e.id)
+        : [id];
+    setSelected((prev) =>
+      shift
+        ? [...new Set([...prev, ...ids])]
+        : prev.includes(id)
+          ? prev.filter((x) => x !== id)
+          : [...prev, id],
+    );
+    anchor.current = id;
+  }
+  const checkbox = (id: string, name: string) => (
+    <label className="flex items-center gap-2 p-3 text-xs">
+      <input
+        type="checkbox"
+        aria-label={`Select ${name}`}
+        checked={selected.includes(id)}
+        onChange={() => {}}
+        onClick={(e) => select(id, e.shiftKey)}
+      />{' '}
+      Select
+    </label>
+  );
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -89,6 +145,76 @@ export default function ExercisesPage() {
         </div>
       </div>
 
+      <div className="flex flex-wrap items-center gap-3">
+        <label>
+          Sort{' '}
+          <select
+            className="rounded border bg-background p-2"
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+          >
+            <option value="priority">Priority</option>
+            <option value="target">Below weekly target</option>
+            <option value="recent">Most recently practiced</option>
+            <option value="least">Least recently practiced</option>
+            <option value="name">Name</option>
+          </select>
+        </label>
+        <Button
+          variant="outline"
+          onClick={() => setSelected(filtered.map((e) => e.id))}
+        >
+          Select all filtered
+        </Button>
+      </div>
+      {sort === 'target' && (
+        <p className="text-sm text-muted-foreground">
+          Below this week&apos;s target first, then priority. Weeks start
+          Monday; target 0 is excluded.
+        </p>
+      )}
+      {(practice.stats.isError || practice.today.isError) && (
+        <p role="alert">Practice data could not be loaded. Refresh to retry.</p>
+      )}
+      {selected.length > 0 && (
+        <div className="fixed inset-x-3 bottom-20 z-20 md:left-60 md:bottom-4 flex flex-wrap items-center gap-2 rounded border bg-background p-3">
+          <span>{selected.length} selected</span>
+          <Button
+            disabled={practice.add.isPending}
+            onClick={async () => {
+              try {
+                await practice.add.mutateAsync(selected);
+                toast.success('Added to Today');
+                setSelected([]);
+              } catch {
+                toast.error('Could not schedule exercises');
+              }
+            }}
+          >
+            Add to Today
+          </Button>
+          <Button
+            disabled={practice.complete.isPending}
+            onClick={async () => {
+              try {
+                await practice.complete.mutateAsync({
+                  exerciseIds: selected,
+                  requestId: crypto.randomUUID(),
+                });
+                toast.success('Practice recorded');
+                setSelected([]);
+              } catch {
+                toast.error('Could not record practice');
+              }
+            }}
+          >
+            Just Did It
+          </Button>
+          <Button variant="ghost" onClick={() => setSelected([])}>
+            Clear
+          </Button>
+        </div>
+      )}
       {isError && <p className="text-destructive">Failed to load exercises.</p>}
 
       {isLoading ? (
@@ -107,6 +233,7 @@ export default function ExercisesPage() {
         <ul className="divide-y rounded-md border">
           {filtered.map((exercise) => (
             <li key={exercise.id}>
+              {checkbox(exercise.id, exercise.name)}
               <Link
                 className="flex items-center justify-between gap-3 p-4 hover:bg-accent"
                 href={`/exercises/detail?id=${exercise.id}`}
@@ -116,13 +243,18 @@ export default function ExercisesPage() {
                   {exercise.metadata.difficulty}
                 </span>
               </Link>
+              <PracticeControls exercise={exercise} />
             </li>
           ))}
         </ul>
       ) : (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {filtered.map((exercise) => (
-            <ExerciseCard key={exercise.id} exercise={exercise} />
+            <div key={exercise.id} className="rounded-lg border">
+              {checkbox(exercise.id, exercise.name)}
+              <ExerciseCard exercise={exercise} />
+              <PracticeControls exercise={exercise} />
+            </div>
           ))}
         </div>
       )}

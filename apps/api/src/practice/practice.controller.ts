@@ -1,0 +1,75 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { CurrentUser } from '@nestjs/authentication';
+import { z } from 'zod';
+import type { SupabaseUser } from '../auth/supabase-user.interface.js';
+import { resourceIdSchema } from '../common/resource-id.schema.js';
+import { PracticeService } from './practice.service.js';
+import {
+  completeSchema,
+  contextSchema,
+  dateSchema,
+  reorderSchema,
+  scheduleSchema,
+} from './practice.schemas.js';
+@Controller('practice')
+export class PracticeController {
+  constructor(private readonly service: PracticeService) {}
+  @Post('logs') complete(
+    @CurrentUser() u: SupabaseUser,
+    @Body({ schema: completeSchema }) d: z.infer<typeof completeSchema>,
+  ) {
+    return this.service.complete(u.id, d.exerciseIds, d.requestId);
+  }
+  @Delete('logs/:id') @HttpCode(204) undo(
+    @CurrentUser() u: SupabaseUser,
+    @Param('id', { schema: resourceIdSchema }) id: string,
+  ) {
+    return this.service.undo(u.id, id);
+  }
+  @Get('history/:id') history(
+    @CurrentUser() u: SupabaseUser,
+    @Param('id', { schema: resourceIdSchema }) id: string,
+  ) {
+    return this.service.history(u.id, id);
+  }
+  @Get('stats') stats(
+    @CurrentUser() u: SupabaseUser,
+    @Query({ schema: contextSchema }) q: z.infer<typeof contextSchema>,
+  ) {
+    return this.service.stats(u.id, q.date, q.timezone);
+  }
+  @Get('today') today(
+    @CurrentUser() u: SupabaseUser,
+    @Query('date', { schema: dateSchema }) date: string,
+  ) {
+    return this.service.schedule(u.id, date);
+  }
+  @Post('today') add(
+    @CurrentUser() u: SupabaseUser,
+    @Body({ schema: scheduleSchema }) d: z.infer<typeof scheduleSchema>,
+  ) {
+    return this.service.add(u.id, d.date, d.exerciseIds);
+  }
+  @Patch('today') reorder(
+    @CurrentUser() u: SupabaseUser,
+    @Body({ schema: reorderSchema }) d: z.infer<typeof reorderSchema>,
+  ) {
+    return this.service.reorder(u.id, d.date, d.exerciseIds);
+  }
+  @Delete('today/:id') @HttpCode(204) remove(
+    @CurrentUser() u: SupabaseUser,
+    @Param('id', { schema: resourceIdSchema }) id: string,
+  ) {
+    return this.service.remove(u.id, id);
+  }
+}

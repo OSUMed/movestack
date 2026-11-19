@@ -6,6 +6,8 @@ export const visibilitySchema = z.enum(['private', 'unlisted', 'public']);
 const metadataSchema = z.record(z.string(), z.unknown());
 
 export const createExerciseSchema = z.object({
+  priority: z.number().int().min(1).max(5).optional(),
+  targetPerWeek: z.number().int().min(0).max(7).optional(),
   name: z.string().trim().min(1).max(200),
   description: z.string().trim().max(2000).nullable().optional(),
   notes: z.string().trim().max(2000).nullable().optional(),

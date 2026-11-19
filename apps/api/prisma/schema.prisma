@@ -32,6 +32,9 @@ model Profile {
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
+  practiceLogs PracticeLog[]
+  todayItems TodayItem[]
+  practiceRequests PracticeRequest[]
   exercises   Exercise[]
   collections Collection[]
   workouts    Workout[]
@@ -45,6 +48,10 @@ model Exercise {
   name        String
   description String?
   notes       String?
+  targetPerWeek Int @default(0) @map("target_per_week")
+  priority Int @default(3)
+  practiceLogs PracticeLog[]
+  todayItems TodayItem[]
   visibility  String   @default("private")
   /// Flexible attributes: equipment, muscle_groups, difficulty,
   /// movement_pattern, tags, default_prescription. See docs/schema.md.
@@ -142,4 +149,42 @@ model WorkoutExercise {
   @@index([workoutId])
   @@index([exerciseId])
   @@map("workout_exercises")
+}
+
+model PracticeLog {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ ownerId String @map("owner_id") @db.Uuid
+ exerciseId String @map("exercise_id") @db.Uuid
+ performedAt DateTime @default(now()) @map("performed_at") @db.Timestamptz(6)
+ createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+ owner Profile @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+ exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+ @@index([ownerId, performedAt])
+ @@index([ownerId, exerciseId, performedAt])
+ @@map("practice_logs")
+}
+model TodayItem {
+ id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+ ownerId String @map("owner_id") @db.Uuid
+ exerciseId String @map("exercise_id") @db.Uuid
+ scheduledFor DateTime @map("scheduled_for") @db.Date
+ position Int
+ createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+ owner Profile @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+ exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+ @@unique([ownerId, scheduledFor, exerciseId])
+ @@index([ownerId, scheduledFor, position])
+ @@index([exerciseId])
+ @@map("today_items")
+}
+// Retained after undo so replaying a request cannot recreate deleted logs.
+model PracticeRequest {
+ ownerId String @map("owner_id") @db.Uuid
+ id String @db.Uuid
+ exerciseIds Json @map("exercise_ids")
+ logIds Json @map("log_ids")
+ createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+ owner Profile @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+ @@id([ownerId, id])
+ @@map("practice_requests")
 }

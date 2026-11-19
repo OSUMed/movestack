@@ -1,3 +1,4 @@
+import { PracticeModule } from './practice/practice.module.js';
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { AuthenticationModule } from '@nestjs/authentication';
@@ -27,6 +28,7 @@ import { WorkoutsModule } from './workouts/workouts.module.js';
     ExercisesModule,
     CollectionsModule,
     WorkoutsModule,
+    PracticeModule,
   ],
 })
 export class AppModule {}

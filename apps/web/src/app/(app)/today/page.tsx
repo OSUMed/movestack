@@ -1,0 +1,332 @@
+'use client';
+import { useState } from 'react';
+import Link from 'next/link';
+import { toast } from 'sonner';
+import {
+  DndContext,
+  PointerSensor,
+  KeyboardSensor,
+  useSensor,
+  useSensors,
+  closestCenter,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+  sortableKeyboardCoordinates,
+  arrayMove,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { GripVertical } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { useExercises } from '@/hooks/useExercises';
+import { localDate, usePractice, type TodayItem } from '@/hooks/usePractice';
+
+function TodayRow({
+  item,
+  p,
+}: {
+  item: TodayItem;
+  p: ReturnType<typeof usePractice>;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition } =
+    useSortable({ id: item.exerciseId, disabled: p.reorder.isPending });
+  const logs =
+    p.stats.data?.find((s) => s.exerciseId === item.exerciseId)?.todayLogs ??
+    [];
+  const [actionLog, setActionLog] = useState<string | null>(null);
+  const undoId =
+    actionLog && logs.some((l) => l.id === actionLog) ? actionLog : logs[0]?.id;
+  const busy = p.complete.isPending || p.undo.isPending || p.remove.isPending;
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={`flex flex-wrap items-center gap-3 rounded-lg border p-3 ${logs.length ? 'bg-primary/10' : ''}`}
+    >
+      <button
+        {...attributes}
+        {...listeners}
+        className="touch-none rounded p-2"
+        aria-label={`Reorder ${item.exercise.name}`}
+      >
+        <GripVertical className="size-5" />
+      </button>
+      <div className="min-w-0 flex-1">
+        <Link
+          className="font-medium hover:underline"
+          href={`/exercises/detail?id=${item.exerciseId}`}
+        >
+          {item.exercise.name}
+        </Link>
+        <p className="line-clamp-2 whitespace-pre-line text-sm text-muted-foreground">
+          {item.exercise.notes}
+        </p>
+        {logs.length > 0 && (
+          <p className="text-sm text-primary">
+            Completed · {logs.length} today
+          </p>
+        )}
+      </div>
+      <Button
+        disabled={busy || p.stats.isLoading || p.stats.isError}
+        variant={logs.length ? 'outline' : 'default'}
+        onClick={async () => {
+          try {
+            const created = await p.complete.mutateAsync({
+              exerciseIds: [item.exerciseId],
+              requestId: crypto.randomUUID(),
+            });
+            setActionLog(created[0]?.id ?? null);
+            toast.success('Practice recorded');
+          } catch {
+            toast.error('Could not record practice');
+          }
+        }}
+      >
+        {logs.length ? 'Do again' : '✓ Complete'}
+      </Button>
+      {undoId && (
+        <Button
+          variant="ghost"
+          disabled={busy}
+          onClick={async () => {
+            try {
+              await p.undo.mutateAsync(undoId);
+              setActionLog(null);
+              toast.success('Completion undone');
+            } catch {
+              toast.error('Could not undo');
+            }
+          }}
+        >
+          Undo latest
+        </Button>
+      )}
+      <Button
+        variant="ghost"
+        disabled={busy}
+        onClick={() =>
+          p.remove.mutate(item.id, {
+            onError: () => toast.error('Could not remove exercise'),
+          })
+        }
+      >
+        Remove
+      </Button>
+    </li>
+  );
+}
+export default function TodayPage() {
+  const [date, setDate] = useState(localDate);
+  const p = usePractice(date);
+  const exercises = useExercises();
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState('');
+  const [selected, setSelected] = useState<string[]>([]);
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+  const rows = p.today.data ?? [];
+  const suggestions = (exercises.data ?? [])
+    .filter(
+      (e) =>
+        e.targetPerWeek > 0 &&
+        (p.stats.data?.find((s) => s.exerciseId === e.id)?.weekCount ?? 0) <
+          e.targetPerWeek &&
+        !rows.some((r) => r.exerciseId === e.id),
+    )
+    .sort((a, b) => b.priority - a.priority)
+    .slice(0, 5);
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-2xl font-semibold">Today</h1>
+          <p className="text-sm text-muted-foreground">
+            A little practice, consistently.
+          </p>
+        </div>
+        <Button
+          onClick={() => {
+            setSelected([]);
+            setSearch('');
+            setOpen(true);
+          }}
+        >
+          Add Exercises
+        </Button>
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        Schedule date
+        <Input
+          className="w-auto"
+          type="date"
+          value={date}
+          onChange={(e) => {
+            if (e.target.value) setDate(e.target.value);
+          }}
+        />
+      </label>
+      {date !== localDate() && (
+        <p className="text-sm">
+          Viewing another date. Completing an exercise records the actual time
+          now.
+        </p>
+      )}
+      {(p.today.isError || p.stats.isError) && (
+        <p role="alert" className="text-destructive">
+          Could not load practice data.{' '}
+          <button
+            onClick={() => {
+              void p.today.refetch();
+              void p.stats.refetch();
+            }}
+          >
+            Retry
+          </button>
+        </p>
+      )}
+      {p.today.isLoading ? (
+        <p>Loading your practice…</p>
+      ) : !p.today.isError && rows.length === 0 ? (
+        <p className="rounded border p-8 text-center text-muted-foreground">
+          Nothing scheduled. Add exercises to start your day.
+        </p>
+      ) : null}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={({ active, over }) => {
+          if (over && over.id !== active.id && !p.reorder.isPending) {
+            const ids = arrayMove(
+              rows.map((r) => r.exerciseId),
+              rows.findIndex((r) => r.exerciseId === active.id),
+              rows.findIndex((r) => r.exerciseId === over.id),
+            );
+            p.reorder.mutate(ids, {
+              onError: () =>
+                toast.error(
+                  'Schedule changed or could not save. Refreshed; try again.',
+                ),
+            });
+          }
+        }}
+      >
+        <SortableContext
+          items={rows.map((r) => r.exerciseId)}
+          strategy={verticalListSortingStrategy}
+        >
+          <ul className="space-y-2">
+            {rows.map((item) => (
+              <TodayRow key={item.id} item={item} p={p} />
+            ))}
+          </ul>
+        </SortableContext>
+      </DndContext>
+      {!p.stats.isLoading && !p.stats.isError && suggestions.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-medium">Could use some practice</h2>
+          <p className="text-xs text-muted-foreground">
+            Below the target for this week (Monday–Sunday), ordered by priority.
+          </p>
+          {suggestions.map((e) => (
+            <div
+              key={e.id}
+              className="flex items-center justify-between gap-3 rounded border p-3 text-sm"
+            >
+              <span>
+                {e.name} ·{' '}
+                {p.stats.data?.find((s) => s.exerciseId === e.id)?.weekCount ??
+                  0}
+                /{e.targetPerWeek} this week
+              </span>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={p.add.isPending}
+                onClick={() =>
+                  p.add.mutate([e.id], {
+                    onError: () => toast.error('Could not schedule'),
+                  })
+                }
+              >
+                Add
+              </Button>
+            </div>
+          ))}
+        </section>
+      )}
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Add exercises</DialogTitle>
+          </DialogHeader>
+          <Input
+            aria-label="Search exercises to add"
+            placeholder="Search exercises"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {exercises.isLoading && <p>Loading…</p>}
+          {exercises.isError && <p role="alert">Could not load exercises.</p>}
+          <div className="max-h-80 space-y-2 overflow-y-auto">
+            {(exercises.data ?? [])
+              .filter((e) =>
+                e.name.toLowerCase().includes(search.toLowerCase()),
+              )
+              .map((e) => {
+                const added = rows.some((r) => r.exerciseId === e.id);
+                return (
+                  <label
+                    key={e.id}
+                    className="flex items-center gap-2 rounded p-2 hover:bg-accent"
+                  >
+                    <input
+                      type="checkbox"
+                      disabled={added}
+                      checked={added || selected.includes(e.id)}
+                      onChange={() =>
+                        setSelected((prev) =>
+                          prev.includes(e.id)
+                            ? prev.filter((id) => id !== e.id)
+                            : [...prev, e.id],
+                        )
+                      }
+                    />
+                    {e.name}
+                    {added ? ' · Scheduled' : ''}
+                  </label>
+                );
+              })}
+          </div>
+          <Button
+            disabled={!selected.length || p.add.isPending}
+            onClick={async () => {
+              try {
+                await p.add.mutateAsync(selected);
+                setOpen(false);
+                toast.success('Exercises scheduled');
+              } catch {
+                toast.error('Could not add exercises');
+              }
+            }}
+          >
+            Add {selected.length} exercises
+          </Button>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

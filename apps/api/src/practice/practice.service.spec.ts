@@ -1,0 +1,118 @@
+import { randomUUID } from 'node:crypto';
+import { PracticeService } from './practice.service.js';
+import {
+  createTestPrisma,
+  createTestUser,
+  deleteTestUser,
+} from '../../test/support/test-prisma.js';
+import { contextSchema, dateSchema } from './practice.schemas.js';
+const prisma = createTestPrisma();
+const service = new PracticeService(prisma);
+let owner: string, other: string, a: string, b: string;
+beforeAll(async () => {
+  owner = await createTestUser(prisma, 'practice-test@test.local');
+  other = await createTestUser(prisma, 'practice-other@test.local');
+  a = (await prisma.exercise.create({ data: { ownerId: owner, name: 'A' } }))
+    .id;
+  b = (await prisma.exercise.create({ data: { ownerId: owner, name: 'B' } }))
+    .id;
+});
+afterAll(async () => {
+  await deleteTestUser(prisma, 'practice-test@test.local');
+  await deleteTestUser(prisma, 'practice-other@test.local');
+  await prisma.$disconnect();
+});
+beforeEach(async () => {
+  await prisma.practiceLog.deleteMany({ where: { ownerId: owner } });
+  await prisma.todayItem.deleteMany({ where: { ownerId: owner } });
+});
+it('records repeated intentional completions and undoes only the specified log', async () => {
+  const first = await service.complete(owner, [a], randomUUID());
+  const second = await service.complete(owner, [a], randomUUID());
+  await service.undo(owner, first[0].id);
+  expect((await service.history(owner, a)).map((l) => l.id)).toEqual([
+    second[0].id,
+  ]);
+});
+it('deduplicates concurrent retries and does not resurrect an undone log', async () => {
+  const key = randomUUID();
+  const [x, y] = await Promise.all([
+    service.complete(owner, [a, b], key),
+    service.complete(owner, [b, a], key),
+  ]);
+  expect(x.map((l) => l.id).sort()).toEqual(y.map((l) => l.id).sort());
+  await service.undo(owner, x[0].id);
+  expect(await service.complete(owner, [a, b], key)).toHaveLength(1);
+  await expect(service.complete(owner, [a], key)).rejects.toThrow(
+    'already used',
+  );
+});
+it('prevents duplicate schedules and persists a complete reordered list', async () => {
+  await Promise.all([
+    service.add(owner, '2026-11-18', [a, b]),
+    service.add(owner, '2026-11-18', [a]),
+  ]);
+  expect(await service.schedule(owner, '2026-11-18')).toHaveLength(2);
+  await service.reorder(owner, '2026-11-18', [b, a]);
+  expect(
+    (await service.schedule(owner, '2026-11-18')).map((i) => i.exerciseId),
+  ).toEqual([b, a]);
+  await expect(service.reorder(owner, '2026-11-18', [a])).rejects.toThrow(
+    'Schedule changed',
+  );
+});
+it('isolates owners and rejects mixed-owner bulk requests atomically', async () => {
+  await expect(service.complete(other, [a], randomUUID())).rejects.toThrow(
+    'Exercise not found',
+  );
+  await expect(service.add(other, '2026-11-18', [a])).rejects.toThrow();
+  const log = (await service.complete(owner, [a], randomUUID()))[0];
+  await service.undo(other, log.id);
+  expect(await service.history(owner, a)).toHaveLength(1);
+  expect(
+    await service.stats(other, '2026-11-18', 'America/Los_Angeles'),
+  ).toEqual([]);
+  await expect(
+    prisma.practiceLog.create({ data: { ownerId: other, exerciseId: a } }),
+  ).rejects.toThrow();
+});
+it('aggregates calendar-day windows and local week boundaries', async () => {
+  await prisma.practiceLog.createMany({
+    data: [
+      '2026-11-19T07:59:00Z',
+      '2026-11-19T08:00:00Z',
+      '2026-11-05T08:00:00Z',
+      '2026-10-22T07:00:00Z',
+      '2026-10-21T07:00:00Z',
+    ].map((performedAt) => ({
+      ownerId: owner,
+      exerciseId: a,
+      performedAt: new Date(performedAt),
+    })),
+  });
+  const stats = (await service.stats(
+    owner,
+    '2026-11-18',
+    'America/Los_Angeles',
+  )) as {
+    exerciseId: string;
+    count14: number;
+    count28: number;
+    weekCount: number;
+    todayLogs: unknown[];
+  }[];
+  expect(stats.find((s) => s.exerciseId === a)).toMatchObject({
+    count14: 2,
+    count28: 3,
+    weekCount: 1,
+    todayLogs: [expect.anything()],
+  });
+});
+it('validates dates without rollover and rejects invalid timezones', () => {
+  expect(dateSchema.safeParse('2026-02-30').success).toBe(false);
+  expect(dateSchema.parse('2026-11-18')).toBe('2026-11-18');
+  expect(
+    contextSchema.safeParse({ date: '2026-11-18', timezone: 'invalid' })
+      .success,
+  ).toBe(false);
+});

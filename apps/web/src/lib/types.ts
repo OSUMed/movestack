@@ -27,6 +27,9 @@ export interface ExerciseMedia {
 }
 
 export interface Exercise {
+  priority: number;
+  targetPerWeek: number;
+  collectionExercises?: { collection: { id: string; name: string } }[];
   id: string;
   ownerId: string;
   name: string;

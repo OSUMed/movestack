@@ -38,6 +38,7 @@ import { supabase } from '@/services/supabaseClient';
 import { useAuthStore } from '@/stores/authStore';
 
 const NAV_ITEMS = [
+  { href: '/today', label: 'Today', icon: Dumbbell },
   { href: '/exercises', label: 'Exercises', icon: Dumbbell },
   { href: '/collections', label: 'Collections', icon: Folder },
   { href: '/workouts', label: 'Workouts', icon: LayoutGrid },

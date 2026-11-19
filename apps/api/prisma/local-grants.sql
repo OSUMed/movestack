@@ -20,5 +20,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON
   "collections",
   "collection_exercises",
   "workouts",
-  "workout_exercises"
+  "workout_exercises",
+  "practice_logs",
+  "today_items",
+  "practice_requests"
 TO authenticated;

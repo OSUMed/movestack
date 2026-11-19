@@ -9,6 +9,8 @@ import type {
 } from '@/lib/types';
 
 export interface ExerciseInput {
+  priority?: number;
+  targetPerWeek?: number;
   name: string;
   description?: string | null;
   notes?: string | null;

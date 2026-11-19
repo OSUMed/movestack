@@ -1,6 +1,6 @@
 # Database Schema
 
-Seven tables for a personal exercise library, collections, and workout templates, on Supabase PostgreSQL. See [product.md](product.md) for the broader vision and [deployment.md](deployment.md) for hosting.
+Ten tables for a personal exercise library, collections, workout templates, and daily practice tracking, on Supabase PostgreSQL. See [product.md](product.md) for the broader vision and [deployment.md](deployment.md) for hosting.
 
 ## ER diagram
 
@@ -13,8 +13,13 @@ erDiagram
     exercises ||--o{ exercise_media : has
     exercises ||--o{ collection_exercises : "in"
     exercises ||--o{ workout_exercises : "in"
+    exercises ||--o{ practice_logs : "completed via"
+    exercises ||--o{ today_items : "scheduled via"
     collections ||--o{ collection_exercises : contains
     workouts ||--o{ workout_exercises : contains
+    profiles ||--o{ practice_logs : owns
+    profiles ||--o{ today_items : owns
+    profiles ||--o{ practice_requests : owns
 
     profiles {
         uuid id PK
@@ -26,6 +31,8 @@ erDiagram
         uuid owner_id FK
         text name
         text visibility
+        int priority
+        int target_per_week
         jsonb metadata
     }
     exercise_media {
@@ -60,6 +67,25 @@ erDiagram
         int duration_seconds
         int rest_seconds
     }
+    practice_logs {
+        uuid id PK
+        uuid owner_id FK
+        uuid exercise_id FK
+        timestamptz performed_at
+    }
+    today_items {
+        uuid id PK
+        uuid owner_id FK
+        uuid exercise_id FK
+        date scheduled_for
+        int position
+    }
+    practice_requests {
+        uuid owner_id PK_FK
+        uuid id PK
+        jsonb exercise_ids
+        jsonb log_ids
+    }
 ```
 
 ## Design decisions
@@ -77,6 +103,18 @@ erDiagram
 **`metadata` is JSONB, constrained to be an object.** Exercise attributes (equipment, muscle groups, difficulty, tags, default prescription) vary a lot and will keep growing; a fixed column per attribute would mean a migration for every new field. A `CHECK (jsonb_typeof(metadata) = 'object')` constraint stops it from silently becoming an array or scalar. No GIN index yet — nothing filters on `metadata` contents today, and an unused index just slows down writes.
 
 **Ownership isn't transferable.** `UPDATE` policies use the same `owner_id = auth.uid()` in both `USING` and `WITH CHECK`, so even a malicious client can't change a row's `owner_id` away from its own id.
+
+## Practice tracking (added in `20261119051500_practice_tracking`)
+
+**`practice_logs` is append-only history, never a counter.** Each row is one completion. Multiple completions of the same exercise on the same day are allowed and all preserved - "how many times today" is a `COUNT(*)` over this table, not a column anywhere. Deleting a specific log (undo) only removes that one row.
+
+**`today_items` is the schedule, independent of completion.** Scheduling an exercise for today doesn't complete it, and completing an exercise doesn't require scheduling it first - these are two separate tables with no foreign key between them, matching the brief's requirement to keep "what I planned" and "what I did" independent. The `@@unique([ownerId, scheduledFor, exerciseId])` constraint is what actually prevents double-scheduling; the service also checks before inserting, but the constraint is the real guarantee.
+
+**`practice_requests` exists only for bulk-completion idempotency.** A client-supplied `requestId` plus the sorted exercise-id list is the idempotency key: replaying the same request returns the original log ids instead of creating duplicates, and replaying the same id with a _different_ exercise set is rejected rather than silently doing something else. Reused even after an undo (rows are never deleted), so replaying an old request can't resurrect a log the user explicitly removed.
+
+**Ownership is a trigger here too, for the same reason as `collection_exercises`.** `enforce_practice_owner()` checks that `exercise_id` belongs to `owner_id` before any insert/update on `practice_logs` or `today_items` - RLS alone wouldn't stop NestJS's own RLS-bypassing role from inserting a log against someone else's exercise.
+
+**`priority` and `target_per_week` live on `exercises`, not a separate config table.** They're exercise-level settings (not per-log or per-schedule), so they follow the same pattern as `visibility`: a plain column with a `CHECK` constraint (`priority BETWEEN 1 AND 5`, `target_per_week BETWEEN 0 AND 7`), not a new table.
 
 ## Local-only files — never run against Supabase
 
@@ -119,6 +157,17 @@ Run against the live local database, as two separate simulated users (`SET ROLE 
 - [x] Anonymous (unauthenticated) role gets `permission denied`, not just an empty result
 - [x] `updated_at` refreshes automatically on update
 - [x] Invalid `visibility` value and invalid numeric values (e.g. `sets = 0`) rejected
+
+Practice tracking, additionally verified (`apps/api/src/practice/practice.service.spec.ts`, plus a real-browser smoke test against this local database with a real Supabase-issued session):
+
+- [x] Multiple completions of the same exercise on the same day are all preserved
+- [x] Undo removes exactly the one log it targeted, not other history for that exercise
+- [x] Bulk-complete is idempotent: replaying the same request id returns the original logs; replaying it with a different exercise set is rejected
+- [x] Duplicate `today_items` scheduling is rejected
+- [x] Reorder persists positions and rejects a reorder whose exercise-id set doesn't match what's actually scheduled
+- [x] Cross-user: can't log, schedule, or reorder against another user's exercises or today items
+- [x] 14-day/28-day aggregate counts computed correctly across local-timezone day boundaries
+- [x] Browser smoke test: select exercises in the library → add to Today → drag-and-drop reorder → complete → refresh (completion and order persist) → undo → library counts update correctly
 
 ## Security limitations and future considerations
 
