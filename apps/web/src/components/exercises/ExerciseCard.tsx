@@ -1,15 +1,12 @@
 import Link from 'next/link';
+import { getYoutubeId } from '@/lib/youtube';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
 import type { Exercise } from '@/lib/types';
 
 export function ExerciseCard({ exercise }: { exercise: Exercise }) {
   const thumbnail = exercise.media?.[0];
-  const videoId =
-    thumbnail &&
-    /(^|\.)youtube\.com$|^youtu\.be$/.test(new URL(thumbnail.url).hostname)
-      ? getYoutubeId(thumbnail.url)
-      : null;
+  const videoId = thumbnail ? getYoutubeId(thumbnail.url) : null;
   const tags = [
     exercise.metadata.difficulty,
     ...(exercise.metadata.muscle_groups?.slice(0, 1) ?? []),
@@ -41,13 +38,4 @@ export function ExerciseCard({ exercise }: { exercise: Exercise }) {
       </Card>
     </Link>
   );
-}
-
-function getYoutubeId(url: string): string {
-  try {
-    const u = new URL(url);
-    return u.searchParams.get('v') ?? u.pathname.split('/').pop() ?? '';
-  } catch {
-    return '';
-  }
 }

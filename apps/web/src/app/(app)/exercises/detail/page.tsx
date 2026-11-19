@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { toast } from 'sonner';
+import { getYoutubeId } from '@/lib/youtube';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -88,22 +89,36 @@ function ExerciseDetailContent() {
         <div className="flex flex-col gap-2">
           <h2 className="font-medium">Media</h2>
           <ul className="flex flex-col gap-2">
-            {exercise.media.map((m) => (
-              <li key={m.id}>
-                <a
-                  href={m.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex items-center gap-2 rounded-md border p-3 text-sm hover:bg-accent"
-                >
-                  <ExternalLink className="size-4 text-muted-foreground" />
-                  <span className="truncate">{m.title ?? m.url}</span>
-                  <Badge variant="outline" className="ml-auto capitalize">
-                    {m.provider}
-                  </Badge>
-                </a>
-              </li>
-            ))}
+            {exercise.media.map((m) => {
+              const videoId = getYoutubeId(m.url);
+              return (
+                <li key={m.id} className="flex flex-col gap-2">
+                  {videoId && (
+                    <iframe
+                      src={`https://www.youtube.com/embed/${videoId}?playsinline=1`}
+                      title={m.title ?? `${exercise.name} video`}
+                      className="aspect-video min-h-[200px] w-full rounded-md border"
+                      loading="lazy"
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      referrerPolicy="strict-origin-when-cross-origin"
+                      allowFullScreen
+                    />
+                  )}
+                  <a
+                    href={m.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center gap-2 rounded-md border p-3 text-sm hover:bg-accent"
+                  >
+                    <ExternalLink className="size-4 text-muted-foreground" />
+                    <span className="truncate">{m.title ?? m.url}</span>
+                    <Badge variant="outline" className="ml-auto capitalize">
+                      {m.provider}
+                    </Badge>
+                  </a>
+                </li>
+              );
+            })}
           </ul>
         </div>
       )}
