@@ -4,11 +4,11 @@ Quick reference for day-to-day deploys. For initial setup details, see [deployme
 
 ## Live URLs
 
-| Service | URL |
-|---|---|
-| Frontend (Vercel) | https://movestack-five.vercel.app |
-| Backend (Render) | https://movestack-api.onrender.com |
-| Database | Supabase (dashboard only, never public) |
+| Service           | URL                                     |
+| ----------------- | --------------------------------------- |
+| Frontend (Vercel) | https://movestack-five.vercel.app       |
+| Backend (Render)  | https://movestack-api.onrender.com      |
+| Database          | Supabase (dashboard only, never public) |
 
 Check backend is alive: `curl https://movestack-api.onrender.com/health`
 Check backend can reach the database: `curl https://movestack-api.onrender.com/ready`
@@ -22,6 +22,7 @@ git push origin deploy
 ```
 
 Pushing to the `deploy` branch auto-deploys both:
+
 - **Render** rebuilds and redeploys the API
 - **Vercel** rebuilds and redeploys the frontend
 
@@ -29,33 +30,65 @@ Watch progress in each dashboard. No manual steps needed for normal code changes
 
 ## When you DO need a manual step
 
-| You changed... | Do this |
-|---|---|
-| A new environment variable in `env.ts` | Add it in Render dashboard → Environment |
-| The frontend's API URL changes (new Render URL) | Update `NEXT_PUBLIC_API_URL` in Vercel |
-| The frontend's deployed URL changes (new Vercel URL) | Update `CORS_ORIGINS` in Render |
-| Database schema (`schema.prisma`) | See "Migrations" below |
+| You changed...                                       | Do this                                  |
+| ---------------------------------------------------- | ---------------------------------------- |
+| A new environment variable in `env.ts`               | Add it in Render dashboard → Environment |
+| The frontend's API URL changes (new Render URL)      | Update `NEXT_PUBLIC_API_URL` in Vercel   |
+| The frontend's deployed URL changes (new Vercel URL) | Update `CORS_ORIGINS` in Render          |
+| Database schema (`schema.prisma`)                    | See "Migrations" below                   |
 
 ## Migrations
 
 Migrations run automatically during Render's build step (`prisma migrate deploy`). You don't run them manually in production.
 
 Locally, after changing `schema.prisma`:
+
 ```bash
 npm run db:migrate -- --name <short-description>
 ```
+
 Commit the generated migration folder — Render applies it on next deploy.
 
 ## Local development
 
 Local dev uses your own Postgres in Docker, NOT Supabase.
 
-```bash
-npm run db:up      # start local Postgres (localhost:5433)
-npm run dev        # API on :3001, web on :3000
-```
+**Starting work:**
+
+1. Open the Docker Desktop app (needs to be running)
+2. `npm run db:up` — starts the Postgres container
+3. `npm run dev` — starts both API (:3001) and web (:3000)
+
+**Stopping work:**
+
+- `Ctrl+C` to stop the dev servers
+- `npm run db:down` to stop Postgres (optional — fine to leave it running between sessions)
+
+### Switching to native Homebrew Postgres instead of Docker
+
+You already have `postgresql@14` installed via Homebrew, running on the default port 5432. To use it instead of Docker:
+
+1. Make sure it's running:
+   ```bash
+   brew services start postgresql@14
+   ```
+2. Create a database and matching user (one-time setup):
+   ```bash
+   createuser -s movestack
+   createdb movestack -O movestack
+   psql -d postgres -c "ALTER USER movestack WITH PASSWORD 'movestack';"
+   ```
+3. Update `apps/api/.env`:
+   ```
+   DATABASE_URL=postgresql://movestack:movestack@localhost:5432/movestack
+   ```
+   (Note: port **5432**, not 5433 — Docker's port was offset specifically to avoid clashing with this Homebrew install.)
+4. Skip `npm run db:up` / `npm run db:down` entirely — just make sure the Homebrew service is running (`brew services list` to check).
+
+To switch back to Docker later, revert `DATABASE_URL` to port `5433` and resume using `npm run db:up`.
 
 `apps/api/.env` should have:
+
 ```
 DATABASE_URL=postgresql://movestack:movestack@localhost:5433/movestack
 ```

@@ -61,6 +61,8 @@ apps/api/prisma/ schema.prisma, migrations/
 - Never edit applied migrations. Never run `migrate reset` or `db push` against Supabase.
 - Production applies migrations with `prisma migrate deploy` during the Render build, never at app startup.
 - Secrets live only in `.env` (gitignored) and hosting dashboards. Commit only `.env.example`.
+- Every table has RLS policies, scoped `private` to its owner (`auth.uid()`). NestJS's own DB connection bypasses RLS — RLS is defense-in-depth, not the current access control. Cross-table ownership rules (e.g. "can't add someone else's exercise to your collection") are enforced by triggers, not RLS, because triggers apply to every role. See `docs/schema.md`.
+- `prisma/local-auth-stub.sql` and `prisma/local-grants.sql` stand in for Supabase's `auth` schema locally. **Never run either against Supabase** — real Supabase already has the genuine thing. One-time local setup: `npm run db:local-setup -w apps/api`.
 
 ## Testing and validation
 
