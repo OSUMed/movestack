@@ -35,6 +35,7 @@ import {
   SidebarMenuItem,
   SidebarProvider,
 } from '@/components/ui/sidebar';
+import { NavigationShortcuts } from './NavigationShortcuts';
 import { ThemeToggle } from './ThemeToggle';
 import { MobileNav } from './MobileNav';
 import { FloatingFocusBasket } from '@/components/focus/FloatingFocusBasket';
@@ -224,6 +225,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </main>
         <MobileNav items={NAV_ITEMS} />
         <FloatingFocusBasket />
+        <NavigationShortcuts key={pathname} />
       </SidebarInset>
     </SidebarProvider>
   );

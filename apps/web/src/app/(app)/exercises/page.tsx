@@ -1,6 +1,6 @@
 'use client';
 
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ChevronRight,
   ListChecks,
@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ExerciseFormDialog } from '@/components/exercises/ExerciseFormDialog';
+import { QuickAddExercise } from '@/components/exercises/QuickAddExercise';
 import { ExerciseAdherenceBar } from '@/components/practice/MoveStackProgress';
 import { celebrateCompletion, originFromEvent } from '@/lib/celebrate';
 import { useExercises } from '@/hooks/useExercises';
@@ -32,6 +32,7 @@ import {
   type PracticeStatus,
 } from '@/hooks/usePractice';
 import type { Exercise } from '@/lib/types';
+import { ignoreShortcut } from '@/lib/keyboard-shortcuts';
 import { cn } from '@/lib/utils';
 import { useFocusStore } from '@/stores/focusStore';
 
@@ -68,6 +69,10 @@ function secondaryLine(stats: PracticeStats | undefined): string {
 
 export default function ExercisesPage() {
   const practice = usePractice();
+  const [quickAdd, setQuickAdd] = useState(false);
+  const [quickAddMounted, setQuickAddMounted] = useState(false);
+  const [newId, setNewId] = useState<string | null>(null);
+  const reduced = useReducedMotion();
   const basketIds = useFocusStore((s) => s.basketIds);
   const addToBasket = useFocusStore((s) => s.addToBasket);
   const removeFromBasket = useFocusStore((s) => s.removeFromBasket);
@@ -257,28 +262,63 @@ export default function ExercisesPage() {
     anchor.current = id;
   }
 
-  // Cmd/Ctrl+A selects all filtered exercises, Escape clears the selection.
-  // Both skip while typing in an input/textarea/select so they don't hijack
-  // ordinary text editing (e.g. selecting text in the search box).
-  useEffect(() => {
-    if (!selectMode) return;
-    function onKeyDown(e: KeyboardEvent) {
-      const target = e.target as HTMLElement | null;
-      const typing =
-        target &&
-        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) &&
-        !(target instanceof HTMLInputElement && target.type === 'checkbox');
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a' && !typing) {
+  async function addSelectedToToday() {
+    if (!selected.length || practice.add.isPending) return;
+    try {
+      await practice.add.mutateAsync(selected);
+      toast.success('Added to Today');
+      setSelected([]);
+    } catch {
+      toast.error('Could not schedule exercises');
+    }
+  }
+  function addSelectedToFocus() {
+    if (!selected.length) return;
+    selected.forEach(addToBasket);
+    toast.success('Added to Focus Basket');
+    setSelected([]);
+  }
+  async function logSelectedPractice(origin?: { x: number; y: number }) {
+    if (!selected.length || practice.complete.isPending) return;
+    try {
+      await practice.complete.mutateAsync({
+        exerciseIds: selected,
+        requestId: crypto.randomUUID(),
+      });
+      celebrateCompletion(origin);
+      toast.success('Practice recorded');
+      setSelected([]);
+    } catch {
+      toast.error('Could not record practice');
+    }
+  }
+  const onSelectionKey = useEffectEvent((e: KeyboardEvent) => {
+    if (ignoreShortcut(e) || !selectMode) return;
+    const key = e.key.toLowerCase();
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && key === 'a') {
+      e.preventDefault();
+      setSelected(allFilteredIds);
+    } else if (key === 'escape' && selected.length) {
+      setSelected([]);
+      setSelectMode(false);
+    } else if (selected.length && !e.altKey && !e.shiftKey) {
+      if ((e.metaKey || e.ctrlKey) && key === 'enter') {
         e.preventDefault();
-        setSelected(allFilteredIds);
-      } else if (e.key === 'Escape' && selected.length > 0) {
-        setSelected([]);
-        setSelectMode(false);
+        void logSelectedPractice();
+      } else if (!e.metaKey && !e.ctrlKey && key === 't') {
+        e.preventDefault();
+        void addSelectedToToday();
+      } else if (!e.metaKey && !e.ctrlKey && key === 'f') {
+        e.preventDefault();
+        addSelectedToFocus();
       }
     }
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectMode, allFilteredIds, selected.length]);
+  });
+  useEffect(() => {
+    const keydown = (e: KeyboardEvent) => onSelectionKey(e);
+    window.addEventListener('keydown', keydown);
+    return () => window.removeEventListener('keydown', keydown);
+  }, []);
 
   async function justDidIt(id: string, origin?: { x: number; y: number }) {
     try {
@@ -443,13 +483,39 @@ export default function ExercisesPage() {
             Your personal exercise library
           </p>
         </div>
-        <ExerciseFormDialog
-          trigger={
-            <Button>
-              <Plus /> Add Exercise
-            </Button>
-          }
-        />
+        <Button
+          aria-expanded={quickAdd}
+          aria-controls="quick-add"
+          onClick={() => {
+            setQuickAddMounted(true);
+            setQuickAdd((v) => !v);
+          }}
+        >
+          <Plus /> {quickAdd ? 'Close Quick Add' : 'Add Exercise'}
+        </Button>
+      </div>
+
+      <div>
+        {quickAddMounted && (
+          <QuickAddExercise
+            active={quickAdd}
+            onAdded={(exercise) => {
+              setNewId(exercise.id);
+              setSearch('');
+              setSelectedCollection(null);
+              setStatusFilter('all');
+              setExpanded(
+                new Set([
+                  ...groups.map((g) => g.key),
+                  ...(exercise.collectionExercises?.map(
+                    (c) => c.collection.id,
+                  ) ?? []),
+                  UNCATEGORIZED,
+                ]),
+              );
+            }}
+          />
+        )}
       </div>
 
       <div className="flex flex-wrap items-center gap-3">
@@ -594,7 +660,25 @@ export default function ExercisesPage() {
               </CollapsibleTrigger>
               <CollapsibleContent className="border-t">
                 {group.exercises.map((exercise) => (
-                  <ExerciseRow key={exercise.id} exercise={exercise} />
+                  <motion.div
+                    key={
+                      exercise.id === newId ? `${exercise.id}-new` : exercise.id
+                    }
+                    layout={!reduced}
+                    initial={
+                      exercise.id === newId
+                        ? { opacity: 0, y: reduced ? 0 : 8 }
+                        : false
+                    }
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={
+                      reduced
+                        ? { duration: 0 }
+                        : { type: 'spring', stiffness: 400, damping: 32 }
+                    }
+                  >
+                    <ExerciseRow exercise={exercise} />
+                  </motion.div>
                 ))}
               </CollapsibleContent>
             </Collapsible>
@@ -617,37 +701,29 @@ export default function ExercisesPage() {
             <Button
               size="sm"
               disabled={practice.add.isPending}
-              onClick={async () => {
-                try {
-                  await practice.add.mutateAsync(selected);
-                  toast.success('Added to Today');
-                  setSelected([]);
-                } catch {
-                  toast.error('Could not schedule exercises');
-                }
-              }}
+              onClick={() => void addSelectedToToday()}
             >
-              Add to Today
+              Add to Today{' '}
+              <kbd className="hidden rounded border px-1 text-[10px] md:inline">
+                T
+              </kbd>
+            </Button>
+            <Button size="sm" variant="outline" onClick={addSelectedToFocus}>
+              Add to Focus Basket{' '}
+              <kbd className="hidden rounded border px-1 text-[10px] md:inline">
+                F
+              </kbd>
             </Button>
             <Button
               size="sm"
               variant="outline"
               disabled={practice.complete.isPending}
-              onClick={async (e) => {
-                try {
-                  await practice.complete.mutateAsync({
-                    exerciseIds: selected,
-                    requestId: crypto.randomUUID(),
-                  });
-                  celebrateCompletion(originFromEvent(e));
-                  toast.success('Practice recorded');
-                  setSelected([]);
-                } catch {
-                  toast.error('Could not record practice');
-                }
-              }}
+              onClick={(e) => void logSelectedPractice(originFromEvent(e))}
             >
-              Just Did It
+              Log Practice{' '}
+              <kbd className="hidden rounded border px-1 text-[10px] md:inline">
+                ⌘/Ctrl ↵
+              </kbd>
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setSelected([])}>
               <X /> Clear

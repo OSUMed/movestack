@@ -39,11 +39,13 @@ function TodayRow({
   totalCount,
   onDragEnd,
   onMove,
+  onReachFull,
 }: {
   item: TodayItem;
   p: ReturnType<typeof usePractice>;
   completedCount: number;
   totalCount: number;
+  onReachFull: () => void;
   onDragEnd: () => void;
   onMove: (direction: -1 | 1) => void;
 }) {
@@ -107,6 +109,11 @@ function TodayRow({
         <p className="line-clamp-2 whitespace-pre-line text-sm text-muted-foreground">
           {item.exercise.notes}
         </p>
+        {inFocusBasket && (
+          <p className="mt-1 text-xs font-medium text-primary">
+            Selected to be in Focus
+          </p>
+        )}
         <AnimatePresence>
           {completed && (
             <motion.p
@@ -146,7 +153,8 @@ function TodayRow({
                 requestId: crypto.randomUUID(),
               });
               setActionLog(created[0]?.id ?? null);
-              if (!willReachFull) celebrateCompletion(origin);
+              if (willReachFull) onReachFull();
+              else celebrateCompletion(origin);
               toast.success('Practice recorded');
             } catch {
               toast.error('Could not record practice');
@@ -219,12 +227,14 @@ export default function TodayPage() {
   const reducedMotion = useReducedMotion();
   const p = usePractice(date);
   const exercises = useExercises();
+  const focusExercises = useExercises(undefined, 'all');
+  const basketIds = useFocusStore((s) => s.basketIds);
+  const removeFromBasket = useFocusStore((s) => s.removeFromBasket);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [suggestedSelected, setSuggestedSelected] = useState<string[]>([]);
   const [celebrationId, setCelebrationId] = useState<string | null>(null);
-  const [lastProgressPercent, setLastProgressPercent] = useState(0);
 
   const serverRows = p.today.data ?? [];
   // Local visual order, kept separate from the server data so dragging feels
@@ -286,16 +296,10 @@ export default function TodayPage() {
     });
   }
 
-  // Tracks the previous progress percent deliberately, so a celebration only
-  // fires the instant it crosses up into 100% - not on every render where it
-  // happens to already be there (e.g. navigating back to this page).
-  useEffect(() => {
-    if (lastProgressPercent < 100 && progressPercent >= 100) {
-      setCelebrationId(crypto.randomUUID());
-    }
-    setLastProgressPercent(progressPercent);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [progressPercent]);
+  // Celebrate only successful completion actions, never restored query data.
+  const completedToday = (p.stats.data ?? []).filter(
+    (stat) => stat.todayLogs.length > 0,
+  );
   // Due today, behind the 14-day target, or behind the 28-day target -
   // each exercise appears at most once even if multiple reasons apply.
   const suggestions = (exercises.data ?? [])
@@ -334,6 +338,61 @@ export default function TodayPage() {
         </div>
         <Button onClick={openAddDialog}>Add Exercises</Button>
       </div>
+      {basketIds.length > 0 && (
+        <section
+          aria-label="Selected to be in Focus"
+          className="space-y-2 rounded-xl border border-primary/20 bg-primary/5 p-4"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-primary">
+              Selected to be in Focus
+            </h2>
+            <Link
+              href="/focus"
+              className="text-sm font-medium text-primary hover:underline"
+            >
+              Open Focus
+            </Link>
+          </div>
+          {focusExercises.isLoading && (
+            <p className="text-sm text-muted-foreground">
+              Loading Focus selection…
+            </p>
+          )}
+          {focusExercises.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              Could not load Focus exercises.
+            </p>
+          )}
+          <ul className="space-y-1">
+            {basketIds.map((id) => {
+              const exercise = focusExercises.data?.find((e) => e.id === id);
+              if (!exercise) return null;
+              return (
+                <li
+                  key={id}
+                  className="flex items-center justify-between gap-3 text-sm"
+                >
+                  <Link
+                    href={`/exercises/detail?id=${id}`}
+                    className="hover:underline"
+                  >
+                    {exercise.name}
+                  </Link>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Remove ${exercise.name} from Focus Basket`}
+                    onClick={() => removeFromBasket(id)}
+                  >
+                    Remove from Focus
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
       <TodayProgress
         value={progressPercent}
         celebrationId={celebrationId}
@@ -427,6 +486,7 @@ export default function TodayPage() {
             p={p}
             completedCount={completedCount}
             totalCount={rows.length}
+            onReachFull={() => setCelebrationId(crypto.randomUUID())}
             onDragEnd={persistOrder}
             onMove={(direction) => moveByKeyboard(item.exerciseId, direction)}
           />
@@ -483,6 +543,67 @@ export default function TodayPage() {
             </label>
           ))}
         </section>
+      )}
+      {!p.stats.isLoading && !p.stats.isError && completedToday.length > 0 && (
+        <details className="rounded-xl border bg-card p-4">
+          <summary className="cursor-pointer text-sm font-semibold text-primary">
+            Completed today ({completedToday.length})
+          </summary>
+          <p className="mt-2 text-xs text-muted-foreground">
+            All practice logged today, including Focus and exercises outside
+            your schedule.
+          </p>
+          {focusExercises.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              Could not load exercise names.{' '}
+              <button onClick={() => void focusExercises.refetch()}>
+                Retry
+              </button>
+            </p>
+          )}
+          <ul className="mt-3 divide-y">
+            {completedToday.map((stat) => {
+              const exercise = focusExercises.data?.find(
+                (e) => e.id === stat.exerciseId,
+              );
+              return (
+                <li
+                  key={stat.exerciseId}
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm"
+                >
+                  <div>
+                    <Link
+                      className="font-medium hover:underline"
+                      href={`/exercises/detail?id=${stat.exerciseId}`}
+                    >
+                      {exercise?.name ?? 'Loading exercise…'}
+                    </Link>
+                    <p className="text-xs text-muted-foreground">
+                      {stat.todayLogs.length}{' '}
+                      {stat.todayLogs.length === 1
+                        ? 'completion'
+                        : 'completions'}{' '}
+                      today
+                    </p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={p.undo.isPending}
+                    aria-label={`Undo latest completion for ${exercise?.name ?? 'exercise'}`}
+                    onClick={() =>
+                      p.undo.mutate(stat.todayLogs[0].id, {
+                        onError: () => toast.error('Could not undo completion'),
+                      })
+                    }
+                  >
+                    Undo latest
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </details>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[85vh] overflow-y-auto">

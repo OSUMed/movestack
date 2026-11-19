@@ -1,0 +1,189 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { Session } from '@supabase/supabase-js';
+import TodayPage from './page';
+import { useAuthStore } from '@/stores/authStore';
+import { useFocusStore } from '@/stores/focusStore';
+import { celebrateCompletion, celebrateMilestone } from '@/lib/celebrate';
+vi.mock('@/services/supabaseClient', () => ({
+  supabase: { auth: { getSession: async () => ({ data: { session: null } }) } },
+}));
+vi.mock('@/lib/celebrate', () => ({
+  celebrateCompletion: vi.fn(),
+  celebrateMilestone: vi.fn(),
+  originFromEvent: vi.fn(),
+}));
+const exercise = {
+  id: 'hip',
+  name: 'Hip CARs',
+  notes: 'Slow circles',
+  metadata: {},
+  priority: 3,
+  targetPerWeek: 0,
+};
+let scheduled: boolean, logs: { id: string; performedAt: string }[];
+beforeEach(() => {
+  vi.clearAllMocks();
+  scheduled = true;
+  logs = [];
+  useAuthStore.setState({
+    session: { user: { id: 'owner' } } as Session,
+    loading: false,
+  });
+  useFocusStore.getState().clearBasket();
+  window.matchMedia = vi.fn().mockReturnValue({
+    matches: true,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init: RequestInit) => {
+      const path = new URL(url).pathname;
+      if (init.method === 'POST' && path === '/practice/logs') {
+        const log = {
+          id: crypto.randomUUID(),
+          performedAt: new Date().toISOString(),
+        };
+        logs.unshift(log);
+        return Response.json([{ ...log, exerciseId: exercise.id }]);
+      }
+      if (init.method === 'DELETE' && path.startsWith('/practice/logs/')) {
+        logs = logs.filter((l) => l.id !== path.split('/').pop());
+        return new Response(null, { status: 204 });
+      }
+      if (path === '/exercises') return Response.json([exercise]);
+      if (path === '/practice/today')
+        return Response.json(
+          scheduled
+            ? [
+                {
+                  id: 'scheduled-hip',
+                  exerciseId: 'hip',
+                  position: 0,
+                  exercise,
+                },
+              ]
+            : [],
+        );
+      if (path === '/practice/stats')
+        return Response.json([
+          {
+            exerciseId: 'hip',
+            todayLogs: logs,
+            count14: logs.length,
+            count28: logs.length,
+          },
+        ]);
+      throw Error('Unexpected request ' + path);
+    }),
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+function setup() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return {
+    client,
+    ...render(
+      <QueryClientProvider client={client}>
+        <TodayPage />
+      </QueryClientProvider>,
+    ),
+  };
+}
+it('shows scheduled exercises in the top Focus preview immediately', async () => {
+  setup();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Add Hip CARs to Focus Basket' }),
+  );
+  const preview = screen.getByRole('region', {
+    name: 'Selected to be in Focus',
+  });
+  expect(
+    within(preview).getByRole('link', { name: 'Hip CARs' }),
+  ).toBeInTheDocument();
+  fireEvent.click(
+    within(preview).getByRole('button', {
+      name: 'Remove Hip CARs from Focus Basket',
+    }),
+  );
+  expect(
+    screen.queryByRole('region', { name: 'Selected to be in Focus' }),
+  ).not.toBeInTheDocument();
+});
+it('shows persisted unscheduled completions in a collapsed completed section', async () => {
+  scheduled = false;
+  logs = [{ id: 'focus-log', performedAt: new Date().toISOString() }];
+  setup();
+  const summary = await screen.findByText('Completed today (1)');
+  const details = summary.closest('details');
+  expect(details).not.toHaveAttribute('open');
+  fireEvent.click(summary);
+  await screen.findByRole('link', { name: 'Hip CARs' });
+  expect(screen.getByText('1 completion today')).toBeVisible();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Undo latest completion for Hip CARs' }),
+  );
+  await waitFor(() =>
+    expect(screen.queryByText('Completed today (1)')).not.toBeInTheDocument(),
+  );
+  expect(celebrateMilestone).not.toHaveBeenCalled();
+});
+it('does not celebrate loading or remounting a fully completed schedule', async () => {
+  logs = [{ id: 'existing-log', performedAt: new Date().toISOString() }];
+  const view = setup();
+  await waitFor(() =>
+    expect(screen.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '100',
+    ),
+  );
+  await view.client.invalidateQueries({ queryKey: ['practice'] });
+  expect(celebrateMilestone).not.toHaveBeenCalled();
+  view.unmount();
+  setup();
+  await waitFor(() =>
+    expect(screen.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '100',
+    ),
+  );
+  expect(celebrateMilestone).not.toHaveBeenCalled();
+  expect(celebrateCompletion).not.toHaveBeenCalled();
+});
+it('celebrates one milestone per successful crossing, including after undo', async () => {
+  const view = setup();
+  const complete = await screen.findByRole('button', { name: '✓ Complete' });
+  await waitFor(() => expect(complete).toBeEnabled());
+  fireEvent.click(complete);
+  await waitFor(() => expect(celebrateMilestone).toHaveBeenCalledTimes(1));
+  expect(celebrateCompletion).not.toHaveBeenCalled();
+  await view.client.invalidateQueries({ queryKey: ['practice'] });
+  expect(celebrateMilestone).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Do again' }));
+  await waitFor(() => expect(celebrateCompletion).toHaveBeenCalledTimes(1));
+  expect(celebrateMilestone).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole('button', { name: /^Undo latest$/ }));
+  await waitFor(() => expect(logs).toHaveLength(1));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: /^Undo latest$/ })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole('button', { name: /^Undo latest$/ }));
+  await screen.findByRole('button', { name: '✓ Complete' });
+  fireEvent.click(screen.getByRole('button', { name: '✓ Complete' }));
+  await waitFor(() => expect(celebrateMilestone).toHaveBeenCalledTimes(2));
+});
