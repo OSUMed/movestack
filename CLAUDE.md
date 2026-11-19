@@ -1,0 +1,83 @@
+# MoveStack
+
+Personal mobility and functional-training practice tracker. Product vision: `docs/product.md`. Deployment: `docs/deployment.md`.
+
+Developed incrementally alongside Ed Donner's AI-Native Software Engineer and AI Agents courses. Build only what the current step needs. Do not add features, abstractions, or infrastructure ahead of need.
+
+## Stack
+
+| Layer                 | Tech                                                                                             |
+| --------------------- | ------------------------------------------------------------------------------------------------ |
+| Frontend (`apps/web`) | Next.js 16 App Router (static export), React 19, MUI 9, CSS Modules, TanStack Query 5, Zustand 5 |
+| Backend (`apps/api`)  | NestJS 12 (ESM), Prisma 7 with the `pg` driver adapter, Zod env validation                       |
+| Database              | PostgreSQL 17: Docker Compose locally (port 5433), Supabase in production                        |
+| Hosting               | Vercel (web), Render Free (api), Supabase Free (db)                                              |
+| Tooling               | npm workspaces, TypeScript 6 strict, ESLint 9, Prettier, Vitest                                  |
+
+Node 24 (`.nvmrc`). Run `nvm use` first.
+
+These versions are newer than most training data. Check the bundled docs before writing framework code: `node_modules/next/dist/docs/` (see `apps/web/AGENTS.md`, maintained by `next dev`) and https://docs.nestjs.com/llms.txt.
+
+## Structure
+
+```text
+apps/web/src/
+  app/          routes, layout, providers (QueryClient and MUI theme)
+  components/   one folder per component: Name.tsx + Name.module.css (+ Name.test.tsx)
+  hooks/        TanStack Query hooks (useX), one per resource
+  services/     apiClient.ts, the only place that calls fetch
+  theme.ts      shared MUI design tokens
+apps/api/src/
+  <feature>/    module + controller + service (+ .spec.ts)
+  prisma/       global PrismaService
+  config/env.ts Zod schema for all environment variables
+  generated/    Prisma client (gitignored, created by `prisma generate`)
+apps/api/prisma/ schema.prisma, migrations/
+```
+
+## Frontend rules
+
+- Next.js is a client-side React shell. **No** API routes, Server Actions, or server-side data fetching. `output: 'export'` must keep building.
+- Data flow: component, then hook (`useQuery`/`useMutation`), then `apiClient`, then NestJS.
+- Server state lives in TanStack Query only. Zustand holds shared client-only UI state. Never copy query data into Zustand.
+- Prefer local `useState`. Create a Zustand store only when state is truly shared across distant components.
+- Add `'use client'` only to components that need hooks, providers, or interactivity.
+- Use Next.js routing only. Do not add React Router.
+- Use MUI components and the theme for tokens (colors, spacing, typography).
+- Use CSS Modules, colocated with their component, for layout and app-specific styles. MUI styles sit in a CSS layer, so module classes override them without `!important`.
+- Do not add Tailwind, shadcn/ui, or other UI libraries.
+
+## Backend rules
+
+- NestJS owns business logic, persistence, auth (later), and AI orchestration (later).
+- Use standard Nest structure: feature module, controller (HTTP only), service (logic), and DI. No GraphQL or microservices.
+- ESM: relative imports end in `.js`. Use `import.meta.dirname`, not `__dirname`.
+- Add every new env var to `src/config/env.ts` and to `.env.example`. Read it through `ConfigService<Env, true>`.
+- `/health` is liveness and must never touch the DB. `/ready` checks the DB and returns 503 on failure.
+
+## Database and migrations
+
+- Change `prisma/schema.prisma`, then run `npm run db:migrate -- --name <change>`, and commit the migration folder.
+- Never edit applied migrations. Never run `migrate reset` or `db push` against Supabase.
+- Production applies migrations with `prisma migrate deploy` during the Render build, never at app startup.
+- Secrets live only in `.env` (gitignored) and hosting dashboards. Commit only `.env.example`.
+
+## Testing and validation
+
+Before considering work done, run from the repo root:
+
+```bash
+npm run check   # format:check, lint, typecheck, test, build
+npm run test:e2e
+```
+
+- Tests use Vitest in both apps (`vi.fn()`, not `jest.fn()`).
+- Write API unit tests for services and controllers. E2E tests use supertest with Prisma stubbed.
+- Write web tests with Testing Library against behavior, and mock `fetch` rather than hooks.
+- Add tests with each feature. Verify real behavior (run the app, hit the endpoint) before claiming it works.
+
+## Known version pins
+
+- TypeScript `~6.0`: typescript-eslint does not support TS 7 yet.
+- ESLint 9: eslint-config-next's React plugins do not support ESLint 10 yet.
+- Prisma 7.x stable: npm `latest` currently points to an 8.0 release candidate.

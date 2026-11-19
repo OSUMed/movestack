@@ -1,0 +1,32 @@
+# Render Blueprint for the NestJS API. See docs/deployment.md.
+services:
+  - type: web
+    name: movestack-api
+    runtime: node
+    plan: free
+    region: oregon
+    branch: main
+    # Only redeploy when backend-relevant files change.
+    buildFilter:
+      paths:
+        - apps/api/**
+        - package.json
+        - package-lock.json
+        - render.yaml
+        - .nvmrc
+    # --include=dev: the Nest CLI and Prisma CLI are build-time devDependencies.
+    # Migrations run during build (non-destructive `migrate deploy`); a failed
+    # migration fails the build and the previous version keeps serving.
+    buildCommand: npm ci --include=dev && npm run build -w apps/api && npm run db:deploy -w apps/api
+    startCommand: npm run start:prod -w apps/api
+    # Liveness only: a database outage should not make Render restart the API.
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
