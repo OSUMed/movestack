@@ -52,6 +52,7 @@ function secondaryLine(stats: PracticeStats | undefined): string {
   }
   if (stats.status14 === 'needs_attention') parts.push('Needs attention');
   else if (stats.status14 === 'on_track') parts.push('On track');
+  else if (stats.status14 === 'not_started') parts.push('Not started');
   return parts.join(' · ');
 }
 
