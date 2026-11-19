@@ -81,13 +81,19 @@
   gap: 10px;
   border-radius: 999px;
   color: var(--primary-foreground);
+  /* Rich, dimensional emerald rather than a flat pale mint: a lighter
+   * top-left highlight through the true primary into a darker edge, plus
+   * inset highlights so it reads as glossy, not flat. */
   background: linear-gradient(
-    100deg,
-    color-mix(in srgb, var(--primary) 50%, white),
-    color-mix(in srgb, var(--primary) 60%, white),
-    color-mix(in srgb, var(--primary) 50%, white)
+    135deg,
+    color-mix(in srgb, var(--primary) 85%, white) 0%,
+    var(--primary) 48%,
+    color-mix(in srgb, var(--primary) 78%, black) 100%
   );
-  box-shadow: 0 2px 20px color-mix(in srgb, var(--primary) 40%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 35%, transparent),
+    inset 0 -3px 8px color-mix(in srgb, black 18%, transparent),
+    0 4px 20px color-mix(in srgb, var(--primary) 45%, transparent);
 }
 
 .ms-check {

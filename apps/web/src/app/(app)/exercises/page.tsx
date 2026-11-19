@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ExerciseFormDialog } from '@/components/exercises/ExerciseFormDialog';
 import { ExerciseAdherenceBar } from '@/components/practice/MoveStackProgress';
+import { celebrateCompletion, originFromEvent } from '@/lib/celebrate';
 import { useExercises } from '@/hooks/useExercises';
 import {
   FREQUENCY_LABELS,
@@ -260,12 +261,13 @@ export default function ExercisesPage() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectMode, allFilteredIds, selected.length]);
 
-  async function justDidIt(id: string) {
+  async function justDidIt(id: string, origin?: { x: number; y: number }) {
     try {
       const logs = await practice.complete.mutateAsync({
         exerciseIds: [id],
         requestId: crypto.randomUUID(),
       });
+      celebrateCompletion(origin);
       toast.success('Practice recorded', {
         action: logs[0]
           ? {
@@ -363,7 +365,7 @@ export default function ExercisesPage() {
               size="sm"
               variant="ghost"
               disabled={practice.complete.isPending}
-              onClick={() => void justDidIt(exercise.id)}
+              onClick={(e) => void justDidIt(exercise.id, originFromEvent(e))}
             >
               Just Did It
             </Button>
@@ -572,12 +574,13 @@ export default function ExercisesPage() {
               size="sm"
               variant="outline"
               disabled={practice.complete.isPending}
-              onClick={async () => {
+              onClick={async (e) => {
                 try {
                   await practice.complete.mutateAsync({
                     exerciseIds: selected,
                     requestId: crypto.randomUUID(),
                   });
+                  celebrateCompletion(originFromEvent(e));
                   toast.success('Practice recorded');
                   setSelected([]);
                 } catch {

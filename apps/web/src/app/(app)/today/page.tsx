@@ -1,24 +1,14 @@
 'use client';
-import { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  AnimatePresence,
+  Reorder,
+  motion,
+  useDragControls,
+  useReducedMotion,
+} from 'motion/react';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import {
-  DndContext,
-  PointerSensor,
-  KeyboardSensor,
-  useSensor,
-  useSensors,
-  closestCenter,
-} from '@dnd-kit/core';
-import {
-  SortableContext,
-  useSortable,
-  verticalListSortingStrategy,
-  sortableKeyboardCoordinates,
-  arrayMove,
-} from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import { GripVertical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,19 +22,32 @@ import {
   AnimatedNumber,
   TodayProgress,
 } from '@/components/practice/MoveStackProgress';
-import { celebrateCompletion } from '@/lib/celebrate';
+import { EmptyTodayIllustration } from '@/components/practice/EmptyToday';
+import {
+  celebrateCompletion,
+  celebrateMilestone,
+  originFromEvent,
+} from '@/lib/celebrate';
 import { useExercises } from '@/hooks/useExercises';
 import { localDate, usePractice, type TodayItem } from '@/hooks/usePractice';
 
 function TodayRow({
   item,
   p,
+  completedCount,
+  totalCount,
+  onDragEnd,
+  onMove,
 }: {
   item: TodayItem;
   p: ReturnType<typeof usePractice>;
+  completedCount: number;
+  totalCount: number;
+  onDragEnd: () => void;
+  onMove: (direction: -1 | 1) => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, transition } =
-    useSortable({ id: item.exerciseId, disabled: p.reorder.isPending });
+  const controls = useDragControls();
+  const reducedMotion = useReducedMotion();
   const logs =
     p.stats.data?.find((s) => s.exerciseId === item.exerciseId)?.todayLogs ??
     [];
@@ -53,20 +56,39 @@ function TodayRow({
     actionLog && logs.some((l) => l.id === actionLog) ? actionLog : logs[0]?.id;
   const busy = p.complete.isPending || p.undo.isPending || p.remove.isPending;
   const completed = logs.length > 0;
+
   return (
-    <motion.li
-      ref={setNodeRef}
-      layout
-      style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`flex flex-wrap items-center gap-3 rounded-lg border p-3 transition-colors duration-300 ${
-        completed ? 'bg-primary/10' : ''
+    <Reorder.Item
+      value={item}
+      dragListener={false}
+      dragControls={controls}
+      onDragEnd={onDragEnd}
+      whileDrag={
+        reducedMotion
+          ? undefined
+          : {
+              scale: 1.03,
+              boxShadow: '0 12px 28px rgba(0,0,0,0.18)',
+              zIndex: 10,
+            }
+      }
+      className={`relative flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3 transition-colors duration-300 ${
+        completed ? 'ring-1 ring-primary/30' : ''
       }`}
     >
       <button
-        {...attributes}
-        {...listeners}
-        className="touch-none rounded p-2"
-        aria-label={`Reorder ${item.exercise.name}`}
+        onPointerDown={(e) => controls.start(e)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            onMove(-1);
+          } else if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            onMove(1);
+          }
+        }}
+        className="touch-none cursor-grab rounded p-2 active:cursor-grabbing"
+        aria-label={`Reorder ${item.exercise.name} (drag, or use arrow keys)`}
       >
         <GripVertical className="size-5" />
       </button>
@@ -93,6 +115,7 @@ function TodayRow({
                 initial={{ scale: 0.4 }}
                 animate={{ scale: 1 }}
                 transition={{ type: 'spring', stiffness: 500, damping: 18 }}
+                className="flex size-4 items-center justify-center rounded-full bg-primary text-[10px] text-primary-foreground"
               >
                 ✓
               </motion.span>
@@ -105,13 +128,20 @@ function TodayRow({
         <Button
           disabled={busy || p.stats.isLoading || p.stats.isError}
           variant={completed ? 'outline' : 'default'}
-          onClick={async () => {
+          onClick={async (e) => {
+            const origin = originFromEvent(e);
+            // If this completion will also cross the page to 100%, let the
+            // bigger milestone celebration own the moment instead of
+            // double-firing confetti for the same action.
+            const willReachFull =
+              !completed && completedCount + 1 >= totalCount;
             try {
               const created = await p.complete.mutateAsync({
                 exerciseIds: [item.exerciseId],
                 requestId: crypto.randomUUID(),
               });
               setActionLog(created[0]?.id ?? null);
+              if (!willReachFull) celebrateCompletion(origin);
               toast.success('Practice recorded');
             } catch {
               toast.error('Could not record practice');
@@ -153,7 +183,7 @@ function TodayRow({
           Remove
         </Button>
       </motion.div>
-    </motion.li>
+    </Reorder.Item>
   );
 }
 export default function TodayPage() {
@@ -166,13 +196,25 @@ export default function TodayPage() {
   const [suggestedSelected, setSuggestedSelected] = useState<string[]>([]);
   const [celebrationId, setCelebrationId] = useState<string | null>(null);
   const [lastProgressPercent, setLastProgressPercent] = useState(0);
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
-  );
-  const rows = p.today.data ?? [];
+
+  const serverRows = p.today.data ?? [];
+  // Local visual order, kept separate from the server data so dragging feels
+  // instant and isn't fought by a mid-drag refetch. Synced from the server
+  // whenever it changes, except while a drag is actively in progress.
+  const [localOrder, setLocalOrder] = useState<TodayItem[]>(serverRows);
+  const isDragging = useRef(false);
+  const localOrderRef = useRef(localOrder);
+
+  useEffect(() => {
+    localOrderRef.current = localOrder;
+  }, [localOrder]);
+
+  useEffect(() => {
+    if (!isDragging.current) setLocalOrder(serverRows);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.today.data]);
+
+  const rows = localOrder;
   const completedCount = rows.filter(
     (item) =>
       (p.stats.data?.find((s) => s.exerciseId === item.exerciseId)?.todayLogs
@@ -180,6 +222,40 @@ export default function TodayPage() {
   ).length;
   const progressPercent =
     rows.length > 0 ? Math.round((completedCount / rows.length) * 100) : 0;
+
+  function persistOrder() {
+    isDragging.current = false;
+    const ids = localOrderRef.current.map((r) => r.exerciseId);
+    const serverIds = serverRows.map((r) => r.exerciseId);
+    if (ids.join() === serverIds.join()) return;
+    p.reorder.mutate(ids, {
+      onError: () =>
+        toast.error(
+          'Schedule changed or could not save. Refreshed; try again.',
+        ),
+    });
+  }
+
+  function moveByKeyboard(exerciseId: string, direction: -1 | 1) {
+    setLocalOrder((prev) => {
+      const idx = prev.findIndex((r) => r.exerciseId === exerciseId);
+      const nextIdx = idx + direction;
+      if (idx < 0 || nextIdx < 0 || nextIdx >= prev.length) return prev;
+      const next = [...prev];
+      const [moved] = next.splice(idx, 1);
+      next.splice(nextIdx, 0, moved);
+      p.reorder.mutate(
+        next.map((r) => r.exerciseId),
+        {
+          onError: () =>
+            toast.error(
+              'Schedule changed or could not save. Refreshed; try again.',
+            ),
+        },
+      );
+      return next;
+    });
+  }
 
   // Tracks the previous progress percent deliberately, so a celebration only
   // fires the instant it crosses up into 100% - not on every render where it
@@ -211,6 +287,13 @@ export default function TodayPage() {
     .filter((x) => x !== null)
     .sort((a, b) => b.exercise.priority - a.exercise.priority)
     .slice(0, 8);
+
+  function openAddDialog() {
+    setSelected([]);
+    setSearch('');
+    setOpen(true);
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -220,20 +303,12 @@ export default function TodayPage() {
             A little practice, consistently.
           </p>
         </div>
-        <Button
-          onClick={() => {
-            setSelected([]);
-            setSearch('');
-            setOpen(true);
-          }}
-        >
-          Add Exercises
-        </Button>
+        <Button onClick={openAddDialog}>Add Exercises</Button>
       </div>
       <TodayProgress
         value={progressPercent}
         celebrationId={celebrationId}
-        onCelebrate={celebrateCompletion}
+        onCelebrate={celebrateMilestone}
       />
       {rows.length > 0 && (
         <p className="-mt-2 text-sm text-muted-foreground">
@@ -273,40 +348,39 @@ export default function TodayPage() {
       {p.today.isLoading ? (
         <p>Loading your practice…</p>
       ) : !p.today.isError && rows.length === 0 ? (
-        <p className="rounded border p-8 text-center text-muted-foreground">
-          Nothing scheduled. Add exercises to start your day.
-        </p>
+        <div className="flex flex-col items-center gap-4 rounded-lg border border-dashed p-8 text-center">
+          <EmptyTodayIllustration />
+          <div>
+            <p className="font-medium">Nothing scheduled for today</p>
+            <p className="text-sm text-muted-foreground">
+              Add an exercise or choose from suggestions below.
+            </p>
+          </div>
+          <Button onClick={openAddDialog}>Add Exercises</Button>
+        </div>
       ) : null}
-      <DndContext
-        sensors={sensors}
-        collisionDetection={closestCenter}
-        onDragEnd={({ active, over }) => {
-          if (over && over.id !== active.id && !p.reorder.isPending) {
-            const ids = arrayMove(
-              rows.map((r) => r.exerciseId),
-              rows.findIndex((r) => r.exerciseId === active.id),
-              rows.findIndex((r) => r.exerciseId === over.id),
-            );
-            p.reorder.mutate(ids, {
-              onError: () =>
-                toast.error(
-                  'Schedule changed or could not save. Refreshed; try again.',
-                ),
-            });
-          }
+      <Reorder.Group
+        as="ul"
+        axis="y"
+        values={rows}
+        onReorder={(next) => {
+          isDragging.current = true;
+          setLocalOrder(next);
         }}
+        className="space-y-2"
       >
-        <SortableContext
-          items={rows.map((r) => r.exerciseId)}
-          strategy={verticalListSortingStrategy}
-        >
-          <ul className="space-y-2">
-            {rows.map((item) => (
-              <TodayRow key={item.id} item={item} p={p} />
-            ))}
-          </ul>
-        </SortableContext>
-      </DndContext>
+        {rows.map((item) => (
+          <TodayRow
+            key={item.id}
+            item={item}
+            p={p}
+            completedCount={completedCount}
+            totalCount={rows.length}
+            onDragEnd={persistOrder}
+            onMove={(direction) => moveByKeyboard(item.exerciseId, direction)}
+          />
+        ))}
+      </Reorder.Group>
       {!p.stats.isLoading && !p.stats.isError && suggestions.length > 0 && (
         <section className="space-y-2">
           <div className="flex items-center justify-between">

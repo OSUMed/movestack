@@ -131,11 +131,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                         render={<Link href={item.href} />}
                         isActive={active}
                         tooltip={item.label}
-                        className="relative h-11 overflow-visible rounded-xl px-3 text-[15px] data-active:bg-transparent"
+                        className="relative h-14 overflow-visible rounded-xl px-3.5 py-3 text-[15px] data-active:bg-transparent"
                       >
                         <motion.span
                           whileTap={{ scale: 0.97 }}
-                          className="relative flex w-full items-center gap-3"
+                          className="relative flex h-full w-full items-center gap-3"
                         >
                           {active && <ActiveIndicator />}
                           <NavIcon icon={item.icon} active={active} />
