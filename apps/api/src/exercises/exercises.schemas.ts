@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { resourceIdSchema } from '../common/resource-id.schema.js';
 import { FREQUENCIES } from '../practice/scheduling.util.js';
 
 export const visibilitySchema = z.enum(['private', 'unlisted', 'public']);
@@ -47,7 +48,7 @@ export const bulkNewCollectionSchema = z.object({
 export type BulkNewCollectionDto = z.infer<typeof bulkNewCollectionSchema>;
 
 export const bulkUpdateExerciseSchema = z.object({
-  id: z.string().uuid(),
+  id: resourceIdSchema,
   priority: z.number().int().min(1).max(5).optional(),
   frequency: frequencySchema.nullable().optional(),
   /** The exercise's complete desired collection membership - a mix of real
