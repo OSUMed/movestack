@@ -3,7 +3,6 @@
 import {
   Dumbbell,
   Folder,
-  LayoutGrid,
   LogOut,
   Pencil,
   Settings,
@@ -45,7 +44,7 @@ const NAV_ITEMS = [
   { href: '/exercises', label: 'Exercises', icon: Dumbbell },
   { href: '/exercises/edit', label: 'Edit Exercises', icon: Pencil },
   { href: '/collections', label: 'Collections', icon: Folder },
-  { href: '/workouts', label: 'Workouts', icon: LayoutGrid },
+  // Workouts tab hidden for now - route still exists, just not linked.
   { href: '/community', label: 'Community', icon: Users },
 ];
 
