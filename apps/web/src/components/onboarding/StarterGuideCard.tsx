@@ -1,8 +1,9 @@
 'use client';
 
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
 import {
   Card,
   CardContent,
@@ -11,7 +12,9 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { useCollections } from '@/hooks/useCollections';
 import type { StarterGuide } from '@/hooks/useOnboarding';
+import { useTourStore } from '@/stores/tourStore';
 
 /**
  * The curated "movement starter guide" - shown once right after a
@@ -21,17 +24,27 @@ import type { StarterGuide } from '@/hooks/useOnboarding';
  */
 export function StarterGuideCard({
   guide,
-  onExploreStarterSet,
-  onExploreWorkoutSet,
-  onAddToToday,
-  onTryFocusBasket,
+  onNavigate,
 }: {
   guide: StarterGuide;
-  onExploreStarterSet?: () => void;
-  onExploreWorkoutSet?: () => void;
-  onAddToToday?: () => void;
-  onTryFocusBasket?: () => void;
+  /** Called right before this card navigates anywhere - lets a caller
+   * (the onboarding page) mark itself dismissed first. */
+  onNavigate?: () => void;
 }) {
+  const router = useRouter();
+  const { data: collections } = useCollections();
+  const tourEnabled = useTourStore((s) => s.enabled);
+  const startTour = useTourStore((s) => s.start);
+
+  const starterSetId = collections?.find((c) => c.name === 'Starter Set')?.id;
+  const workoutSetId = collections?.find((c) => c.name === 'Workout Set')?.id;
+
+  function go(path: string, message?: string) {
+    onNavigate?.();
+    router.push(path);
+    if (message) toast.info(message);
+  }
+
   return (
     <Card className="overflow-hidden border-emerald-500/20 bg-gradient-to-br from-emerald-500/5 via-transparent to-transparent">
       <CardHeader>
@@ -81,31 +94,64 @@ export function StarterGuideCard({
         <p className="text-xs text-muted-foreground italic">{guide.footnote}</p>
 
         <div className="flex flex-wrap gap-2 pt-1">
-          {onExploreStarterSet && (
-            <Button size="sm" variant="outline" onClick={onExploreStarterSet}>
+          {tourEnabled && (
+            <Button
+              size="sm"
+              onClick={() => {
+                onNavigate?.();
+                // Ensures the tour starts even when this card is shown
+                // outside the authenticated app shell (the onboarding
+                // success screen), which is what actually mounts the tour
+                // engine - ProductTour no-ops this if already there.
+                router.push('/today');
+                startTour();
+              }}
+            >
+              <Sparkles /> Take a Tour
+            </Button>
+          )}
+          {starterSetId && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => go(`/exercises?collection=${starterSetId}`)}
+            >
               Explore Starter Set
             </Button>
           )}
-          {onExploreWorkoutSet && (
-            <Button size="sm" variant="outline" onClick={onExploreWorkoutSet}>
+          {workoutSetId && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => go(`/exercises?collection=${workoutSetId}`)}
+            >
               Explore Workout Set
             </Button>
           )}
-          {onAddToToday && (
-            <Button size="sm" variant="outline" onClick={onAddToToday}>
-              Add exercises to Today
-            </Button>
-          )}
-          {onTryFocusBasket && (
-            <Button size="sm" variant="outline" onClick={onTryFocusBasket}>
-              Try Focus Basket
-            </Button>
-          )}
-          {!onExploreStarterSet && (
-            <Button size="sm" render={<Link href="/exercises" />}>
-              Explore Exercises
-            </Button>
-          )}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              go(
+                '/exercises?select=1',
+                'Select exercises, then tap "Add to Today" in the bar below.',
+              )
+            }
+          >
+            Add exercises to Today
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() =>
+              go(
+                '/exercises?select=1',
+                'Select exercises, then tap "Add to Focus Basket" in the bar below.',
+              )
+            }
+          >
+            Try Focus Basket
+          </Button>
         </div>
       </CardContent>
     </Card>

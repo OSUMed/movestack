@@ -329,7 +329,10 @@ export default function TodayPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+      <div
+        data-tour="tour-today"
+        className="flex flex-wrap items-center justify-between gap-3"
+      >
         <div>
           <h1 className="font-heading text-2xl font-semibold">Today</h1>
           <p className="text-sm text-muted-foreground">

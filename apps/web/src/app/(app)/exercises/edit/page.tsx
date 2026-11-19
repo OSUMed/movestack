@@ -384,7 +384,7 @@ export default function EditExercisesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div data-tour="tour-edit">
         <h1 className="text-2xl font-bold">Edit Exercises</h1>
         <p className="text-sm text-muted-foreground">
           Modify frequency, priority, and collections for multiple exercises.

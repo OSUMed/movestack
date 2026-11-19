@@ -176,8 +176,7 @@ export default function OnboardingPage() {
             {guide && (
               <StarterGuideCard
                 guide={guide}
-                onExploreStarterSet={() => proceedTo('/exercises')}
-                onAddToToday={() => proceedTo('/exercises')}
+                onNavigate={() => setOnboardingDismissed(true)}
               />
             )}
 
