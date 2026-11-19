@@ -5,7 +5,7 @@ services:
     runtime: node
     plan: free
     region: oregon
-    branch: main
+    branch: deploy
     # Only redeploy when backend-relevant files change.
     buildFilter:
       paths:
@@ -30,3 +30,5 @@ services:
         sync: false
       - key: CORS_ORIGINS
         sync: false
+      - key: SUPABASE_URL
+        value: https://wujaixtozyjfthofmrbu.supabase.co

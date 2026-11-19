@@ -100,3 +100,6 @@ Never point your local `.env` at the Supabase URL for everyday work — it's slo
 - **Render build fails on CORS_ORIGINS**: it's required in production. Set it in Render's Environment tab.
 - **Frontend shows "API unreachable"**: check `NEXT_PUBLIC_API_URL` in Vercel matches the Render URL, and `CORS_ORIGINS` in Render matches the Vercel URL.
 - **Render app sleeps**: free tier sleeps after ~15 min idle. First request after sleep takes up to a minute — this is normal, the frontend shows a "waking up" message.
+
+- **Render fails env validation for SUPABASE_URL**: the API requires `SUPABASE_URL=https://wujaixtozyjfthofmrbu.supabase.co`. The `NEXT_PUBLIC_` prefix belongs only to Vercel/frontend variables.
+- **Vercel serves an older build**: confirm the Production Branch is `deploy`, and compare the latest deployment commit with `git rev-parse deploy`.

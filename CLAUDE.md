@@ -6,13 +6,13 @@ Developed incrementally alongside Ed Donner's AI-Native Software Engineer and AI
 
 ## Stack
 
-| Layer                 | Tech                                                                                             |
-| --------------------- | ------------------------------------------------------------------------------------------------ |
-| Frontend (`apps/web`) | Next.js 16 App Router (static export), React 19, MUI 9, CSS Modules, TanStack Query 5, Zustand 5 |
-| Backend (`apps/api`)  | NestJS 12 (ESM), Prisma 7 with the `pg` driver adapter, Zod env validation                       |
-| Database              | PostgreSQL 17: Docker Compose locally (port 5433), Supabase in production                        |
-| Hosting               | Vercel (web), Render Free (api), Supabase Free (db)                                              |
-| Tooling               | npm workspaces, TypeScript 6 strict, ESLint 9, Prettier, Vitest                                  |
+| Layer                 | Tech                                                                                                                           |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Frontend (`apps/web`) | Next.js 16 App Router (static export), React 19, shadcn/ui (Base UI), Tailwind CSS 4, next-themes, TanStack Query 5, Zustand 5 |
+| Backend (`apps/api`)  | NestJS 12 (ESM), Prisma 7 with the `pg` driver adapter, Zod env validation                                                     |
+| Database              | PostgreSQL 17: Docker Compose locally (port 5433), Supabase in production                                                      |
+| Hosting               | Vercel (web), Render Free (api), Supabase Free (db)                                                                            |
+| Tooling               | npm workspaces, TypeScript 6 strict, ESLint 9, Prettier, Vitest                                                                |
 
 Node 24 (`.nvmrc`). Run `nvm use` first.
 
@@ -22,11 +22,11 @@ These versions are newer than most training data. Check the bundled docs before 
 
 ```text
 apps/web/src/
-  app/          routes, layout, providers (QueryClient and MUI theme)
-  components/   one folder per component: Name.tsx + Name.module.css (+ Name.test.tsx)
+  app/          routes, layout, providers (QueryClient and next-themes)
+  components/   feature folders plus shared shadcn primitives in ui/
   hooks/        TanStack Query hooks (useX), one per resource
   services/     apiClient.ts, the only place that calls fetch
-  theme.ts      shared MUI design tokens
+  app/globals.css semantic light/dark design tokens
 apps/api/src/
   <feature>/    module + controller + service (+ .spec.ts)
   prisma/       global PrismaService
@@ -43,9 +43,13 @@ apps/api/prisma/ schema.prisma, migrations/
 - Prefer local `useState`. Create a Zustand store only when state is truly shared across distant components.
 - Add `'use client'` only to components that need hooks, providers, or interactivity.
 - Use Next.js routing only. Do not add React Router.
-- Use MUI components and the theme for tokens (colors, spacing, typography).
-- Use CSS Modules, colocated with their component, for layout and app-specific styles. MUI styles sit in a CSS layer, so module classes override them without `!important`.
-- Do not add Tailwind, shadcn/ui, or other UI libraries.
+- Use shadcn/ui (Rhea preset `b3a1K2PIZc`, Base UI) and Lucide icons. Do not add MUI or a competing UI library.
+- Use Tailwind utilities and semantic tokens in `app/globals.css`; preserve light, dark, and system themes through next-themes.
+- Keep form state in conditionally mounted form children so reopening initializes current values without state-setting effects.
+
+## Known frontend limitation
+
+Exercise detail cannot list collection memberships: the API has no reverse-lookup endpoint. Do not fabricate memberships or substitute local-only data.
 
 ## Backend rules
 

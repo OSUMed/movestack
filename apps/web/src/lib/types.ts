@@ -1,0 +1,78 @@
+// Shapes returned by the NestJS API. Kept minimal and matched by hand to the
+// backend DTOs (apps/api/src/*/*.schemas.ts) - no generated client yet.
+
+export type Visibility = 'private' | 'unlisted' | 'public';
+
+export interface ExerciseMetadata {
+  equipment?: string[];
+  muscle_groups?: string[];
+  difficulty?: 'beginner' | 'intermediate' | 'advanced';
+  movement_pattern?: string;
+  tags?: string[];
+  default_prescription?: {
+    sets?: number;
+    reps?: number;
+    duration_seconds?: number;
+  };
+  [key: string]: unknown;
+}
+
+export interface ExerciseMedia {
+  id: string;
+  exerciseId: string;
+  provider: string;
+  url: string;
+  title: string | null;
+  createdAt: string;
+}
+
+export interface Exercise {
+  id: string;
+  ownerId: string;
+  name: string;
+  description: string | null;
+  notes: string | null;
+  visibility: Visibility;
+  metadata: ExerciseMetadata;
+  createdAt: string;
+  updatedAt: string;
+  media?: ExerciseMedia[];
+}
+
+export interface Collection {
+  id: string;
+  ownerId: string;
+  name: string;
+  description: string | null;
+  visibility: Visibility;
+  createdAt: string;
+  updatedAt: string;
+  exercises?: {
+    exerciseId: string;
+    collectionId: string;
+    position: number;
+    exercise: Exercise;
+  }[];
+}
+
+export interface WorkoutExercise {
+  id: string;
+  workoutId: string;
+  exerciseId: string;
+  position: number;
+  sets: number | null;
+  reps: number | null;
+  durationSeconds: number | null;
+  restSeconds: number | null;
+  exercise: Exercise;
+}
+
+export interface Workout {
+  id: string;
+  ownerId: string;
+  name: string;
+  description: string | null;
+  createdAt: string;
+  updatedAt: string;
+  exercises?: WorkoutExercise[];
+}

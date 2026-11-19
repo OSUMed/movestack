@@ -1,11 +1,9 @@
 'use client';
 
-import Button from '@mui/material/Button';
-import Chip from '@mui/material/Chip';
-import CircularProgress from '@mui/material/CircularProgress';
-import Typography from '@mui/material/Typography';
+import { Loader2 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { useHealth } from '@/hooks/useHealth';
-import styles from './HealthStatus.module.css';
 
 /** Shows whether the browser can reach the NestJS API (GET /health). */
 export function HealthStatus() {
@@ -13,23 +11,25 @@ export function HealthStatus() {
 
   if (isPending) {
     return (
-      <div className={styles.status} role="status">
-        <CircularProgress size={16} />
-        <Typography variant="body2" color="text.secondary">
-          {failureCount === 0
-            ? 'Connecting to API...'
-            : 'API is waking up. The free tier can take up to a minute.'}
-        </Typography>
+      <div
+        role="status"
+        className="flex items-center gap-2 text-sm text-muted-foreground"
+      >
+        <Loader2 className="size-4 animate-spin" />
+        {failureCount === 0
+          ? 'Connecting to API...'
+          : 'API is waking up. The free tier can take up to a minute.'}
       </div>
     );
   }
 
   if (isError) {
     return (
-      <div className={styles.status} role="status">
-        <Chip label="API unreachable" color="error" variant="outlined" />
+      <div role="status" className="flex items-center gap-2">
+        <Badge variant="destructive">API unreachable</Badge>
         <Button
-          size="small"
+          size="sm"
+          variant="ghost"
           onClick={() => void refetch()}
           disabled={isFetching}
         >
@@ -40,8 +40,10 @@ export function HealthStatus() {
   }
 
   return (
-    <div className={styles.status} role="status">
-      <Chip label="API connected" color="success" variant="outlined" />
+    <div role="status">
+      <Badge className="bg-primary/15 text-primary" variant="secondary">
+        API connected
+      </Badge>
     </div>
   );
 }
