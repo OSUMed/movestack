@@ -22,10 +22,12 @@ const GLOW_BY_STATUS: Record<TimerStatus, number> = {
 };
 
 /** MoveStack's signature practice timer: a custom SVG ring with a luminous
- * seafoam-to-teal arc and a glowing point riding along it, turning sand
- * gold at completion. Deliberately calm - it wakes up on start, settles on
- * pause, and ripples once on countdown completion, but never pulses or
- * flashes continuously. */
+ * arc and a glowing point riding along it, turning the active theme's
+ * achievement color at completion. Colors come from the --focus-* tokens
+ * (globals.css), so every theme gets this for free via its own palette -
+ * no per-theme duplication. Deliberately calm - it wakes up on start,
+ * settles on pause, and ripples once on countdown completion, but never
+ * pulses or flashes continuously. */
 export function FocusOrbit({
   size = 260,
   progress,
@@ -55,7 +57,7 @@ export function FocusOrbit({
         className="absolute inset-0 rounded-full"
         style={{
           background:
-            'radial-gradient(circle, rgba(143,215,198,0.35) 0%, rgba(14,58,64,0.15) 55%, transparent 75%)',
+            'radial-gradient(circle, color-mix(in srgb, var(--focus-ring-from) 35%, transparent) 0%, color-mix(in srgb, var(--focus-bg-to) 15%, transparent) 55%, transparent 75%)',
         }}
         animate={{ opacity: reducedMotion ? 0.4 : glow * 0.8 }}
         transition={{ duration: 0.6, ease: 'easeOut' }}
@@ -70,7 +72,7 @@ export function FocusOrbit({
             className="absolute inset-0 rounded-full"
             style={{
               background:
-                'radial-gradient(circle, rgba(246,201,122,0.4) 0%, transparent 70%)',
+                'radial-gradient(circle, color-mix(in srgb, var(--focus-glow) 40%, transparent) 0%, transparent 70%)',
             }}
             initial={
               reducedMotion ? { opacity: 0.3 } : { opacity: 0, scale: 0.85 }
@@ -102,8 +104,8 @@ export function FocusOrbit({
             x2="100%"
             y2="100%"
           >
-            <stop offset="0%" stopColor="#8fd7c6" />
-            <stop offset="100%" stopColor="#5fb8a6" />
+            <stop offset="0%" stopColor="var(--focus-ring-from)" />
+            <stop offset="100%" stopColor="var(--focus-ring-to)" />
           </linearGradient>
         </defs>
         <motion.circle
@@ -128,7 +130,9 @@ export function FocusOrbit({
             cx={dotX}
             cy={dotY}
             r={6}
-            fill={status === 'completed' ? '#f6c97a' : '#c9f0e6'}
+            fill={
+              status === 'completed' ? 'var(--focus-glow)' : 'var(--focus-dot)'
+            }
             animate={{
               opacity: glow,
               scale: status === 'running' && !reducedMotion ? [1, 1.25, 1] : 1,
@@ -155,7 +159,7 @@ export function FocusOrbit({
               cy={size / 2}
               r={r}
               fill="none"
-              stroke="#f6c97a"
+              stroke="var(--focus-glow)"
               strokeWidth={2}
               initial={{ scale: 1, opacity: 0.8 }}
               animate={{ scale: 1.18, opacity: 0 }}

@@ -1,0 +1,20 @@
+{
+  "id": "golden-grove",
+  "name": "Golden Grove",
+  "description": "A sunny orchard with leafy trees and golden-hour light - optimistic, energetic, sunny.",
+  "motif": "orchard",
+  "colors": {
+    "base": "#fff4d8",
+    "structure": "#3d5438",
+    "primary": "#8ebe6d",
+    "achievement": "#f5c45e",
+    "warm": "#d98267"
+  },
+  "progressComplete": {
+    "gradientStart": "#fbdd8e",
+    "gradientEnd": "#f5c45e",
+    "glow": "#f5c45e",
+    "sparkle": "#8ebe6d"
+  },
+  "sidebarArtwork": "/themes/golden-grove/sidebar.webp"
+}

@@ -33,11 +33,12 @@
   inset: 0 auto 0 0;
   border-radius: inherit;
   overflow: hidden;
-  /* Rich seafoam-to-teal gradient, not a flat fill. */
+  /* Rich accent-to-structure gradient, not a flat fill - themed per the
+   * active theme's palette, not hardcoded to Coastal Night's hues. */
   background: linear-gradient(
     95deg,
     var(--primary),
-    var(--palette-teal-navy-light, var(--palette-teal-navy))
+    var(--palette-structure-light)
   );
   box-shadow: inset 0 1px 0 color-mix(in srgb, white 30%, transparent);
 }
@@ -96,20 +97,23 @@
   align-items: center;
   gap: 10px;
   border-radius: 999px;
-  color: var(--achievement-foreground);
-  /* Rich, dimensional sand gold rather than a flat pale tint: a lighter
-   * top-left highlight through the true achievement color into a darker
-   * edge, plus inset highlights so it reads as glossy, not flat. */
+  color: var(--progress-complete-foreground);
+  /* Rich, dimensional, theme-specific completion look (see
+   * src/themes/definitions/*.json's progressComplete and globals.css's
+   * --progress-complete-* tokens) rather than a flat tint: the theme's own
+   * gradient start through its end color into a darker edge, plus inset
+   * highlights so it reads as glossy, not flat. */
   background: linear-gradient(
     135deg,
-    color-mix(in srgb, var(--achievement) 85%, white) 0%,
-    var(--achievement) 48%,
-    color-mix(in srgb, var(--achievement) 78%, black) 100%
+    var(--progress-complete-from) 0%,
+    var(--progress-complete-to) 48%,
+    color-mix(in srgb, var(--progress-complete-to) 78%, black) 100%
   );
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, white 35%, transparent),
     inset 0 -3px 8px color-mix(in srgb, black 18%, transparent),
-    0 4px 20px color-mix(in srgb, var(--achievement) 45%, transparent);
+    0 4px 20px
+      color-mix(in srgb, var(--progress-complete-glow) 45%, transparent);
 }
 
 .ms-check {
@@ -118,8 +122,8 @@
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  background: var(--achievement-foreground);
-  color: var(--achievement);
+  background: var(--progress-complete-foreground);
+  color: var(--progress-complete-to);
   font-weight: 800;
 }
 
@@ -161,11 +165,11 @@
   overflow: hidden;
   background: linear-gradient(
     100deg,
-    color-mix(in srgb, var(--achievement) 90%, transparent),
-    color-mix(in srgb, var(--achievement) 70%, transparent) 29%,
-    color-mix(in srgb, var(--achievement) 50%, transparent) 53%,
-    color-mix(in srgb, var(--achievement) 80%, transparent) 80%,
-    color-mix(in srgb, var(--achievement) 60%, transparent)
+    color-mix(in srgb, var(--progress-complete-from) 90%, transparent),
+    color-mix(in srgb, var(--progress-complete-to) 70%, transparent) 29%,
+    color-mix(in srgb, var(--progress-complete-glow) 50%, transparent) 53%,
+    color-mix(in srgb, var(--progress-complete-to) 80%, transparent) 80%,
+    color-mix(in srgb, var(--progress-complete-from) 60%, transparent)
   );
 }
 
@@ -175,7 +179,7 @@
   background: linear-gradient(
     90deg,
     transparent,
-    color-mix(in srgb, white 55%, transparent),
+    color-mix(in srgb, var(--progress-complete-sparkle, white) 70%, white),
     transparent
   );
   animation: ms-gold-sweep 1.05s ease-out 1 both;

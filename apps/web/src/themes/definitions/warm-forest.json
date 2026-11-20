@@ -1,0 +1,20 @@
+{
+  "id": "warm-forest",
+  "name": "Warm Forest",
+  "description": "Layered pine trees and soft woodland sunlight - grounded, restorative, a little adventurous.",
+  "motif": "forest",
+  "colors": {
+    "base": "#fff7e8",
+    "structure": "#28483c",
+    "primary": "#79ab89",
+    "achievement": "#e7c47e",
+    "warm": "#db937b"
+  },
+  "progressComplete": {
+    "gradientStart": "#f3dba3",
+    "gradientEnd": "#e7c47e",
+    "glow": "#e7c47e",
+    "sparkle": "#db937b"
+  },
+  "sidebarArtwork": "/themes/warm-forest/sidebar.webp"
+}

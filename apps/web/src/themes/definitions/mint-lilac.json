@@ -1,0 +1,20 @@
+{
+  "id": "mint-lilac",
+  "name": "Mint & Lilac",
+  "description": "Pastel hills, dreamy clouds, and gentle morning sunshine - whimsical, lighthearted, cheerful.",
+  "motif": "pastel-hills",
+  "colors": {
+    "base": "#fff9f5",
+    "structure": "#4a3f6b",
+    "primary": "#98d8c1",
+    "achievement": "#fff2bb",
+    "warm": "#fdbf9f"
+  },
+  "progressComplete": {
+    "gradientStart": "#98d8c1",
+    "gradientEnd": "#b9a6e0",
+    "glow": "#c7b8e8",
+    "sparkle": "#fff2bb"
+  },
+  "sidebarArtwork": "/themes/mint-lilac/sidebar.webp"
+}
