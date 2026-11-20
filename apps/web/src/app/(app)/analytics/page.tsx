@@ -1,5 +1,7 @@
 'use client';
 
+import { CollectionFilters } from '@/components/exercises/CollectionFilters';
+
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'motion/react';
@@ -410,39 +412,11 @@ export default function AnalyticsPage() {
           </div>
 
           {allCollections.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => setCollectionFilter('all')}
-                className={cn(
-                  'rounded-full px-3 py-1 text-sm transition-colors',
-                  collectionFilter === 'all'
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-muted text-muted-foreground hover:bg-muted/80',
-                )}
-              >
-                All
-              </button>
-              {allCollections.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() =>
-                    setCollectionFilter((prev) =>
-                      prev === c.id ? 'all' : c.id,
-                    )
-                  }
-                  className={cn(
-                    'rounded-full px-3 py-1 text-sm transition-colors',
-                    collectionFilter === c.id
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-muted text-muted-foreground hover:bg-muted/80',
-                  )}
-                >
-                  {c.name}
-                </button>
-              ))}
-            </div>
+            <CollectionFilters
+              collections={allCollections}
+              selected={collectionFilter === 'all' ? null : collectionFilter}
+              onSelect={(id) => setCollectionFilter(id ?? 'all')}
+            />
           )}
 
           {isLoading ? (
