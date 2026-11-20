@@ -8,9 +8,11 @@ export function CollectionFilters({
   collections,
   selected,
   onSelect,
+  toggleSelection = true,
 }: {
   collections: { id: string; name: string }[];
   selected: string | null;
+  toggleSelection?: boolean;
   onSelect: (id: string | null) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -49,7 +51,11 @@ export function CollectionFilters({
             key={collection.id}
             aria-pressed={selected === collection.id}
             onClick={() =>
-              onSelect(selected === collection.id ? null : collection.id)
+              onSelect(
+                toggleSelection && selected === collection.id
+                  ? null
+                  : collection.id,
+              )
             }
             className={cn(
               pill,
