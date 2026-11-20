@@ -1,0 +1,20 @@
+{
+  "id": "coastal-night",
+  "name": "Coastal Night",
+  "description": "A moonlit shoreline with a softly glowing lighthouse - peaceful, immersive, quietly magical.",
+  "motif": "coastline",
+  "colors": {
+    "base": "#f8f5ef",
+    "structure": "#0e3a40",
+    "primary": "#8fd7c6",
+    "achievement": "#f6c97a",
+    "warm": "#f7a896"
+  },
+  "progressComplete": {
+    "gradientStart": "#fbe2a7",
+    "gradientEnd": "#f6c97a",
+    "glow": "#f6c97a",
+    "sparkle": "#f7a896"
+  },
+  "sidebarArtwork": "/themes/coastal-night/sidebar.webp"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "autumn-cafe",
+  "name": "Autumn Café",
+  "description": "A cozy café window, autumn leaves, and warm lighting - comfortable, inviting, nostalgic.",
+  "motif": "cafe-window",
+  "colors": {
+    "base": "#fff2e6",
+    "structure": "#6b4030",
+    "primary": "#d78c69",
+    "achievement": "#eac08c",
+    "warm": "#a4a17b"
+  },
+  "progressComplete": {
+    "gradientStart": "#eac08c",
+    "gradientEnd": "#d78c69",
+    "glow": "#d78c69",
+    "sparkle": "#fff2e6"
+  },
+  "sidebarArtwork": "/themes/autumn-cafe/sidebar.webp"
+}

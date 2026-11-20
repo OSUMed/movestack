@@ -3,6 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
+import { ThemeGallery } from '@/components/settings/ThemeGallery';
 import {
   useOnboardingStatus,
   useSetOnboardingVisibility,
@@ -30,7 +31,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-lg flex-col gap-4">
+    <div className="mx-auto flex max-w-2xl flex-col gap-4">
       <h1 className="font-heading text-2xl font-semibold">Settings</h1>
 
       <Card>
@@ -53,8 +54,21 @@ export default function SettingsPage() {
           <CardTitle className="text-base">Appearance</CardTitle>
         </CardHeader>
         <CardContent className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">Theme</p>
+          <p className="text-sm text-muted-foreground">Light / dark mode</p>
           <ThemeToggle />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Theme</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            Pick a palette and illustrated sidebar - changes apply instantly and
+            persist across sessions.
+          </p>
+        </CardHeader>
+        <CardContent>
+          <ThemeGallery />
         </CardContent>
       </Card>
 
