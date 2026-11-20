@@ -1,5 +1,7 @@
 'use client';
 
+import { CollectionFilters } from '@/components/exercises/CollectionFilters';
+
 import { useMemo, useState, useEffect } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, Minus, Moon, Plus, Sunrise, X } from 'lucide-react';
@@ -461,31 +463,12 @@ export default function EditExercisesPage() {
             </div>
 
             {existingCollections.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                <button
-                  onClick={() => setSelectedCollection(null)}
-                  className={`rounded-full px-3 py-1 text-sm transition-colors ${
-                    selectedCollection === null
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                  }`}
-                >
-                  All
-                </button>
-                {existingCollections.map((coll) => (
-                  <button
-                    key={coll.id}
-                    onClick={() => setSelectedCollection(coll.id)}
-                    className={`rounded-full px-3 py-1 text-sm transition-colors ${
-                      selectedCollection === coll.id
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-muted text-muted-foreground hover:bg-muted/80'
-                    }`}
-                  >
-                    {coll.name}
-                  </button>
-                ))}
-              </div>
+              <CollectionFilters
+                collections={existingCollections}
+                selected={selectedCollection}
+                onSelect={setSelectedCollection}
+                toggleSelection={false}
+              />
             )}
 
             <div className="inline-flex gap-1 rounded-full border bg-muted/40 p-1">
