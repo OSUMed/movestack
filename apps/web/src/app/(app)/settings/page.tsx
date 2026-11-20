@@ -3,6 +3,7 @@
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
+import { MobileNavigationSettings } from '@/components/settings/MobileNavigationSettings';
 import { ThemeGallery } from '@/components/settings/ThemeGallery';
 import {
   useOnboardingStatus,
@@ -71,6 +72,8 @@ export default function SettingsPage() {
           <ThemeGallery />
         </CardContent>
       </Card>
+
+      <MobileNavigationSettings />
 
       <Card>
         <CardHeader>

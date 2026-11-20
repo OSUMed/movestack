@@ -21,6 +21,7 @@ import {
   useState,
 } from 'react';
 import { toast } from 'sonner';
+import { CollectionFilters } from '@/components/exercises/CollectionFilters';
 import { Button } from '@/components/ui/button';
 import {
   Collapsible,
@@ -471,12 +472,12 @@ function ExercisesPageContent() {
             type="button"
             whileTap={{ scale: 0.995 }}
             onClick={() => toggleSelect(exercise.id, false)}
-            className={cn(rowClass, 'flex-1 text-left')}
+            className={cn(rowClass, 'min-w-0 flex-1 text-left')}
           >
             {content}
           </motion.button>
         ) : (
-          <motion.div whileTap={{ scale: 0.995 }} className="flex-1">
+          <motion.div whileTap={{ scale: 0.995 }} className="min-w-0 flex-1">
             <Link
               href={`/exercises/detail?id=${exercise.id}`}
               onClick={(e) => {
@@ -595,44 +596,18 @@ function ExercisesPageContent() {
         </div>
 
         {collections.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            <button
-              onClick={() => setSelectedCollection(null)}
-              className={cn(
-                'rounded-full px-3 py-1 text-sm transition-colors',
-                selectedCollection === null
-                  ? 'bg-primary text-primary-foreground'
-                  : 'bg-muted text-muted-foreground hover:bg-muted/80',
-              )}
-            >
-              All
-            </button>
-            {collections.map((coll) => (
-              <button
-                key={coll.id}
-                onClick={() =>
-                  setSelectedCollection((prev) =>
-                    prev === coll.id ? null : coll.id,
-                  )
-                }
-                className={cn(
-                  'rounded-full px-3 py-1 text-sm transition-colors',
-                  selectedCollection === coll.id
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-muted text-muted-foreground hover:bg-muted/80',
-                )}
-              >
-                {coll.name}
-              </button>
-            ))}
-          </div>
+          <CollectionFilters
+            collections={collections}
+            selected={selectedCollection}
+            onSelect={setSelectedCollection}
+          />
         )}
 
         <div className="flex flex-wrap items-center gap-3">
-          <label className="text-sm">
+          <label className="min-w-0 max-w-full text-sm">
             Status{' '}
             <select
-              className="rounded border bg-background p-2"
+              className="max-w-full rounded border bg-background p-2"
               value={statusFilter}
               onChange={(e) =>
                 setStatusFilter(e.target.value as typeof statusFilter)
@@ -645,10 +620,10 @@ function ExercisesPageContent() {
               ))}
             </select>
           </label>
-          <label className="text-sm">
+          <label className="min-w-0 max-w-full text-sm">
             Sort{' '}
             <select
-              className="rounded border bg-background p-2"
+              className="max-w-full rounded border bg-background p-2"
               value={sort}
               onChange={(e) => setSort(e.target.value)}
             >
