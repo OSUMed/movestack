@@ -1,17 +1,33 @@
 import confetti from 'canvas-confetti';
-
-// Coastal Night palette (see app/globals.css) - kept as literal hex since
-// canvas-confetti reads colors at call time, outside any CSS cascade.
-const COLORS = ['#8fd7c6', '#0e3a40', '#f6c97a', '#f7a896', '#f8f5ef'];
-// Gold-forward for the bigger 100%-of-day milestone, so that burst reads
-// distinctly warmer/richer than an ordinary per-exercise completion.
-const MILESTONE_COLORS = ['#f6c97a', '#f7a896', '#8fd7c6', '#0e3a40'];
+import { getActiveTheme } from '@/stores/themeStore';
 
 function reducedMotion() {
   return (
     typeof window !== 'undefined' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
+}
+
+/** Confetti reads literal color strings at call time, outside any CSS
+ * cascade - these come straight from the active theme's own 5 colors
+ * (src/themes/registry.ts), so every theme gets its own confetti personality
+ * for free from one shared implementation, not six duplicated ones. */
+function themeColors() {
+  const { colors } = getActiveTheme();
+  return [
+    colors.primary,
+    colors.structure,
+    colors.achievement,
+    colors.warm,
+    colors.base,
+  ];
+}
+
+/** Gold-forward for the bigger 100%-of-day milestone, so that burst reads
+ * distinctly warmer/richer than an ordinary per-exercise completion. */
+function themeMilestoneColors() {
+  const { colors } = getActiveTheme();
+  return [colors.achievement, colors.warm, colors.primary, colors.structure];
 }
 
 /** Normalized (0-1) confetti origin for the element a completion action was
@@ -44,7 +60,7 @@ export function celebrateCompletion(origin?: { x: number; y: number }) {
       x: Math.min(1, Math.max(0, base.x)),
       y: Math.min(1, Math.max(0, base.y)),
     },
-    colors: COLORS,
+    colors: themeColors(),
     disableForReducedMotion: true,
   });
 }
@@ -61,7 +77,7 @@ export function celebrateMilestone() {
     gravity: 1,
     ticks: 200,
     origin: { x: 0.5, y: 0.5 },
-    colors: MILESTONE_COLORS,
+    colors: themeMilestoneColors(),
     disableForReducedMotion: true,
   });
 }

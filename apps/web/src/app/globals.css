@@ -5,167 +5,296 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Coastal Night palette - the only hand-picked colors in the file.
-   * Semantic tokens below derive from these, so a future theme (Warm
-   * Forest, Mint & Lilac, ...) only needs to redefine this block and the
-   * derived values, never the components that consume the semantic
-   * tokens. No theme switcher yet - this is the one active theme. */
-  --palette-mist: #f8f5ef;
-  --palette-mist-deep: color-mix(in oklch, #f8f5ef, #0e3a40 6%);
-  --palette-teal-navy: #0e3a40;
-  --palette-teal-navy-deep: color-mix(in oklch, #0e3a40, black 25%);
-  --palette-teal-navy-light: color-mix(in oklch, #0e3a40, white 18%);
-  --palette-seafoam: #8fd7c6;
-  --palette-seafoam-deep: color-mix(in oklch, #8fd7c6, #0e3a40 35%);
-  --palette-sand-gold: #f6c97a;
-  --palette-sand-gold-deep: color-mix(in oklch, #f6c97a, #0e3a40 25%);
-  --palette-dusky-peach: #f7a896;
+  /* Generic theme palette, role-named rather than color-named, so the SAME
+   * semantic formulas below work for every theme in src/themes/definitions
+   * - a theme only needs to override these ~6 vars (see the [data-theme]
+   * blocks further down), never the formulas themselves. Values here are
+   * Coastal Night's, which is also the default when no data-theme is set.
+   * - base: the lightest surface color (page background).
+   * - structure: the darkest/most structural color (sidebar, body text) -
+   *   already accessible-dark for every theme (derived with color-mix at
+   *   the override site if a theme's "structural" brief-color isn't dark
+   *   enough on its own, e.g. Mint & Lilac's Lavender).
+   * - primary: the main interactive accent.
+   * - achievement: the gold/amber-equivalent milestone color.
+   * - warm: the decorative/atmospheric accent (not used for text).
+   * - structure-light: structure lightened, for sidebar hover tints. */
+  --palette-base: #f8f5ef;
+  --palette-structure: #0e3a40;
+  --palette-structure-light: color-mix(in oklch, #0e3a40, white 18%);
+  --palette-primary: #8fd7c6;
+  --palette-achievement: #f6c97a;
+  --palette-warm: #f7a896;
+  /* The 100%-completion look for Today's progress bar - a distinct
+   * personality per theme (see src/themes/definitions/*.json's
+   * `progressComplete`), not just "whichever color is gold this time". */
+  --palette-progress-from: #fbe2a7;
+  --palette-progress-to: #f6c97a;
+  --palette-progress-glow: #f6c97a;
+  --palette-progress-sparkle: #f7a896;
 
-  --background: var(--palette-mist);
-  --foreground: var(--palette-teal-navy);
+  --background: var(--palette-base);
+  --foreground: var(--palette-structure);
   --card: #ffffff;
-  --card-foreground: var(--palette-teal-navy);
+  --card-foreground: var(--palette-structure);
   --popover: #ffffff;
-  --popover-foreground: var(--palette-teal-navy);
-  --primary: var(--palette-seafoam);
-  /* Pale seafoam needs dark text, not white, to stay readable. */
-  --primary-foreground: var(--palette-teal-navy);
-  --secondary: var(--palette-mist-deep);
-  --secondary-foreground: var(--palette-teal-navy);
-  --muted: var(--palette-mist-deep);
+  --popover-foreground: var(--palette-structure);
+  --primary: var(--palette-primary);
+  /* Pale accents need dark structural text, not white, to stay readable. */
+  --primary-foreground: var(--palette-structure);
+  --secondary: color-mix(
+    in oklch,
+    var(--palette-base),
+    var(--palette-structure) 6%
+  );
+  --secondary-foreground: var(--palette-structure);
+  --muted: color-mix(
+    in oklch,
+    var(--palette-base),
+    var(--palette-structure) 6%
+  );
   --muted-foreground: color-mix(
     in oklch,
-    var(--palette-teal-navy),
-    var(--palette-mist) 45%
+    var(--palette-structure),
+    var(--palette-base) 45%
   );
   --accent: color-mix(
     in oklch,
-    var(--palette-seafoam),
-    var(--palette-mist) 70%
+    var(--palette-primary),
+    var(--palette-base) 70%
   );
-  --accent-foreground: var(--palette-teal-navy);
+  --accent-foreground: var(--palette-structure);
   --destructive: oklch(0.577 0.245 27.325);
-  --border: color-mix(in oklch, var(--palette-teal-navy), transparent 88%);
-  --input: color-mix(in oklch, var(--palette-teal-navy), transparent 85%);
+  --border: color-mix(in oklch, var(--palette-structure), transparent 88%);
+  --input: color-mix(in oklch, var(--palette-structure), transparent 85%);
   --ring: color-mix(
     in oklch,
-    var(--palette-seafoam),
-    var(--palette-teal-navy) 20%
+    var(--palette-primary),
+    var(--palette-structure) 20%
   );
-  /* Achievement/milestone role (Sand Gold) - beyond shadcn's default set,
-   * used by Today's 100% celebration and Analytics milestones. */
-  --achievement: var(--palette-sand-gold);
-  --achievement-foreground: var(--palette-teal-navy);
-  /* Atmospheric/decorative warmth (Dusky Peach) - not a text-bearing
-   * surface, used sparingly for lighting accents. */
-  --warm-accent: var(--palette-dusky-peach);
-  --chart-1: var(--palette-seafoam);
+  /* Achievement/milestone role - beyond shadcn's default set, used by
+   * Today's 100% celebration and Analytics milestones. */
+  --achievement: var(--palette-achievement);
+  --achievement-foreground: var(--palette-structure);
+  /* Atmospheric/decorative warmth - not a text-bearing surface, used
+   * sparingly for lighting accents. */
+  --warm-accent: var(--palette-warm);
+  /* Today's 100%-completion gradient/glow/shimmer - see
+   * MoveStackProgress.css's .ms-achievement/.ms-gold-*. Foreground is
+   * always the structural color (dark enough for contrast against every
+   * theme's bright progress-complete hues, same reasoning as
+   * --achievement-foreground). */
+  --progress-complete-from: var(--palette-progress-from);
+  --progress-complete-to: var(--palette-progress-to);
+  --progress-complete-glow: var(--palette-progress-glow);
+  --progress-complete-sparkle: var(--palette-progress-sparkle);
+  --progress-complete-foreground: var(--palette-structure);
+  --chart-1: var(--palette-primary);
   --chart-2: color-mix(
     in oklch,
-    var(--palette-seafoam),
-    var(--palette-teal-navy) 25%
+    var(--palette-primary),
+    var(--palette-structure) 25%
   );
   --chart-3: color-mix(
     in oklch,
-    var(--palette-seafoam),
-    var(--palette-teal-navy) 50%
+    var(--palette-primary),
+    var(--palette-structure) 50%
   );
   --chart-4: color-mix(
     in oklch,
-    var(--palette-seafoam),
-    var(--palette-teal-navy) 70%
+    var(--palette-primary),
+    var(--palette-structure) 70%
   );
-  --chart-5: var(--palette-teal-navy);
+  --chart-5: var(--palette-structure);
   --radius: 0.625rem;
-  /* The sidebar is deep teal regardless of light/dark mode - identical
-   * values repeated in .dark below, deliberately not derived from
-   * --background so it stays visually distinct from it in dark mode too. */
-  --sidebar: var(--palette-teal-navy);
-  --sidebar-foreground: color-mix(in oklch, var(--palette-mist), white 6%);
-  --sidebar-primary: var(--palette-seafoam);
-  --sidebar-primary-foreground: var(--palette-teal-navy);
-  --sidebar-accent: color-mix(in oklch, var(--palette-teal-navy), white 14%);
+  /* The sidebar uses the theme's structural color regardless of light/dark
+   * mode - identical values repeated in .dark below, deliberately not
+   * derived from --background so it stays visually distinct in dark mode
+   * too. This is also what lets every theme's sidebar illustration read
+   * the same way whichever mode the app is in. */
+  --sidebar: var(--palette-structure);
+  --sidebar-foreground: color-mix(in oklch, var(--palette-base), white 6%);
+  --sidebar-primary: var(--palette-primary);
+  --sidebar-primary-foreground: var(--palette-structure);
+  --sidebar-accent: var(--palette-structure-light);
   --sidebar-accent-foreground: color-mix(
     in oklch,
-    var(--palette-mist),
+    var(--palette-base),
     white 6%
   );
-  --sidebar-border: color-mix(in oklch, var(--palette-teal-navy), white 20%);
-  --sidebar-ring: var(--palette-seafoam);
+  --sidebar-border: color-mix(in oklch, var(--palette-structure), white 20%);
+  --sidebar-ring: var(--palette-primary);
+  /* Focus Mode - always reads as "immersive dark" regardless of the app's
+   * own light/dark mode (matches the existing Focus page's intent), so
+   * these aren't redefined in .dark below. */
+  --focus-bg-from: var(--palette-structure-light);
+  --focus-bg-to: color-mix(in oklch, var(--palette-structure), black 35%);
+  --focus-ring-from: var(--palette-primary);
+  --focus-ring-to: color-mix(
+    in oklch,
+    var(--palette-primary),
+    var(--palette-structure) 35%
+  );
+  --focus-dot: color-mix(in oklch, var(--palette-primary), white 40%);
+  --focus-glow: var(--palette-achievement);
 }
 
 .dark {
-  --palette-mist: #f8f5ef;
-  --palette-mist-deep: color-mix(in oklch, #f8f5ef, #0e3a40 6%);
-  --palette-teal-navy: #0e3a40;
-  --palette-teal-navy-deep: color-mix(in oklch, #0e3a40, black 25%);
-  --palette-teal-navy-light: color-mix(in oklch, #0e3a40, white 18%);
-  --palette-seafoam: #8fd7c6;
-  --palette-seafoam-deep: color-mix(in oklch, #8fd7c6, #0e3a40 35%);
-  --palette-sand-gold: #f6c97a;
-  --palette-sand-gold-deep: color-mix(in oklch, #f6c97a, #0e3a40 25%);
-  --palette-dusky-peach: #f7a896;
-
-  /* Deeper/blacker than the sidebar's teal navy, so the two stay visually
-   * distinct even though both are "dark". */
-  --background: color-mix(in oklch, var(--palette-teal-navy), black 45%);
-  --foreground: color-mix(in oklch, var(--palette-mist), white 4%);
-  --card: color-mix(in oklch, var(--palette-teal-navy), black 20%);
-  --card-foreground: color-mix(in oklch, var(--palette-mist), white 4%);
-  --popover: color-mix(in oklch, var(--palette-teal-navy), black 20%);
-  --popover-foreground: color-mix(in oklch, var(--palette-mist), white 4%);
-  --primary: var(--palette-seafoam);
-  --primary-foreground: var(--palette-teal-navy);
-  --secondary: color-mix(in oklch, var(--palette-teal-navy), black 10%);
-  --secondary-foreground: var(--palette-mist);
-  --muted: color-mix(in oklch, var(--palette-teal-navy), black 10%);
+  /* Deeper/blacker than the sidebar's structural color, so the two stay
+   * visually distinct even though both are "dark". */
+  --background: color-mix(in oklch, var(--palette-structure), black 45%);
+  --foreground: color-mix(in oklch, var(--palette-base), white 4%);
+  --card: color-mix(in oklch, var(--palette-structure), black 20%);
+  --card-foreground: color-mix(in oklch, var(--palette-base), white 4%);
+  --popover: color-mix(in oklch, var(--palette-structure), black 20%);
+  --popover-foreground: color-mix(in oklch, var(--palette-base), white 4%);
+  --primary: var(--palette-primary);
+  --primary-foreground: var(--palette-structure);
+  --secondary: color-mix(in oklch, var(--palette-structure), black 10%);
+  --secondary-foreground: var(--palette-base);
+  --muted: color-mix(in oklch, var(--palette-structure), black 10%);
   --muted-foreground: color-mix(
     in oklch,
-    var(--palette-mist),
-    var(--palette-teal-navy) 35%
+    var(--palette-base),
+    var(--palette-structure) 35%
   );
   --accent: color-mix(
     in oklch,
-    var(--palette-seafoam),
-    var(--palette-teal-navy) 70%
+    var(--palette-primary),
+    var(--palette-structure) 70%
   );
-  --accent-foreground: var(--palette-mist);
+  --accent-foreground: var(--palette-base);
   --destructive: oklch(0.704 0.191 22.216);
   --border: color-mix(in oklch, white, transparent 90%);
   --input: color-mix(in oklch, white, transparent 85%);
-  --ring: var(--palette-seafoam);
-  --achievement: var(--palette-sand-gold);
-  --achievement-foreground: var(--palette-teal-navy);
-  --warm-accent: var(--palette-dusky-peach);
-  --chart-1: var(--palette-seafoam);
+  --ring: var(--palette-primary);
+  --achievement: var(--palette-achievement);
+  --achievement-foreground: var(--palette-structure);
+  --warm-accent: var(--palette-warm);
+  --chart-1: var(--palette-primary);
   --chart-2: color-mix(
     in oklch,
-    var(--palette-seafoam),
-    var(--palette-teal-navy) 25%
+    var(--palette-primary),
+    var(--palette-structure) 25%
   );
   --chart-3: color-mix(
     in oklch,
-    var(--palette-seafoam),
-    var(--palette-teal-navy) 50%
+    var(--palette-primary),
+    var(--palette-structure) 50%
   );
   --chart-4: color-mix(
     in oklch,
-    var(--palette-seafoam),
-    var(--palette-teal-navy) 70%
+    var(--palette-primary),
+    var(--palette-structure) 70%
   );
-  --chart-5: var(--palette-seafoam-deep);
-  --sidebar: var(--palette-teal-navy);
-  --sidebar-foreground: color-mix(in oklch, var(--palette-mist), white 6%);
-  --sidebar-primary: var(--palette-seafoam);
-  --sidebar-primary-foreground: var(--palette-teal-navy);
-  --sidebar-accent: color-mix(in oklch, var(--palette-teal-navy), white 14%);
+  --chart-5: color-mix(
+    in oklch,
+    var(--palette-primary),
+    var(--palette-structure) 35%
+  );
+  --sidebar: var(--palette-structure);
+  --sidebar-foreground: color-mix(in oklch, var(--palette-base), white 6%);
+  --sidebar-primary: var(--palette-primary);
+  --sidebar-primary-foreground: var(--palette-structure);
+  --sidebar-accent: var(--palette-structure-light);
   --sidebar-accent-foreground: color-mix(
     in oklch,
-    var(--palette-mist),
+    var(--palette-base),
     white 6%
   );
-  --sidebar-border: color-mix(in oklch, var(--palette-teal-navy), white 20%);
-  --sidebar-ring: var(--palette-seafoam);
+  --sidebar-border: color-mix(in oklch, var(--palette-structure), white 20%);
+  --sidebar-ring: var(--palette-primary);
+}
+
+/* Theme palette overrides - each theme redefines only the ~6 generic
+ * palette vars above; every semantic token and Focus Mode token derives
+ * automatically via the formulas already in :root/.dark. See
+ * src/themes/definitions/*.json for the same 5 brief-given colors this is
+ * hand-derived from (kept in sync manually - six small blocks, not worth a
+ * codegen step). Coastal Night is also listed explicitly so selecting it
+ * after another theme behaves identically to the zero-attribute default. */
+[data-theme='coastal-night'] {
+  --palette-base: #f8f5ef;
+  --palette-structure: #0e3a40;
+  --palette-structure-light: color-mix(in oklch, #0e3a40, white 18%);
+  --palette-primary: #8fd7c6;
+  --palette-achievement: #f6c97a;
+  --palette-warm: #f7a896;
+  /* Sand-gold lighthouse glow. */
+  --palette-progress-from: #fbe2a7;
+  --palette-progress-to: #f6c97a;
+  --palette-progress-glow: #f6c97a;
+  --palette-progress-sparkle: #f7a896;
+}
+[data-theme='warm-forest'] {
+  --palette-base: #fff7e8;
+  --palette-structure: #28483c;
+  --palette-structure-light: color-mix(in oklch, #28483c, white 18%);
+  --palette-primary: #79ab89;
+  --palette-achievement: #e7c47e;
+  --palette-warm: #db937b;
+  /* Golden sunlight. */
+  --palette-progress-from: #f3dba3;
+  --palette-progress-to: #e7c47e;
+  --palette-progress-glow: #e7c47e;
+  --palette-progress-sparkle: #db937b;
+}
+[data-theme='mint-lilac'] {
+  --palette-base: #fff9f5;
+  /* Lavender on its own isn't dark enough for sidebar/body text contrast -
+   * hand-darkened here once, at definition time (same hex as this theme's
+   * JSON definition), per "derive accessible variants... do not apply
+   * palette colors blindly." */
+  --palette-structure: #4a3f6b;
+  --palette-structure-light: color-mix(in oklch, #4a3f6b, white 18%);
+  --palette-primary: #98d8c1;
+  --palette-achievement: #fff2bb;
+  --palette-warm: #fdbf9f;
+  /* Mint-to-lavender sparkle - a brighter lavender than --palette-structure
+   * on purpose, since this is decorative, never text. */
+  --palette-progress-from: #98d8c1;
+  --palette-progress-to: #b9a6e0;
+  --palette-progress-glow: #c7b8e8;
+  --palette-progress-sparkle: #fff2bb;
+}
+[data-theme='golden-grove'] {
+  --palette-base: #fff4d8;
+  --palette-structure: #3d5438;
+  --palette-structure-light: color-mix(in oklch, #3d5438, white 18%);
+  --palette-primary: #8ebe6d;
+  --palette-achievement: #f5c45e;
+  --palette-warm: #d98267;
+  /* Bright sunshine gold. */
+  --palette-progress-from: #fbdd8e;
+  --palette-progress-to: #f5c45e;
+  --palette-progress-glow: #f5c45e;
+  --palette-progress-sparkle: #8ebe6d;
+}
+[data-theme='starlight'] {
+  --palette-base: #ebedf8;
+  --palette-structure: #273552;
+  --palette-structure-light: color-mix(in oklch, #273552, white 18%);
+  --palette-primary: #7692d5;
+  --palette-achievement: #f8cf85;
+  --palette-warm: #ba9edb;
+  /* Lavender-to-periwinkle celestial glow, with a moon-gold twinkle. */
+  --palette-progress-from: #ba9edb;
+  --palette-progress-to: #7692d5;
+  --palette-progress-glow: #9f8ed0;
+  --palette-progress-sparkle: #f8cf85;
+}
+[data-theme='autumn-cafe'] {
+  --palette-base: #fff2e6;
+  --palette-structure: #6b4030;
+  --palette-structure-light: color-mix(in oklch, #6b4030, white 18%);
+  --palette-primary: #d78c69;
+  --palette-achievement: #eac08c;
+  --palette-warm: #a4a17b;
+  /* Amber-to-terracotta warmth. */
+  --palette-progress-from: #eac08c;
+  --palette-progress-to: #d78c69;
+  --palette-progress-glow: #d78c69;
+  --palette-progress-sparkle: #fff2e6;
 }
 
 @theme inline {
