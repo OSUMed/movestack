@@ -12,6 +12,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
+import { motion, useReducedMotion } from 'motion/react';
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { PlanCalendar } from './PlanCalendar';
@@ -20,6 +21,7 @@ import { PlanDetailLane } from './PlanDetailLane';
 import { PlanLibraryLane } from './PlanLibraryLane';
 import { addLocalDays } from '@/lib/date';
 import { ignoreShortcut } from '@/lib/keyboard-shortcuts';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { localDate } from '@/hooks/usePractice';
 import {
   useCreatePlanItem,
@@ -58,21 +60,25 @@ type DropPayload =
   | { kind: 'day'; date: string }
   | { kind: 'card'; itemId: string; date: string };
 
-export type WindowSize = 5 | 14;
+export type WindowSize = 3 | 5 | 14;
 
 export function PlanWorkspace() {
   const [windowStart, setWindowStart] = useState(() => localDate());
-  const [windowSize, setWindowSize] = useState<WindowSize>(5);
+  const [desktopWindowSize, setWindowSize] = useState<WindowSize>(5);
+  const isMobile = useIsMobile();
+  const [mobileDayCount, setMobileDayCount] = useState<1 | 2>(1);
+  const windowSize: WindowSize = isMobile ? 3 : desktopWindowSize;
   const [leftView, setLeftView] = useState<LeftView>({ kind: 'root' });
   const [selected, setSelected] = useState<Selected | null>(null);
   const [activeDrag, setActiveDrag] = useState<ActiveDragData | null>(null);
+  const reducedMotion = useReducedMotion();
 
   const days = useMemo(
     () =>
       Array.from({ length: windowSize }, (_, i) =>
-        addLocalDays(windowStart, i),
+        addLocalDays(windowStart, isMobile ? i - 1 : i),
       ),
-    [windowStart, windowSize],
+    [windowStart, windowSize, isMobile],
   );
   const {
     data: items,
@@ -236,22 +242,43 @@ export function PlanWorkspace() {
         <PlanCalendar
           days={days}
           windowSize={windowSize}
+          agendaDate={isMobile ? windowStart : undefined}
+          mobileDayCount={mobileDayCount}
+          onMobileDayCountChange={setMobileDayCount}
+          onDateSelect={setWindowStart}
           onWindowSizeChange={setWindowSize}
           items={items ?? []}
           isLoading={isLoading}
           isError={isError}
           selected={selected}
-          onPrev={() => setWindowStart((p) => addLocalDays(p, -windowSize))}
-          onNext={() => setWindowStart((p) => addLocalDays(p, windowSize))}
+          onPrev={() =>
+            setWindowStart((p) =>
+              addLocalDays(p, isMobile ? -mobileDayCount : -windowSize),
+            )
+          }
+          onNext={() =>
+            setWindowStart((p) =>
+              addLocalDays(p, isMobile ? mobileDayCount : windowSize),
+            )
+          }
           onToday={() => setWindowStart(localDate())}
           onSelect={(type, id) => setSelected({ type, id })}
           onMove={handleMove}
           onRemove={handleRemove}
         />
       </div>
-      <DragOverlay>
+      <DragOverlay dropAnimation={{ duration: 220, easing: 'ease-out' }}>
         {activeDrag && (
-          <PlanCard type={activeDrag.type} name={activeDrag.name} />
+          <motion.div
+            initial={reducedMotion ? undefined : { scale: 1, rotate: 0 }}
+            animate={
+              reducedMotion ? undefined : { scale: 1.03, rotate: -1.5, y: -2 }
+            }
+            transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+            className="shadow-[0_10px_24px_-6px_rgba(14,58,64,0.35)]"
+          >
+            <PlanCard type={activeDrag.type} name={activeDrag.name} />
+          </motion.div>
         )}
       </DragOverlay>
     </DndContext>

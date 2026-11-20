@@ -102,7 +102,7 @@ export function PlanCard({
         <span className="min-w-0 flex-1">
           <span
             className={cn(
-              'block truncate text-sm font-medium',
+              'block whitespace-normal break-words text-sm font-medium md:truncate',
               missing && 'text-muted-foreground italic',
             )}
           >
@@ -116,7 +116,7 @@ export function PlanCard({
         </span>
       </button>
       {extraAction && (
-        <span className="shrink-0 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 has-[:focus]:opacity-100">
+        <span className="shrink-0 opacity-100 transition-opacity md:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 has-[:focus]:opacity-100">
           {extraAction}
         </span>
       )}
@@ -125,7 +125,7 @@ export function PlanCard({
           type="button"
           onClick={onRemove}
           aria-label={`Remove ${name}`}
-          className="shrink-0 rounded p-1 text-muted-foreground opacity-0 transition-opacity hover:bg-accent group-hover:opacity-100 group-focus-within:opacity-100"
+          className="shrink-0 rounded p-1 text-muted-foreground opacity-100 transition-opacity md:opacity-0 hover:bg-accent group-hover:opacity-100 group-focus-within:opacity-100"
         >
           <X className="size-3.5" />
         </button>

@@ -384,18 +384,24 @@ export default function EditExercisesPage() {
 
   return (
     <div className="space-y-6">
-      <div data-tour="tour-edit">
-        <h1 className="text-2xl font-bold">Edit Exercises</h1>
-        <p className="text-sm text-muted-foreground">
-          Modify frequency, priority, and collections for multiple exercises.
-          All changes are saved together.
-        </p>
-      </div>
+      {/* Pinned to the top of the scrollable page, same pattern as
+       * /exercises, so search/save/filters stay visible while scrolling a
+       * long exercise list. Negative margins cancel AppShell's main
+       * padding to go edge-to-edge, then reapply it internally. */}
+      <div className="sticky top-0 z-10 -mx-4 space-y-4 border-b bg-background px-4 pt-4 pb-4 md:-mx-6 md:px-6 md:pt-6">
+        <div data-tour="tour-edit">
+          <h1 className="text-2xl font-bold">Edit Exercises</h1>
+          <p className="text-sm text-muted-foreground">
+            Modify frequency, priority, and collections for multiple exercises.
+            All changes are saved together.
+          </p>
+        </div>
 
-      {isError && <p className="text-destructive">Failed to load exercises.</p>}
+        {isError && (
+          <p className="text-destructive">Failed to load exercises.</p>
+        )}
 
-      {!isError && (
-        <>
+        {!isError && (
           <div className="space-y-3">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
               <div className="flex-1">
@@ -499,7 +505,11 @@ export default function EditExercisesPage() {
               ))}
             </div>
           </div>
+        )}
+      </div>
 
+      {!isError && (
+        <>
           {isLoading ? (
             <p>Loading exercises...</p>
           ) : filtered.length === 0 ? (
