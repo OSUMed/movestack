@@ -37,7 +37,9 @@ import {
   SidebarProvider,
 } from '@/components/ui/sidebar';
 import { NavigationShortcuts } from './NavigationShortcuts';
-import { SidebarNightScene } from './SidebarNightScene';
+import { ThemeSidebarScene } from './ThemeSidebarScene';
+import { useThemeStore } from '@/stores/themeStore';
+import { getTheme } from '@/themes/registry';
 import { ThemeToggle } from './ThemeToggle';
 import { MobileNav } from './MobileNav';
 import { FloatingFocusBasket } from '@/components/focus/FloatingFocusBasket';
@@ -86,6 +88,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     useOnboardingStatus();
   const shouldShowOnboarding =
     !!onboarding?.onboardingVisible && !onboardingDismissed;
+  const themeId = useThemeStore((s) => s.themeId);
 
   useEffect(() => {
     if (!loading && !session) router.replace('/login');
@@ -179,7 +182,10 @@ export function AppShell({ children }: { children: ReactNode }) {
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-        <SidebarNightScene />
+        <ThemeSidebarScene
+          motif={getTheme(themeId).motif}
+          artworkSrc={getTheme(themeId).sidebarArtwork}
+        />
         <SidebarFooter className="gap-1 px-1 pb-3">
           <SidebarMenu>
             <SidebarMenuItem>

@@ -1,0 +1,20 @@
+{
+  "id": "starlight",
+  "name": "Starlight",
+  "description": "A starry sky with distant constellations and subtle celestial light - focused, imaginative, magical.",
+  "motif": "constellation",
+  "colors": {
+    "base": "#ebedf8",
+    "structure": "#273552",
+    "primary": "#7692d5",
+    "achievement": "#f8cf85",
+    "warm": "#ba9edb"
+  },
+  "progressComplete": {
+    "gradientStart": "#ba9edb",
+    "gradientEnd": "#7692d5",
+    "glow": "#9f8ed0",
+    "sparkle": "#f8cf85"
+  },
+  "sidebarArtwork": "/themes/starlight/sidebar.webp"
+}
