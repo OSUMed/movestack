@@ -1,16 +1,7 @@
 'use client';
 
-import {
-  BarChart3,
-  CalendarDays,
-  Dumbbell,
-  Folder,
-  LogOut,
-  Pencil,
-  Settings,
-  Sun,
-  Users,
-} from 'lucide-react';
+import { Dumbbell, LogOut, Settings } from 'lucide-react';
+import { NAV_ITEMS } from './navigation';
 import { motion } from 'motion/react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -41,6 +32,7 @@ import { ThemeSidebarScene } from './ThemeSidebarScene';
 import { useThemeStore } from '@/stores/themeStore';
 import { getTheme } from '@/themes/registry';
 import { ThemeToggle } from './ThemeToggle';
+import { MobileMenuButton } from './MobileSidebar';
 import { MobileNav } from './MobileNav';
 import { FloatingFocusBasket } from '@/components/focus/FloatingFocusBasket';
 import { ProductTour } from '@/components/tour/ProductTour';
@@ -49,17 +41,6 @@ import { supabase } from '@/services/supabaseClient';
 import { useAuthStore } from '@/stores/authStore';
 import { useOnboardingStatus } from '@/hooks/useOnboarding';
 import { activeNavHref } from '@/lib/utils';
-
-const NAV_ITEMS = [
-  { href: '/today', label: 'Today', icon: Sun },
-  { href: '/exercises', label: 'Exercises', icon: Dumbbell },
-  { href: '/exercises/edit', label: 'Edit Exercises', icon: Pencil },
-  { href: '/collections', label: 'Collections', icon: Folder },
-  { href: '/plan', label: 'Plan', icon: CalendarDays },
-  { href: '/analytics', label: 'Analytics', icon: BarChart3 },
-  // Workouts tab hidden for now - route still exists, just not linked.
-  { href: '/community', label: 'Community', icon: Users },
-];
 
 function NavIcon({
   icon: Icon,
@@ -155,6 +136,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <SidebarMenuButton
                         render={<Link href={item.href} />}
                         isActive={active}
+                        aria-current={active ? 'page' : undefined}
                         tooltip={item.label}
                         className="h-auto rounded-xl p-0 text-[15px] data-active:bg-transparent"
                       >
@@ -238,6 +220,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Sidebar>
       <SidebarInset>
         <header className="flex h-14 items-center justify-end gap-2 border-b px-4 md:hidden">
+          <MobileMenuButton />
           <span className="mr-auto font-heading font-semibold">MoveStack</span>
           <Link
             href="/settings"
