@@ -22,9 +22,10 @@ const GLOW_BY_STATUS: Record<TimerStatus, number> = {
 };
 
 /** MoveStack's signature practice timer: a custom SVG ring with a luminous
- * emerald-to-cyan arc and a glowing point riding along it. Deliberately
- * calm - it wakes up on start, settles on pause, and ripples once on
- * countdown completion, but never pulses or flashes continuously. */
+ * seafoam-to-teal arc and a glowing point riding along it, turning sand
+ * gold at completion. Deliberately calm - it wakes up on start, settles on
+ * pause, and ripples once on countdown completion, but never pulses or
+ * flashes continuously. */
 export function FocusOrbit({
   size = 260,
   progress,
