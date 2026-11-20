@@ -10,6 +10,7 @@ import {
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { GripVertical, ListPlus, ListX } from 'lucide-react';
+import { ActionGroup } from '@/components/ui/action-group';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -101,7 +102,7 @@ function TodayRow({
       >
         <GripVertical className="size-5" />
       </button>
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 break-words">
         <Link
           className="font-medium hover:underline"
           href={`/exercises/detail?id=${item.exerciseId}`}
@@ -138,89 +139,91 @@ function TodayRow({
           )}
         </AnimatePresence>
       </div>
-      <motion.div whileTap={{ scale: 0.93 }} whileHover={{ scale: 1.03 }}>
-        <Button
-          disabled={busy || p.stats.isLoading || p.stats.isError}
-          variant={completed ? 'outline' : 'default'}
-          onClick={async (e) => {
-            const origin = originFromEvent(e);
-            // If this completion will also cross the page to 100%, let the
-            // bigger milestone celebration own the moment instead of
-            // double-firing confetti for the same action.
-            const willReachFull =
-              !completed && completedCount + 1 >= totalCount;
-            try {
-              const created = await p.complete.mutateAsync({
-                exerciseIds: [item.exerciseId],
-                requestId: crypto.randomUUID(),
-              });
-              setActionLog(created[0]?.id ?? null);
-              if (willReachFull) onReachFull();
-              else celebrateCompletion(origin);
-              toast.success('Practice recorded');
-            } catch {
-              toast.error('Could not record practice');
-            }
-          }}
-        >
-          {completed ? 'Do again' : '✓ Complete'}
-        </Button>
-      </motion.div>
-      {undoId && (
+      <ActionGroup className="w-full sm:w-auto">
+        <motion.div whileTap={{ scale: 0.93 }} whileHover={{ scale: 1.03 }}>
+          <Button
+            disabled={busy || p.stats.isLoading || p.stats.isError}
+            variant={completed ? 'outline' : 'default'}
+            onClick={async (e) => {
+              const origin = originFromEvent(e);
+              // If this completion will also cross the page to 100%, let the
+              // bigger milestone celebration own the moment instead of
+              // double-firing confetti for the same action.
+              const willReachFull =
+                !completed && completedCount + 1 >= totalCount;
+              try {
+                const created = await p.complete.mutateAsync({
+                  exerciseIds: [item.exerciseId],
+                  requestId: crypto.randomUUID(),
+                });
+                setActionLog(created[0]?.id ?? null);
+                if (willReachFull) onReachFull();
+                else celebrateCompletion(origin);
+                toast.success('Practice recorded');
+              } catch {
+                toast.error('Could not record practice');
+              }
+            }}
+          >
+            {completed ? 'Do again' : '✓ Complete'}
+          </Button>
+        </motion.div>
+        {undoId && (
+          <motion.div whileTap={{ scale: 0.93 }}>
+            <Button
+              variant="ghost"
+              disabled={busy}
+              onClick={async () => {
+                try {
+                  await p.undo.mutateAsync(undoId);
+                  setActionLog(null);
+                  toast.success('Completion undone');
+                } catch {
+                  toast.error('Could not undo');
+                }
+              }}
+            >
+              Undo latest
+            </Button>
+          </motion.div>
+        )}
         <motion.div whileTap={{ scale: 0.93 }}>
           <Button
             variant="ghost"
             disabled={busy}
-            onClick={async () => {
-              try {
-                await p.undo.mutateAsync(undoId);
-                setActionLog(null);
-                toast.success('Completion undone');
-              } catch {
-                toast.error('Could not undo');
-              }
-            }}
+            onClick={() =>
+              p.remove.mutate(item.id, {
+                onError: () => toast.error('Could not remove exercise'),
+              })
+            }
           >
-            Undo latest
+            Remove
           </Button>
         </motion.div>
-      )}
-      <motion.div whileTap={{ scale: 0.93 }}>
-        <Button
-          variant="ghost"
-          disabled={busy}
-          onClick={() =>
-            p.remove.mutate(item.id, {
-              onError: () => toast.error('Could not remove exercise'),
-            })
-          }
-        >
-          Remove
-        </Button>
-      </motion.div>
-      <motion.div whileTap={{ scale: 0.93 }}>
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={
-            inFocusBasket
-              ? `Remove ${item.exercise.name} from Focus Basket`
-              : `Add ${item.exercise.name} to Focus Basket`
-          }
-          onClick={() =>
-            inFocusBasket
-              ? removeFromBasket(item.exerciseId)
-              : addToBasket(item.exerciseId)
-          }
-        >
-          {inFocusBasket ? (
-            <ListX className="size-4" />
-          ) : (
-            <ListPlus className="size-4" />
-          )}
-          {inFocusBasket ? 'In Focus' : 'Add to Focus'}
-        </Button>
-      </motion.div>
+        <motion.div whileTap={{ scale: 0.93 }}>
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={
+              inFocusBasket
+                ? `Remove ${item.exercise.name} from Focus Basket`
+                : `Add ${item.exercise.name} to Focus Basket`
+            }
+            onClick={() =>
+              inFocusBasket
+                ? removeFromBasket(item.exerciseId)
+                : addToBasket(item.exerciseId)
+            }
+          >
+            {inFocusBasket ? (
+              <ListX className="size-4" />
+            ) : (
+              <ListPlus className="size-4" />
+            )}
+            {inFocusBasket ? 'In Focus' : 'Add to Focus'}
+          </Button>
+        </motion.div>
+      </ActionGroup>
     </Reorder.Item>
   );
 }
@@ -336,7 +339,7 @@ export default function TodayPage() {
         >
           <div className="flex items-center gap-4">
             <FocusHeroIllustration className="h-16 w-24 shrink-0 rounded-lg" />
-            <div className="flex flex-1 items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold text-primary">
                   Selected to be in Focus
@@ -370,7 +373,7 @@ export default function TodayPage() {
               return (
                 <li
                   key={id}
-                  className="flex items-center justify-between gap-3 text-sm"
+                  className="flex min-w-0 flex-wrap items-center justify-between gap-3 text-sm [&>a]:min-w-0 [&>a]:max-w-full [&>a]:break-words"
                 >
                   <Link
                     href={`/exercises/detail?id=${id}`}
@@ -493,7 +496,7 @@ export default function TodayPage() {
       </Reorder.Group>
       {!p.stats.isLoading && !p.stats.isError && suggestions.length > 0 && (
         <section className="space-y-2">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-medium">Suggested for Today</h2>
               <p className="text-xs text-muted-foreground">
@@ -532,7 +535,7 @@ export default function TodayPage() {
                   )
                 }
               />
-              <span className="flex-1">
+              <span className="min-w-0 flex-1 break-words">
                 {e.name}{' '}
                 <span className="text-muted-foreground">
                   {'· '}
