@@ -52,12 +52,7 @@ export function HealthStatus() {
 
 const makeStyles = (c: ThemeTokens) =>
   StyleSheet.create({
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-      paddingHorizontal: 24,
-    },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     label: { color: c.mutedForeground, fontSize: 14, flexShrink: 1 },
     badge: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
     badgeOk: { backgroundColor: fade(c.primary, 70) },

@@ -1,0 +1,53 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiClient } from '@/lib/apiClient';
+import { localDate } from '@/lib/date';
+import type { PracticeLog, PracticeStats, TodayItem } from '@/lib/types';
+import { useAuthStore } from '@/stores/authStore';
+
+/** Native counterpart to apps/web/src/hooks/usePractice.ts, without
+ * reordering yet. */
+export function usePractice(date = localDate()) {
+  const session = useAuthStore((s) => s.session);
+  const client = useQueryClient();
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  const stats = useQuery({
+    queryKey: ['practice', 'stats', session?.user.id, date, timezone],
+    queryFn: ({ signal }) =>
+      apiClient.get<PracticeStats[]>(
+        `/practice/stats?date=${date}&timezone=${encodeURIComponent(timezone)}`,
+        { signal },
+      ),
+    enabled: !!session,
+  });
+  const today = useQuery({
+    queryKey: ['practice', 'today', session?.user.id, date],
+    queryFn: ({ signal }) =>
+      apiClient.get<TodayItem[]>(`/practice/today?date=${date}`, { signal }),
+    enabled: !!session,
+  });
+
+  const invalidate = () => client.invalidateQueries({ queryKey: ['practice'] });
+
+  const complete = useMutation({
+    mutationFn: (body: { exerciseIds: string[]; requestId: string }) =>
+      apiClient.post<PracticeLog[]>('/practice/logs', body),
+    retry: 2,
+    onSuccess: invalidate,
+  });
+  const undo = useMutation({
+    mutationFn: (id: string) => apiClient.delete(`/practice/logs/${id}`),
+    onSuccess: invalidate,
+  });
+  const add = useMutation({
+    mutationFn: (exerciseIds: string[]) =>
+      apiClient.post('/practice/today', { exerciseIds, date }),
+    onSuccess: invalidate,
+  });
+  const remove = useMutation({
+    mutationFn: (id: string) => apiClient.delete(`/practice/today/${id}`),
+    onSuccess: invalidate,
+  });
+
+  return { stats, today, complete, undo, add, remove };
+}

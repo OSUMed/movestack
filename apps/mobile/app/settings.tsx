@@ -1,5 +1,6 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { HealthStatus } from '@/components/HealthStatus';
 import { ThemeGallery } from '@/components/settings/ThemeGallery';
 import { useTheme, useThemedStyles } from '@/hooks/useTheme';
 import { DEFAULT_API_URL, LOCAL_API_URL } from '@/lib/config';
@@ -89,6 +90,9 @@ export default function SettingsScreen() {
       </View>
 
       <Text style={[styles.sectionLabel, styles.spaced]}>API ENVIRONMENT</Text>
+      <View style={styles.health}>
+        <HealthStatus />
+      </View>
       <Pressable
         style={[styles.card, baseUrl === DEFAULT_API_URL && styles.cardActive]}
         onPress={() => setBaseUrl(DEFAULT_API_URL)}
@@ -116,6 +120,7 @@ const makeStyles = (c: ThemeTokens) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
     content: { padding: PADDING, paddingBottom: 48 },
+    health: { alignItems: 'flex-start', marginBottom: 12 },
     sectionLabel: {
       fontSize: 12,
       fontWeight: '700',

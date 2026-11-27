@@ -110,6 +110,13 @@ export default function RootLayout() {
               name="settings"
               options={{ presentation: 'modal', title: 'Settings' }}
             />
+            <Stack.Screen
+              name="exercises/[id]"
+              options={{
+                title: 'Exercise',
+                headerBackButtonDisplayMode: 'minimal',
+              }}
+            />
           </Stack.Protected>
           <Stack.Protected guard={!session}>
             <Stack.Screen name="login" options={{ headerShown: false }} />
