@@ -4,7 +4,8 @@ import {
   ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import type { Prisma } from '../generated/prisma/client.js';
+import { Prisma } from '../generated/prisma/client.js';
+import { DayService } from '../day/day.service.js';
 import {
   addDays,
   adherenceTargets,
@@ -23,9 +24,19 @@ function toDateString(value: Date | null): string | null {
   return value ? value.toISOString().slice(0, 10) : null;
 }
 
+/** The day a log counts for: the behavioral day recorded when it was logged,
+ * or - for logs from before daily lifecycle - its calendar day in
+ * `timezone`, exactly as before. */
+function logDay(timezone: string) {
+  return Prisma.sql`coalesce(l.behavioral_date, (l.performed_at AT TIME ZONE ${timezone})::date)`;
+}
+
 @Injectable()
 export class PracticeService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly day: DayService,
+  ) {}
   // Serialize this owner's mutations, including concurrent tabs and retrying requests.
   private async locked<T>(
     ownerId: string,
@@ -63,8 +74,13 @@ export class PracticeService {
         });
       }
       await this.own(tx, ownerId, ids);
+      const behavioralDate = await this.day.recordingDate(tx, ownerId);
       const logs = await tx.practiceLog.createManyAndReturn({
-        data: ids.map((exerciseId) => ({ ownerId, exerciseId })),
+        data: ids.map((exerciseId) => ({
+          ownerId,
+          exerciseId,
+          behavioralDate,
+        })),
       });
       await tx.practiceRequest.create({
         data: {
@@ -190,14 +206,14 @@ export class PracticeService {
     e.target_per_week AS "targetPerWeek",
     e.frequency AS "frequency",
     (e.tracking_started_at AT TIME ZONE ${timezone})::date AS "trackingStartedDate",
-    count(l.id) FILTER (WHERE (l.performed_at AT TIME ZONE ${timezone})::date BETWEEN ${date}::date-13 AND ${date}::date)::int AS "count14",
-    count(l.id) FILTER (WHERE (l.performed_at AT TIME ZONE ${timezone})::date BETWEEN ${date}::date-27 AND ${date}::date)::int AS "count28",
-    count(DISTINCT (l.performed_at AT TIME ZONE ${timezone})::date) FILTER (WHERE (l.performed_at AT TIME ZONE ${timezone})::date BETWEEN ${date}::date-13 AND ${date}::date)::int AS "days14",
-    count(DISTINCT (l.performed_at AT TIME ZONE ${timezone})::date) FILTER (WHERE (l.performed_at AT TIME ZONE ${timezone})::date BETWEEN ${date}::date-27 AND ${date}::date)::int AS "days28",
-    count(l.id) FILTER (WHERE (l.performed_at AT TIME ZONE ${timezone})::date BETWEEN date_trunc('week',${date}::date)::date AND ${date}::date)::int AS "weekCount",
-    max((l.performed_at AT TIME ZONE ${timezone})::date) AS "lastCompletedDate",
+    count(l.id) FILTER (WHERE ${logDay(timezone)} BETWEEN ${date}::date-13 AND ${date}::date)::int AS "count14",
+    count(l.id) FILTER (WHERE ${logDay(timezone)} BETWEEN ${date}::date-27 AND ${date}::date)::int AS "count28",
+    count(DISTINCT ${logDay(timezone)}) FILTER (WHERE ${logDay(timezone)} BETWEEN ${date}::date-13 AND ${date}::date)::int AS "days14",
+    count(DISTINCT ${logDay(timezone)}) FILTER (WHERE ${logDay(timezone)} BETWEEN ${date}::date-27 AND ${date}::date)::int AS "days28",
+    count(l.id) FILTER (WHERE ${logDay(timezone)} BETWEEN date_trunc('week',${date}::date)::date AND ${date}::date)::int AS "weekCount",
+    max(${logDay(timezone)}) AS "lastCompletedDate",
     max(l.performed_at) AS "latest",
-    coalesce(json_agg(json_build_object('id',l.id,'performedAt',l.performed_at) ORDER BY l.performed_at DESC,l.id) FILTER (WHERE (l.performed_at AT TIME ZONE ${timezone})::date=${date}::date),'[]') AS "todayLogs"
+    coalesce(json_agg(json_build_object('id',l.id,'performedAt',l.performed_at) ORDER BY l.performed_at DESC,l.id) FILTER (WHERE ${logDay(timezone)}=${date}::date),'[]') AS "todayLogs"
    FROM exercises e LEFT JOIN practice_logs l ON l.exercise_id=e.id AND l.owner_id=e.owner_id
    WHERE e.owner_id=${ownerId}::uuid GROUP BY e.id`;
   }
@@ -320,12 +336,12 @@ export class PracticeService {
     e.frequency AS "frequency",
     e.archived_at AS "archivedAt",
     (e.created_at AT TIME ZONE ${timezone})::date AS "createdAt",
-    count(DISTINCT (l.performed_at AT TIME ZONE ${timezone})::date)
-      FILTER (WHERE (l.performed_at AT TIME ZONE ${timezone})::date
+    count(DISTINCT ${logDay(timezone)})
+      FILTER (WHERE ${logDay(timezone)}
         BETWEEN ${date}::date - (${days}::int - 1) AND ${date}::date)::int
       AS "currentCount",
-    count(DISTINCT (l.performed_at AT TIME ZONE ${timezone})::date)
-      FILTER (WHERE (l.performed_at AT TIME ZONE ${timezone})::date
+    count(DISTINCT ${logDay(timezone)})
+      FILTER (WHERE ${logDay(timezone)}
         BETWEEN ${date}::date - (2 * ${days}::int - 1)
         AND ${date}::date - ${days}::int)::int
       AS "previousCount"
