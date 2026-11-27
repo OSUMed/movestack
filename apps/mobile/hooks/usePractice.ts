@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/apiClient';
-import { localDate } from '@/lib/date';
 import type { PracticeLog, PracticeStats, TodayItem } from '@/lib/types';
 import { useAuthStore } from '@/stores/authStore';
 
 /** Native counterpart to apps/web/src/hooks/usePractice.ts, without
- * reordering yet. */
-export function usePractice(date = localDate()) {
+ * reordering yet. `date` is the behavioral date from useDay - queries wait
+ * until it's known. */
+export function usePractice(date: string | undefined) {
   const session = useAuthStore((s) => s.session);
   const client = useQueryClient();
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -18,13 +18,13 @@ export function usePractice(date = localDate()) {
         `/practice/stats?date=${date}&timezone=${encodeURIComponent(timezone)}`,
         { signal },
       ),
-    enabled: !!session,
+    enabled: !!session && !!date,
   });
   const today = useQuery({
     queryKey: ['practice', 'today', session?.user.id, date],
     queryFn: ({ signal }) =>
       apiClient.get<TodayItem[]>(`/practice/today?date=${date}`, { signal }),
-    enabled: !!session,
+    enabled: !!session && !!date,
   });
 
   const invalidate = () => client.invalidateQueries({ queryKey: ['practice'] });

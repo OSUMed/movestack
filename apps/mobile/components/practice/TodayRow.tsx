@@ -5,9 +5,18 @@ import { useThemedStyles } from '@/hooks/useTheme';
 import type { PracticeStats, TodayItem } from '@/lib/types';
 import type { ThemeTokens } from '@/theme/tokens';
 
+/** How the row behaves for the current day's lifecycle:
+ * dormant - before starting: readable, no completion yet.
+ * active  - the day is on: everything available.
+ * rest    - the day is done: calm, nothing to act on. */
+export type RowMode = 'dormant' | 'active' | 'rest';
+
 interface TodayRowProps {
   item: TodayItem;
   todayLogs: PracticeStats['todayLogs'];
+  mode: RowMode;
+  /** Gently marks the suggested first exercise after starting the day. */
+  highlight: boolean;
   busy: boolean;
   onComplete: () => void;
   onUndo: (logId: string) => void;
@@ -19,6 +28,8 @@ interface TodayRowProps {
 export function TodayRow({
   item,
   todayLogs,
+  mode,
+  highlight,
   busy,
   onComplete,
   onUndo,
@@ -31,7 +42,14 @@ export function TodayRow({
   const latestLogId = todayLogs[0]?.id;
 
   return (
-    <View style={[styles.card, completed && styles.cardCompleted]}>
+    <View
+      style={[
+        styles.card,
+        completed && styles.cardCompleted,
+        highlight && styles.cardHighlight,
+      ]}
+    >
+      {highlight && <Text style={styles.startHere}>Start here</Text>}
       <Pressable
         onPress={() => router.push(`/exercises/${item.exerciseId}`)}
         accessibilityRole="link"
@@ -46,28 +64,32 @@ export function TodayRow({
       {completed && (
         <Text style={styles.done}>Completed · {todayLogs.length} today</Text>
       )}
-      <View style={styles.actions}>
-        <Button
-          label={completed ? 'Do again' : 'Complete'}
-          variant={completed ? 'outline' : 'primary'}
-          disabled={busy}
-          onPress={onComplete}
-        />
-        {latestLogId && (
+      {mode !== 'rest' && (
+        <View style={styles.actions}>
+          {mode === 'active' && (
+            <Button
+              label={completed ? 'Do again' : 'Complete'}
+              variant={completed ? 'outline' : 'primary'}
+              disabled={busy}
+              onPress={onComplete}
+            />
+          )}
+          {mode === 'active' && latestLogId && (
+            <Button
+              label="Undo latest"
+              variant="ghost"
+              disabled={busy}
+              onPress={() => onUndo(latestLogId)}
+            />
+          )}
           <Button
-            label="Undo latest"
+            label="Remove"
             variant="ghost"
             disabled={busy}
-            onPress={() => onUndo(latestLogId)}
+            onPress={onRemove}
           />
-        )}
-        <Button
-          label="Remove"
-          variant="ghost"
-          disabled={busy}
-          onPress={onRemove}
-        />
-      </View>
+        </View>
+      )}
     </View>
   );
 }
@@ -83,6 +105,19 @@ const makeStyles = (c: ThemeTokens) =>
       gap: 6,
     },
     cardCompleted: { borderColor: c.primary },
+    cardHighlight: { borderColor: c.primary, borderWidth: 2 },
+    startHere: {
+      alignSelf: 'flex-start',
+      fontSize: 12,
+      fontWeight: '700',
+      letterSpacing: 0.4,
+      color: c.primaryForeground,
+      backgroundColor: c.primary,
+      borderRadius: 999,
+      overflow: 'hidden',
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+    },
     name: { fontSize: 17, fontWeight: '600', color: c.foreground },
     notes: { fontSize: 14, lineHeight: 20, color: c.mutedForeground },
     done: { fontSize: 14, fontWeight: '600', color: c.foreground },

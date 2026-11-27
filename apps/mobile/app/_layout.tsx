@@ -1,7 +1,12 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  focusManager,
+} from '@tanstack/react-query';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, AppState, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
 import { useTheme } from '@/hooks/useTheme';
@@ -66,6 +71,16 @@ export default function RootLayout() {
     return () => subscription.unsubscribe();
   }, [setSession, setLoading, queryClient]);
 
+  // Native apps have no window focus event. Tie TanStack Query's "focus" to
+  // the app coming to the foreground, so the day and practice data refetch
+  // then - which is what keeps phone and web in step.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) =>
+      focusManager.setFocused(state === 'active'),
+    );
+    return () => sub.remove();
+  }, []);
+
   // React Navigation paints headers, the tab bar, and screen backgrounds
   // from this; `card` is its header/tab bar color.
   const navigationTheme = useMemo(() => {
@@ -99,30 +114,32 @@ export default function RootLayout() {
   }
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider value={navigationTheme}>
-        {/* Signed in, the dark header sits under the status bar. */}
-        <StatusBar style={session || dark ? 'light' : 'dark'} />
-        <Stack>
-          <Stack.Protected guard={!!session}>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen
-              name="settings"
-              options={{ presentation: 'modal', title: 'Settings' }}
-            />
-            <Stack.Screen
-              name="exercises/[id]"
-              options={{
-                title: 'Exercise',
-                headerBackButtonDisplayMode: 'minimal',
-              }}
-            />
-          </Stack.Protected>
-          <Stack.Protected guard={!session}>
-            <Stack.Screen name="login" options={{ headerShown: false }} />
-          </Stack.Protected>
-        </Stack>
-      </ThemeProvider>
-    </QueryClientProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider value={navigationTheme}>
+          {/* Signed in, the dark header sits under the status bar. */}
+          <StatusBar style={session || dark ? 'light' : 'dark'} />
+          <Stack>
+            <Stack.Protected guard={!!session}>
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="settings"
+                options={{ presentation: 'modal', title: 'Settings' }}
+              />
+              <Stack.Screen
+                name="exercises/[id]"
+                options={{
+                  title: 'Exercise',
+                  headerBackButtonDisplayMode: 'minimal',
+                }}
+              />
+            </Stack.Protected>
+            <Stack.Protected guard={!session}>
+              <Stack.Screen name="login" options={{ headerShown: false }} />
+            </Stack.Protected>
+          </Stack>
+        </ThemeProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }

@@ -52,3 +52,19 @@ export interface TodayItem {
   position: number;
   exercise: Exercise;
 }
+
+export type DayStatus = 'not_started' | 'active' | 'completed';
+
+/** Mirrors DayState in apps/api/src/day/day.service.ts. */
+export interface DayState {
+  behavioralDate: string;
+  status: DayStatus;
+  startedAt: string | null;
+  endedAt: string | null;
+  extendedUntil: string | null;
+  resetsAt: string;
+  scheduledResetAt: string;
+  maxExtendUntil: string;
+  dayResetHour: number;
+  timezone: string;
+}
