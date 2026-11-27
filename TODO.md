@@ -13,3 +13,13 @@ Hiding the signup page is not enough. The Supabase key is public (it ships insid
 The mobile app already has no signup screen, so it needs no change.
 
 If the app ever goes on the public App Store (not just TestFlight): Apple will need a demo account to log in with during review. Create one for them with step 3.
+
+## Mobile follow-ups
+
+Left out of the first mobile versions on purpose. Each is on the web app already.
+
+- Today: suggested exercises, drag to reorder, the "Completed today" section, and the confetti at 100%.
+- Today and Exercises: the Focus basket buttons (they come with the Focus tab).
+- Exercises: collection filters, select mode, creating and editing exercises, practice stats on each row.
+- Exercise detail: embedded Vimeo and YouTube players (mobile opens them in the in-app browser).
+- Settings: the API environment choice is not saved between launches.
