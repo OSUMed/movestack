@@ -130,6 +130,18 @@ erDiagram
 
 **Adherence counts distinct practice _days_, not raw completions.** `practice.service.ts`'s stats query now returns both `count14`/`count28` (raw log counts, kept for the existing "this week" display) and `days14`/`days28` (`COUNT(DISTINCT ...::date)`), per the brief's "multiple completions on one day count as one practice day." Only the distinct-day counts feed `practiceStatus()`.
 
+## Daily lifecycle (added in `20261127150000_add_daily_lifecycle`)
+
+**A behavioral day is not a calendar day.** It runs from the owner's reset hour (`profiles.day_reset_hour`, 0-23, default midnight) to the next day's reset, in `profiles.timezone`. With a 5 AM reset, a completion at 2 AM Saturday counts for Friday. All boundary rules live in one pure module, `apps/api/src/day/day.util.ts`, unit-tested across daylight-saving gaps and overlaps; clients never compute the day themselves, they ask `GET /day`.
+
+**`daily_sessions` holds one row per owner per behavioral day,** unique on `(owner_id, behavioral_date)`. Status is derived, never stored: no `started_at` = `not_started`, `ended_at` set = `completed`, otherwise `active`. A row can exist before the day starts (to hold an extension). A day the user never ended is simply left as it was - no shutdown time is invented - and the next day begins at the reset.
+
+**`extended_until` is a one-time extension,** capped at 12 hours past the scheduled reset so the next day always still starts (later) and two days can never overlap. The current day also never moves back before the latest started day, so changing the reset hour or the timezone can't reopen an older day.
+
+**`practice_logs.behavioral_date` freezes which day a completion counted for.** The API writes it when the log is created, so changing the reset hour later never moves past progress. It's `NULL` for every log written before this migration (no backfill: the owner's historical timezone is unknown) and for logs written before any lifecycle-aware client has reported a timezone. Stats fall back to the old calendar-day calculation for those rows (`logDay()` in `practice.service.ts`), so existing numbers are unchanged.
+
+**Lifecycle changes share PracticeService's per-owner row lock,** so a completion and a shutdown racing from two devices always see one consistent current day. End, reopen, and extend name the day they target and get `409` if it has already reset. The server does not yet block completions on a not-started or completed day: older deployed clients keep working, and newer clients gate the Complete button themselves.
+
 ## Local-only files — never run against Supabase
 
 Hosted Supabase already has a real `auth` schema (`auth.users`, `auth.uid()`, the `anon`/`authenticated` roles). Plain local Postgres has none of that, so two scripts recreate a minimal stand-in purely for local testing:

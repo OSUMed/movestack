@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PracticeService } from './practice.service.js';
+import { DayService } from '../day/day.service.js';
 import {
   createTestPrisma,
   createTestUser,
@@ -7,7 +8,7 @@ import {
 } from '../../test/support/test-prisma.js';
 import { contextSchema, dateSchema } from './practice.schemas.js';
 const prisma = createTestPrisma();
-const service = new PracticeService(prisma);
+const service = new PracticeService(prisma, new DayService(prisma));
 let owner: string, other: string, a: string, b: string;
 beforeAll(async () => {
   owner = await createTestUser(prisma, 'practice-test@test.local');
