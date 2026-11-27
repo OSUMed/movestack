@@ -27,6 +27,8 @@ import type { ThemeTokens } from '@/theme/tokens';
 
 const HANDLE = 56;
 const PAD = 4;
+const CUES_WIDTH = 24;
+const CUES_GAP = 6;
 // Release past this fraction (or flick past the halfway-ish mark) to commit.
 const COMMIT_AT = 0.72;
 const FLICK_AT = 0.35;
@@ -221,6 +223,8 @@ export function DaySlider({
             </Text>
           ) : (
             <Animated.View style={[styles.labelRow, labelStyle]}>
+              {/* Same width as the chevrons, so the words sit dead center. */}
+              <View style={{ width: CUES_WIDTH + CUES_GAP }} />
               <Text style={styles.label}>{label}</Text>
               <Cues shimmer={shimmer} color={colors.mutedForeground} />
             </Animated.View>
@@ -261,7 +265,9 @@ function Cues({
   color: string;
 }) {
   return (
-    <View style={{ flexDirection: 'row', marginLeft: 6 }}>
+    <View
+      style={{ flexDirection: 'row', width: CUES_WIDTH, marginLeft: CUES_GAP }}
+    >
       {[0, 1, 2].map((i) => (
         <Cue key={i} index={i} shimmer={shimmer} color={color} />
       ))}
@@ -319,7 +325,9 @@ const makeStyles = (c: ThemeTokens) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      paddingLeft: HANDLE,
+      // Equal room on both sides keeps the text centered in the track
+      // while never running under the handle.
+      paddingHorizontal: HANDLE + PAD * 2,
     },
     label: {
       fontSize: 16,
@@ -327,7 +335,10 @@ const makeStyles = (c: ThemeTokens) =>
       color: c.mutedForeground,
       textAlign: 'center',
     },
-    doneLabel: { color: c.primaryForeground, paddingLeft: HANDLE },
+    doneLabel: {
+      color: c.primaryForeground,
+      paddingHorizontal: HANDLE + PAD * 2,
+    },
     handle: {
       position: 'absolute',
       left: PAD,
