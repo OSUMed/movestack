@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -9,15 +9,12 @@ import {
   Text,
   View,
 } from 'react-native';
-import Animated, {
-  FadeInDown,
-  interpolate,
-  useAnimatedStyle,
+import {
   useReducedMotion,
   useSharedValue,
   withTiming,
-  type SharedValue,
 } from 'react-native-reanimated';
+import { AwakeRow, DayGlow } from '@/components/day/Awakening';
 import { Burst, makeBurst, type Particle } from '@/components/day/Burst';
 import { DaySlider } from '@/components/day/DaySlider';
 import { AddExercisesModal } from '@/components/practice/AddExercisesModal';
@@ -259,13 +256,7 @@ export default function TodayScreen() {
 
   return (
     <View style={styles.screen}>
-      <Glow awaken={awaken} color={colors.primary} style={styles.glowCool} />
-      <Glow
-        awaken={awaken}
-        color={colors.achievement}
-        style={styles.glowWarm}
-        strength={0.1}
-      />
+      <DayGlow awaken={awaken} />
       <FlatList
         data={rows ?? []}
         keyExtractor={(item) => `${item.id}-${revealKey}`}
@@ -322,62 +313,6 @@ export default function TodayScreen() {
   );
 }
 
-/** Rows breathe with the day: dimmer and slightly smaller while dormant,
- * full and crisp once it starts, and they cascade in after activation. */
-function AwakeRow({
-  awaken,
-  index,
-  animateIn,
-  children,
-}: {
-  awaken: SharedValue<number>;
-  index: number;
-  animateIn: boolean;
-  children: ReactNode;
-}) {
-  const style = useAnimatedStyle(() => ({
-    opacity: interpolate(awaken.value, [0, 1], [0.6, 1]),
-    transform: [{ scale: interpolate(awaken.value, [0, 1], [0.985, 1]) }],
-  }));
-  return (
-    <Animated.View
-      entering={
-        animateIn
-          ? FadeInDown.delay(index * 60)
-              .springify()
-              .damping(16)
-          : undefined
-      }
-      style={style}
-    >
-      {children}
-    </Animated.View>
-  );
-}
-
-/** Soft theme-colored light that rises as the day wakes up. */
-function Glow({
-  awaken,
-  color,
-  style,
-  strength = 0.18,
-}: {
-  awaken: SharedValue<number>;
-  color: string;
-  style: object;
-  strength?: number;
-}) {
-  const animated = useAnimatedStyle(() => ({
-    opacity: awaken.value * strength,
-  }));
-  return (
-    <Animated.View
-      pointerEvents="none"
-      style={[style, { backgroundColor: color }, animated]}
-    />
-  );
-}
-
 const makeStyles = (c: ThemeTokens) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background, overflow: 'hidden' },
@@ -413,20 +348,4 @@ const makeStyles = (c: ThemeTokens) =>
       padding: 32,
     },
     emptyTitle: { fontSize: 17, fontWeight: '600', color: c.foreground },
-    glowCool: {
-      position: 'absolute',
-      top: -260,
-      left: -80,
-      width: 520,
-      height: 420,
-      borderRadius: 260,
-    },
-    glowWarm: {
-      position: 'absolute',
-      top: -220,
-      right: -160,
-      width: 380,
-      height: 320,
-      borderRadius: 190,
-    },
   });

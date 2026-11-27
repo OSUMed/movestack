@@ -126,6 +126,11 @@ export default function RootLayout() {
                 name="settings"
                 options={{ presentation: 'modal', title: 'Settings' }}
               />
+              {/* TEMP(dev-rehearsal): ritual playground, dev builds only. */}
+              <Stack.Screen
+                name="dev-rituals"
+                options={{ presentation: 'modal', title: 'Ritual playground' }}
+              />
               <Stack.Screen
                 name="exercises/[id]"
                 options={{
