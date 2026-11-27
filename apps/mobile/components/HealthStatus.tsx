@@ -1,4 +1,10 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { useHealth } from '@/hooks/useHealth';
 import { coastalNight } from '@/theme/coastalNight';
 
@@ -48,5 +54,9 @@ const styles = StyleSheet.create({
   badgeTextOk: { color: coastalNight.colors.structure, fontWeight: '600' },
   badgeError: { backgroundColor: 'rgba(247,168,150,0.3)' },
   badgeTextError: { color: '#8a3b2d', fontWeight: '600' },
-  retry: { color: coastalNight.colors.structure, fontWeight: '600', marginLeft: 4 },
+  retry: {
+    color: coastalNight.colors.structure,
+    fontWeight: '600',
+    marginLeft: 4,
+  },
 });

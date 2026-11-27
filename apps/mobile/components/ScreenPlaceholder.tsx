@@ -9,7 +9,10 @@ interface ScreenPlaceholderProps {
 /** Shared "coming soon" layout for tabs not yet ported from the web app
  * (Milestone 2) - a soft layered-surface card on the Coastal Night mist
  * background. */
-export function ScreenPlaceholder({ title, description }: ScreenPlaceholderProps) {
+export function ScreenPlaceholder({
+  title,
+  description,
+}: ScreenPlaceholderProps) {
   return (
     <View style={styles.container}>
       <View style={styles.card}>

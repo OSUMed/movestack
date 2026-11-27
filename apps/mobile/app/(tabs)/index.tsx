@@ -13,8 +13,8 @@ export default function TodayScreen() {
       />
       <Text style={styles.greeting}>Welcome back</Text>
       <Text style={styles.subtitle}>
-        Today's practice plan is coming to mobile in Milestone 2 - for now,
-        here's the native foundation finding its feet.
+        Today&apos;s practice plan is coming to mobile in Milestone 2 - for now,
+        here&apos;s the native foundation finding its feet.
       </Text>
       <HealthStatus />
     </ScrollView>

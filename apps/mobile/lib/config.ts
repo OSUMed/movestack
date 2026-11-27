@@ -12,5 +12,8 @@ export const DEFAULT_API_URL = 'https://movestack-api.onrender.com';
 export const LOCAL_API_URL = 'http://localhost:3001';
 
 export function getConfiguredApiUrl(): string {
-  return (process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API_URL).replace(/\/+$/, '');
+  return (process.env.EXPO_PUBLIC_API_URL ?? DEFAULT_API_URL).replace(
+    /\/+$/,
+    '',
+  );
 }

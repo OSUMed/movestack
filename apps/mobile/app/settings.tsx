@@ -14,15 +14,23 @@ export default function SettingsScreen() {
     <View style={styles.container}>
       <Text style={styles.sectionLabel}>ACCOUNT</Text>
       <Text style={styles.currentUrl}>{email}</Text>
-      <Pressable style={styles.option} onPress={() => void supabase.auth.signOut()}>
+      <Pressable
+        style={styles.option}
+        onPress={() => void supabase.auth.signOut()}
+      >
         <Text style={styles.signOut}>Sign out</Text>
       </Pressable>
 
-      <Text style={[styles.sectionLabel, { marginTop: 20 }]}>API ENVIRONMENT</Text>
+      <Text style={[styles.sectionLabel, { marginTop: 20 }]}>
+        API ENVIRONMENT
+      </Text>
       <Text style={styles.currentUrl}>{baseUrl}</Text>
 
       <Pressable
-        style={[styles.option, baseUrl === DEFAULT_API_URL && styles.optionActive]}
+        style={[
+          styles.option,
+          baseUrl === DEFAULT_API_URL && styles.optionActive,
+        ]}
         onPress={() => setBaseUrl(DEFAULT_API_URL)}
       >
         <Text style={styles.optionTitle}>Production</Text>
@@ -30,7 +38,10 @@ export default function SettingsScreen() {
       </Pressable>
 
       <Pressable
-        style={[styles.option, baseUrl === LOCAL_API_URL && styles.optionActive]}
+        style={[
+          styles.option,
+          baseUrl === LOCAL_API_URL && styles.optionActive,
+        ]}
         onPress={() => setBaseUrl(LOCAL_API_URL)}
       >
         <Text style={styles.optionTitle}>Local (iOS Simulator)</Text>
@@ -38,9 +49,9 @@ export default function SettingsScreen() {
       </Pressable>
 
       <Text style={styles.note}>
-        A physical device can't reach "localhost" on your Mac - use the
-        Mac's LAN IP instead. This choice isn't saved yet; it resets when
-        the app restarts. Your sign-in is saved.
+        A physical device can&apos;t reach &quot;localhost&quot; on your Mac -
+        use the Mac&apos;s LAN IP instead. This choice isn&apos;t saved yet; it
+        resets when the app restarts. Your sign-in is saved.
       </Text>
     </View>
   );

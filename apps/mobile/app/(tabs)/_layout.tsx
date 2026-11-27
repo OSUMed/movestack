@@ -22,7 +22,11 @@ export default function TabLayout() {
             <Pressable style={{ marginRight: 16 }}>
               {({ pressed }) => (
                 <SymbolView
-                  name={{ ios: 'gearshape.fill', android: 'settings', web: 'settings' }}
+                  name={{
+                    ios: 'gearshape.fill',
+                    android: 'settings',
+                    web: 'settings',
+                  }}
                   size={22}
                   tintColor={coastalNight.colors.base}
                   style={{ opacity: pressed ? 0.5 : 1 }}
@@ -39,7 +43,11 @@ export default function TabLayout() {
           title: 'Today',
           tabBarIcon: ({ color }) => (
             <SymbolView
-              name={{ ios: 'sun.max.fill', android: 'wb_sunny', web: 'wb_sunny' }}
+              name={{
+                ios: 'sun.max.fill',
+                android: 'wb_sunny',
+                web: 'wb_sunny',
+              }}
               tintColor={color}
               size={26}
             />
@@ -69,7 +77,11 @@ export default function TabLayout() {
           title: 'Focus',
           tabBarIcon: ({ color }) => (
             <SymbolView
-              name={{ ios: 'scope', android: 'center_focus_strong', web: 'center_focus_strong' }}
+              name={{
+                ios: 'scope',
+                android: 'center_focus_strong',
+                web: 'center_focus_strong',
+              }}
               tintColor={color}
               size={26}
             />
@@ -95,7 +107,11 @@ export default function TabLayout() {
           title: 'Analytics',
           tabBarIcon: ({ color }) => (
             <SymbolView
-              name={{ ios: 'chart.bar.fill', android: 'bar_chart', web: 'bar_chart' }}
+              name={{
+                ios: 'chart.bar.fill',
+                android: 'bar_chart',
+                web: 'bar_chart',
+              }}
               tintColor={color}
               size={26}
             />
