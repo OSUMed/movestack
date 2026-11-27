@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
+import { useTheme } from '@/hooks/useTheme';
 import { supabase } from '@/lib/supabaseClient';
 import { useAuthStore } from '@/stores/authStore';
-import { coastalNight } from '@/theme/coastalNight';
+import { useThemeStore } from '@/stores/themeStore';
 
 export {
   // Catch any errors thrown by the Layout component.
@@ -39,6 +40,15 @@ export default function RootLayout() {
   const loading = useAuthStore((s) => s.loading);
   const setSession = useAuthStore((s) => s.setSession);
   const setLoading = useAuthStore((s) => s.setLoading);
+  const { colors, dark } = useTheme();
+
+  // The saved theme loads from AsyncStorage asynchronously; wait for it so
+  // the app doesn't flash the default theme first.
+  const themeReady = useSyncExternalStore(
+    (onChange) => useThemeStore.persist.onFinishHydration(onChange),
+    () => useThemeStore.persist.hasHydrated(),
+    () => false,
+  );
 
   // Same session sync as apps/web/src/app/providers.tsx.
   useEffect(() => {
@@ -56,41 +66,56 @@ export default function RootLayout() {
     return () => subscription.unsubscribe();
   }, [setSession, setLoading, queryClient]);
 
-  if (loading) {
+  // React Navigation paints headers, the tab bar, and screen backgrounds
+  // from this; `card` is its header/tab bar color.
+  const navigationTheme = useMemo(() => {
+    const base = dark ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        primary: colors.primary,
+        background: colors.background,
+        card: colors.chrome,
+        text: colors.chromeForeground,
+        border: colors.chromeBorder,
+      },
+    };
+  }, [colors, dark]);
+
+  if (loading || !themeReady) {
     return (
       <View
         style={{
           flex: 1,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: coastalNight.colors.base,
+          backgroundColor: colors.background,
         }}
       >
-        <ActivityIndicator color={coastalNight.colors.structure} />
+        <ActivityIndicator color={colors.foreground} />
       </View>
     );
   }
 
   return (
     <QueryClientProvider client={queryClient}>
-      <StatusBar style={session ? 'light' : 'dark'} />
-      <Stack>
-        <Stack.Protected guard={!!session}>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen
-            name="settings"
-            options={{
-              presentation: 'modal',
-              title: 'Settings',
-              headerStyle: { backgroundColor: coastalNight.colors.structure },
-              headerTintColor: coastalNight.colors.base,
-            }}
-          />
-        </Stack.Protected>
-        <Stack.Protected guard={!session}>
-          <Stack.Screen name="login" options={{ headerShown: false }} />
-        </Stack.Protected>
-      </Stack>
+      <ThemeProvider value={navigationTheme}>
+        {/* Signed in, the dark header sits under the status bar. */}
+        <StatusBar style={session || dark ? 'light' : 'dark'} />
+        <Stack>
+          <Stack.Protected guard={!!session}>
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen
+              name="settings"
+              options={{ presentation: 'modal', title: 'Settings' }}
+            />
+          </Stack.Protected>
+          <Stack.Protected guard={!session}>
+            <Stack.Screen name="login" options={{ headerShown: false }} />
+          </Stack.Protected>
+        </Stack>
+      </ThemeProvider>
     </QueryClientProvider>
   );
 }
