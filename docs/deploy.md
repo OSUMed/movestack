@@ -13,6 +13,21 @@ Quick reference for day-to-day deploys. For initial setup details, see [deployme
 Check backend is alive: `curl https://movestack-api.onrender.com/health`
 Check backend can reach the database: `curl https://movestack-api.onrender.com/ready`
 
+## Branch flow (api, web, mobile)
+
+```text
+feat/<name>  ->  dev  ->  main  ->  deploy          (API on Render, web on Vercel)
+                            \-->  deploy-mobile     (mobile builds for TestFlight)
+```
+
+- `feat/<name>`: one branch per part of work. Mobile branches are `feat/mobile-<part>`.
+- `dev`: shared integration branch. Merge every feature here first.
+- `main`: stable, tested code. Merge `dev` in only when `npm run check` passes.
+- `deploy`: merge `main` in to release the web app and API.
+- `deploy-mobile`: merge `main` in to release a mobile build. Mobile releases need a paid Apple Developer account for TestFlight.
+
+Merge with merge commits (`git merge --no-ff`) so history shows each part.
+
 ## How to deploy a change
 
 ```bash

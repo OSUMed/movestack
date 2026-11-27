@@ -26,12 +26,12 @@ datasource db {
 /// Mirrors auth.users 1:1. Supabase Auth owns authentication; this table only
 /// holds the small amount of profile data the app needs.
 model Profile {
-  id          String   @id @db.Uuid
-  displayName String   @map("display_name")
-  avatarUrl   String?  @map("avatar_url")
+  id                     String    @id @db.Uuid
+  displayName            String    @map("display_name")
+  avatarUrl              String?   @map("avatar_url")
   /// Null = onboarding not finished (new user). Set either by skipping to an
   /// empty library or by importing the starter library - see docs/schema.md.
-  onboardingCompletedAt DateTime? @map("onboarding_completed_at") @db.Timestamptz(6)
+  onboardingCompletedAt  DateTime? @map("onboarding_completed_at") @db.Timestamptz(6)
   /// Null = starter library not imported. Guards idempotent/concurrent
   /// POST /onboarding/starter-library requests - see onboarding.service.ts.
   starterLibrarySeededAt DateTime? @map("starter_library_seeded_at") @db.Timestamptz(6)
@@ -39,50 +39,57 @@ model Profile {
   /// of completion - a Settings-page toggle, independent of
   /// onboardingCompletedAt/starterLibrarySeededAt (which track the user's
   /// actual choice and stay idempotent either way).
-  onboardingVisible Boolean @default(true) @map("onboarding_visible")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  onboardingVisible      Boolean   @default(true) @map("onboarding_visible")
+  /// Local hour (0-23) when the user's behavioral day rolls over - see
+  /// src/day/day.util.ts. 0 = midnight.
+  dayResetHour           Int       @default(0) @map("day_reset_hour") @db.SmallInt
+  /// IANA zone last reported by a client (e.g. "America/New_York"). Null
+  /// until a daily-lifecycle-aware client has been used.
+  timezone               String?
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
 
-  practiceLogs PracticeLog[]
-  todayItems TodayItem[]
+  dailySessions    DailySession[]
+  practiceLogs     PracticeLog[]
+  todayItems       TodayItem[]
   practiceRequests PracticeRequest[]
-  exercises   Exercise[]
-  collections Collection[]
-  workouts    Workout[]
-  planItems   PlanItem[]
+  exercises        Exercise[]
+  collections      Collection[]
+  workouts         Workout[]
+  planItems        PlanItem[]
 
   @@map("profiles")
 }
 
 model Exercise {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  ownerId     String   @map("owner_id") @db.Uuid
-  name        String
-  description String?
-  notes       String?
-  targetPerWeek Int @default(0) @map("target_per_week")
-  priority Int @default(3)
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId           String        @map("owner_id") @db.Uuid
+  name              String
+  description       String?
+  notes             String?
+  targetPerWeek     Int           @default(0) @map("target_per_week")
+  priority          Int           @default(3)
   /// One of FREQUENCY_CONFIG's keys in scheduling.util.ts (daily,
   /// every_other_day, three_per_week, two_per_week, weekly, as_needed).
   /// Null means "not chosen yet" - due/adherence falls back to a value
   /// derived from targetPerWeek. See docs/schema.md.
-  frequency String?
+  frequency         String?
   /// Set once, by trigger, on an exercise's first practice_logs row.
   /// Never reset by later log deletions - see docs/schema.md.
-  trackingStartedAt DateTime? @map("tracking_started_at") @db.Timestamptz(6)
+  trackingStartedAt DateTime?     @map("tracking_started_at") @db.Timestamptz(6)
   /// Null = active. Non-null = "sleeping" (archived) - hidden from the
   /// default library, Today suggestions, and new Focus Basket picks, but
   /// never deleted: collection memberships, notes, and practice history
   /// are untouched, and existing Today schedule rows stay as they are.
-  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
-  practiceLogs PracticeLog[]
-  todayItems TodayItem[]
-  visibility  String   @default("private")
+  archivedAt        DateTime?     @map("archived_at") @db.Timestamptz(6)
+  practiceLogs      PracticeLog[]
+  todayItems        TodayItem[]
+  visibility        String        @default("private")
   /// Flexible attributes: equipment, muscle_groups, difficulty,
   /// movement_pattern, tags, default_prescription. See docs/schema.md.
-  metadata    Json     @default("{}")
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  metadata          Json          @default("{}")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime      @default(now()) @map("updated_at") @db.Timestamptz(6)
 
   owner               Profile              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   media               ExerciseMedia[]
@@ -177,41 +184,73 @@ model WorkoutExercise {
 }
 
 model PracticeLog {
- id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
- ownerId String @map("owner_id") @db.Uuid
- exerciseId String @map("exercise_id") @db.Uuid
- performedAt DateTime @default(now()) @map("performed_at") @db.Timestamptz(6)
- createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
- owner Profile @relation(fields: [ownerId], references: [id], onDelete: Cascade)
- exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
- @@index([ownerId, performedAt])
- @@index([ownerId, exerciseId, performedAt])
- @@map("practice_logs")
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId        String    @map("owner_id") @db.Uuid
+  exerciseId     String    @map("exercise_id") @db.Uuid
+  performedAt    DateTime  @default(now()) @map("performed_at") @db.Timestamptz(6)
+  /// The behavioral day this completion counted for, fixed when logged so a
+  /// later reset-hour change never moves it. Null on logs written before
+  /// daily lifecycle existed (or before the owner's timezone was known):
+  /// those keep their calendar day in the request's timezone.
+  behavioralDate DateTime? @map("behavioral_date") @db.Date
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  owner          Profile   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  exercise       Exercise  @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, performedAt])
+  @@index([ownerId, exerciseId, performedAt])
+  @@map("practice_logs")
 }
+
 model TodayItem {
- id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
- ownerId String @map("owner_id") @db.Uuid
- exerciseId String @map("exercise_id") @db.Uuid
- scheduledFor DateTime @map("scheduled_for") @db.Date
- position Int
- createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
- owner Profile @relation(fields: [ownerId], references: [id], onDelete: Cascade)
- exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
- @@unique([ownerId, scheduledFor, exerciseId])
- @@index([ownerId, scheduledFor, position])
- @@index([exerciseId])
- @@map("today_items")
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId      String   @map("owner_id") @db.Uuid
+  exerciseId   String   @map("exercise_id") @db.Uuid
+  scheduledFor DateTime @map("scheduled_for") @db.Date
+  position     Int
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  owner        Profile  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  exercise     Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, scheduledFor, exerciseId])
+  @@index([ownerId, scheduledFor, position])
+  @@index([exerciseId])
+  @@map("today_items")
 }
+
+/// One behavioral day's start/shutdown ritual state. Status is derived, not
+/// stored: no startedAt = not started, endedAt set = completed, otherwise
+/// active. A row can exist before the day starts (e.g. to hold an
+/// extension). See src/day/day.util.ts for the boundary rules.
+model DailySession {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId        String    @map("owner_id") @db.Uuid
+  behavioralDate DateTime  @map("behavioral_date") @db.Date
+  startedAt      DateTime? @map("started_at") @db.Timestamptz(6)
+  endedAt        DateTime? @map("ended_at") @db.Timestamptz(6)
+  /// One-time extension: the day stays current until this instant instead
+  /// of its scheduled reset.
+  extendedUntil  DateTime? @map("extended_until") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  owner Profile @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@unique([ownerId, behavioralDate])
+  @@map("daily_sessions")
+}
+
 // Retained after undo so replaying a request cannot recreate deleted logs.
 model PracticeRequest {
- ownerId String @map("owner_id") @db.Uuid
- id String @db.Uuid
- exerciseIds Json @map("exercise_ids")
- logIds Json @map("log_ids")
- createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
- owner Profile @relation(fields: [ownerId], references: [id], onDelete: Cascade)
- @@id([ownerId, id])
- @@map("practice_requests")
+  ownerId     String   @map("owner_id") @db.Uuid
+  id          String   @db.Uuid
+  exerciseIds Json     @map("exercise_ids")
+  logIds      Json     @map("log_ids")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  owner       Profile  @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@id([ownerId, id])
+  @@map("practice_requests")
 }
 
 /// A scheduled intention for a future date - a lightweight whiteboard, not a
