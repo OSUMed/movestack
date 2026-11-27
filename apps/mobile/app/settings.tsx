@@ -1,106 +1,171 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ThemeGallery } from '@/components/settings/ThemeGallery';
+import { useTheme, useThemedStyles } from '@/hooks/useTheme';
 import { DEFAULT_API_URL, LOCAL_API_URL } from '@/lib/config';
 import { supabase } from '@/lib/supabaseClient';
 import { useApiConfigStore } from '@/stores/apiConfigStore';
 import { useAuthStore } from '@/stores/authStore';
-import { coastalNight } from '@/theme/coastalNight';
+import { useThemeStore, type ColorMode } from '@/stores/themeStore';
+import type { ThemeTokens } from '@/theme/tokens';
+
+const PADDING = 20;
+
+const MODES: {
+  value: ColorMode;
+  label: string;
+  icon: SymbolViewProps['name'];
+}[] = [
+  {
+    value: 'light',
+    label: 'Light',
+    icon: { ios: 'sun.max.fill', android: 'light_mode', web: 'light_mode' },
+  },
+  {
+    value: 'dark',
+    label: 'Dark',
+    icon: { ios: 'moon.fill', android: 'dark_mode', web: 'dark_mode' },
+  },
+  {
+    value: 'system',
+    label: 'System',
+    icon: { ios: 'iphone', android: 'smartphone', web: 'smartphone' },
+  },
+];
 
 export default function SettingsScreen() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
+  const mode = useThemeStore((s) => s.mode);
+  const setMode = useThemeStore((s) => s.setMode);
   const baseUrl = useApiConfigStore((s) => s.baseUrl);
   const setBaseUrl = useApiConfigStore((s) => s.setBaseUrl);
   const email = useAuthStore((s) => s.session?.user.email);
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.sectionLabel}>ACCOUNT</Text>
-      <Text style={styles.currentUrl}>{email}</Text>
-      <Pressable
-        style={styles.option}
-        onPress={() => void supabase.auth.signOut()}
-      >
-        <Text style={styles.signOut}>Sign out</Text>
-      </Pressable>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <Text style={styles.sectionLabel}>APPEARANCE</Text>
+      <View style={styles.segmented}>
+        {MODES.map((option) => {
+          const active = option.value === mode;
+          return (
+            <Pressable
+              key={option.value}
+              onPress={() => setMode(option.value)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: active }}
+              style={[styles.segment, active && styles.segmentActive]}
+            >
+              <SymbolView
+                name={option.icon}
+                size={16}
+                tintColor={active ? colors.foreground : colors.mutedForeground}
+              />
+              <Text
+                style={[
+                  styles.segmentLabel,
+                  active && styles.segmentLabelActive,
+                ]}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
 
-      <Text style={[styles.sectionLabel, { marginTop: 20 }]}>
-        API ENVIRONMENT
-      </Text>
-      <Text style={styles.currentUrl}>{baseUrl}</Text>
+      <Text style={[styles.sectionLabel, styles.spaced]}>THEME</Text>
+      <ThemeGallery horizontalPadding={PADDING} />
 
+      <Text style={[styles.sectionLabel, styles.spaced]}>ACCOUNT</Text>
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>{email}</Text>
+        <Pressable
+          onPress={() => void supabase.auth.signOut()}
+          style={styles.signOutButton}
+        >
+          <Text style={styles.signOut}>Sign out</Text>
+        </Pressable>
+      </View>
+
+      <Text style={[styles.sectionLabel, styles.spaced]}>API ENVIRONMENT</Text>
       <Pressable
-        style={[
-          styles.option,
-          baseUrl === DEFAULT_API_URL && styles.optionActive,
-        ]}
+        style={[styles.card, baseUrl === DEFAULT_API_URL && styles.cardActive]}
         onPress={() => setBaseUrl(DEFAULT_API_URL)}
       >
-        <Text style={styles.optionTitle}>Production</Text>
-        <Text style={styles.optionSubtitle}>{DEFAULT_API_URL}</Text>
+        <Text style={styles.cardTitle}>Production</Text>
+        <Text style={styles.cardSubtitle}>{DEFAULT_API_URL}</Text>
       </Pressable>
-
       <Pressable
-        style={[
-          styles.option,
-          baseUrl === LOCAL_API_URL && styles.optionActive,
-        ]}
+        style={[styles.card, baseUrl === LOCAL_API_URL && styles.cardActive]}
         onPress={() => setBaseUrl(LOCAL_API_URL)}
       >
-        <Text style={styles.optionTitle}>Local (iOS Simulator)</Text>
-        <Text style={styles.optionSubtitle}>{LOCAL_API_URL}</Text>
+        <Text style={styles.cardTitle}>Local (iOS Simulator)</Text>
+        <Text style={styles.cardSubtitle}>{LOCAL_API_URL}</Text>
       </Pressable>
-
       <Text style={styles.note}>
         A physical device can&apos;t reach &quot;localhost&quot; on your Mac -
-        use the Mac&apos;s LAN IP instead. This choice isn&apos;t saved yet; it
-        resets when the app restarts. Your sign-in is saved.
+        use the Mac&apos;s LAN IP instead. The API choice resets when the app
+        restarts; your theme and sign-in are saved.
       </Text>
-    </View>
+    </ScrollView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: coastalNight.colors.base,
-    padding: 20,
-  },
-  sectionLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.5,
-    color: '#4b5a5c',
-    marginBottom: 4,
-  },
-  currentUrl: {
-    fontSize: 14,
-    color: coastalNight.colors.structure,
-    marginBottom: 20,
-  },
-  option: {
-    backgroundColor: '#ffffff',
-    borderRadius: 14,
-    padding: 16,
-    marginBottom: 12,
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-  optionActive: {
-    borderColor: coastalNight.colors.primary,
-  },
-  optionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: coastalNight.colors.structure,
-  },
-  optionSubtitle: {
-    fontSize: 13,
-    color: '#4b5a5c',
-    marginTop: 2,
-  },
-  signOut: { fontSize: 16, fontWeight: '600', color: '#8a3b2d' },
-  note: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: '#4b5a5c',
-    marginTop: 12,
-  },
-});
+const makeStyles = (c: ThemeTokens) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: c.background },
+    content: { padding: PADDING, paddingBottom: 48 },
+    sectionLabel: {
+      fontSize: 12,
+      fontWeight: '700',
+      letterSpacing: 0.5,
+      color: c.mutedForeground,
+      marginBottom: 8,
+    },
+    spaced: { marginTop: 28 },
+    segmented: {
+      flexDirection: 'row',
+      backgroundColor: c.muted,
+      borderRadius: 12,
+      padding: 4,
+      gap: 4,
+    },
+    segment: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingVertical: 9,
+      borderRadius: 9,
+    },
+    segmentActive: {
+      backgroundColor: c.card,
+      shadowColor: '#000',
+      shadowOpacity: 0.08,
+      shadowRadius: 4,
+      shadowOffset: { width: 0, height: 1 },
+    },
+    segmentLabel: { fontSize: 14, fontWeight: '500', color: c.mutedForeground },
+    segmentLabelActive: { color: c.foreground, fontWeight: '600' },
+    card: {
+      backgroundColor: c.card,
+      borderRadius: 14,
+      padding: 16,
+      marginBottom: 12,
+      borderWidth: 2,
+      borderColor: c.border,
+    },
+    cardActive: { borderColor: c.primary },
+    cardTitle: { fontSize: 16, fontWeight: '600', color: c.foreground },
+    cardSubtitle: { fontSize: 13, color: c.mutedForeground, marginTop: 2 },
+    signOutButton: { marginTop: 12, alignSelf: 'flex-start' },
+    signOut: { fontSize: 16, fontWeight: '600', color: c.destructive },
+    note: {
+      fontSize: 13,
+      lineHeight: 19,
+      color: c.mutedForeground,
+      marginTop: 4,
+    },
+  });

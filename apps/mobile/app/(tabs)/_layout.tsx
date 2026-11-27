@@ -1,22 +1,18 @@
 import { SymbolView } from 'expo-symbols';
 import { Link, Tabs } from 'expo-router';
 import { Pressable } from 'react-native';
-import { coastalNight } from '@/theme/coastalNight';
+import { useTheme } from '@/hooks/useTheme';
 
 export default function TabLayout() {
+  const { colors } = useTheme();
+
   return (
     <Tabs
       screenOptions={{
         headerShown: true,
-        headerStyle: { backgroundColor: coastalNight.colors.structure },
-        headerTintColor: coastalNight.colors.base,
         headerTitleStyle: { fontWeight: '700' },
-        tabBarActiveTintColor: coastalNight.colors.primary,
-        tabBarInactiveTintColor: 'rgba(248,245,239,0.55)',
-        tabBarStyle: {
-          backgroundColor: coastalNight.colors.structure,
-          borderTopColor: 'rgba(255,255,255,0.08)',
-        },
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.chromeMutedForeground,
         headerRight: () => (
           <Link href="/settings" asChild>
             <Pressable style={{ marginRight: 16 }}>
@@ -28,7 +24,7 @@ export default function TabLayout() {
                     web: 'settings',
                   }}
                   size={22}
-                  tintColor={coastalNight.colors.base}
+                  tintColor={colors.chromeForeground}
                   style={{ opacity: pressed ? 0.5 : 1 }}
                 />
               )}
