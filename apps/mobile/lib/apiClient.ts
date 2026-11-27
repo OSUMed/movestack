@@ -1,9 +1,9 @@
+import { supabase } from '@/lib/supabaseClient';
 import { useApiConfigStore } from '@/stores/apiConfigStore';
 
 /**
  * The single place the app talks to the NestJS REST API - native
- * counterpart to apps/web/src/services/apiClient.ts. No auth header yet:
- * Milestone 3 adds the session token once mobile auth exists.
+ * counterpart to apps/web/src/services/apiClient.ts.
  */
 export class ApiError extends Error {
   constructor(
@@ -28,12 +28,17 @@ async function request<T>(
   { body, signal }: RequestOptions = {},
 ): Promise<T> {
   const baseUrl = useApiConfigStore.getState().baseUrl;
+  // getSession() returns a refreshed token when the stored one has expired.
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
 
   const response = await fetch(`${baseUrl}${path}`, {
     method,
     signal,
     headers: {
       Accept: 'application/json',
+      ...(session && { Authorization: `Bearer ${session.access_token}` }),
       ...(body !== undefined && { 'Content-Type': 'application/json' }),
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,

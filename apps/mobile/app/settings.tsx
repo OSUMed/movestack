@@ -1,15 +1,24 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { DEFAULT_API_URL, LOCAL_API_URL } from '@/lib/config';
+import { supabase } from '@/lib/supabaseClient';
 import { useApiConfigStore } from '@/stores/apiConfigStore';
+import { useAuthStore } from '@/stores/authStore';
 import { coastalNight } from '@/theme/coastalNight';
 
 export default function SettingsScreen() {
   const baseUrl = useApiConfigStore((s) => s.baseUrl);
   const setBaseUrl = useApiConfigStore((s) => s.setBaseUrl);
+  const email = useAuthStore((s) => s.session?.user.email);
 
   return (
     <View style={styles.container}>
-      <Text style={styles.sectionLabel}>API ENVIRONMENT</Text>
+      <Text style={styles.sectionLabel}>ACCOUNT</Text>
+      <Text style={styles.currentUrl}>{email}</Text>
+      <Pressable style={styles.option} onPress={() => void supabase.auth.signOut()}>
+        <Text style={styles.signOut}>Sign out</Text>
+      </Pressable>
+
+      <Text style={[styles.sectionLabel, { marginTop: 20 }]}>API ENVIRONMENT</Text>
       <Text style={styles.currentUrl}>{baseUrl}</Text>
 
       <Pressable
@@ -31,7 +40,7 @@ export default function SettingsScreen() {
       <Text style={styles.note}>
         A physical device can't reach "localhost" on your Mac - use the
         Mac's LAN IP instead. This choice isn't saved yet; it resets when
-        the app restarts.
+        the app restarts. Your sign-in is saved.
       </Text>
     </View>
   );
@@ -76,6 +85,7 @@ const styles = StyleSheet.create({
     color: '#4b5a5c',
     marginTop: 2,
   },
+  signOut: { fontSize: 16, fontWeight: '600', color: '#8a3b2d' },
   note: {
     fontSize: 13,
     lineHeight: 19,
