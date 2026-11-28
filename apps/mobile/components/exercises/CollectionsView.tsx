@@ -27,6 +27,8 @@ import {
 } from '@/theme/quietJoy';
 import { CollectionFormSheet } from './CollectionFormSheet';
 import { ContextMenuTrigger } from '@/components/quiet/ContextMenu';
+import { apiClient } from '@/lib/apiClient';
+import { useQueryClient } from '@tanstack/react-query';
 import { MENU_ICONS } from '@/lib/exerciseMenu';
 
 /** The Collections segment: each collection with its description and how
@@ -37,6 +39,7 @@ export function CollectionsView() {
   const router = useRouter();
   const { data, isPending, isError, refetch } = useCollections();
   const exercises = useExercises(undefined, 'all');
+  const client = useQueryClient();
   const create = useCreateCollection();
   const remove = useDeleteCollection();
   const [creating, setCreating] = useState(false);
@@ -128,6 +131,29 @@ export function CollectionsView() {
                 ],
                 [
                   {
+                    label: (item as Collection & { sleeping?: boolean })
+                      .sleeping
+                      ? 'Wake collection'
+                      : 'Sleep collection',
+                    icon: MENU_ICONS.sleep,
+                    onPress: () => {
+                      void (async () => {
+                        try {
+                          await apiClient.patch(`/collections/${item.id}`, {
+                            sleeping: !(
+                              item as Collection & { sleeping?: boolean }
+                            ).sleeping,
+                          });
+                          await client.invalidateQueries();
+                        } catch {
+                          toast('Could not change collection availability');
+                        }
+                      })();
+                    },
+                  },
+                ],
+                [
+                  {
                     label: 'Delete collection',
                     icon: MENU_ICONS.delete,
                     destructive: true,
@@ -146,6 +172,9 @@ export function CollectionsView() {
               <View style={styles.text}>
                 <Text style={styles.name} numberOfLines={2}>
                   {item.name}
+                  {(item as Collection & { sleeping?: boolean }).sleeping
+                    ? ' · Sleeping'
+                    : ''}
                 </Text>
                 {item.description ? (
                   <Text style={styles.meta} numberOfLines={2}>
