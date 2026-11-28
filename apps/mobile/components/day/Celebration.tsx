@@ -13,7 +13,13 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg';
+import Svg, {
+  Circle,
+  Defs,
+  Ellipse,
+  RadialGradient,
+  Stop,
+} from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useTheme } from '@/hooks/useTheme';
 import { haptics } from '@/lib/haptics';
@@ -26,7 +32,6 @@ import {
   DURATION,
   clamp01,
   easeInOutSine,
-  easeOutBack,
   easeOutCubic,
   easeOutSoft,
   window01,
@@ -38,15 +43,17 @@ import {
 const REDUCED_MS = 1600;
 
 /**
- * The screen-level moment that follows a successful day start or end.
- * Mounted once in the root layout so it draws above every screen, header
- * and tab bar included, and never blocks touches.
+ * The quiet moment that follows a successful day start or end. Mounted once
+ * in the root layout so it draws above every screen, header and tab bar
+ * included, and never blocks touches.
  *
- * Morning releases energy: a color wash, a shockwave, and confetti flung
- * across the screen as a sticker pops in with overshoot. Night releases
- * tension: a dusk dim, a slow bloom, breathing ripples, and light drifting
- * upward as the message settles. Both run off one clock, so every layer and
- * the haptics stay in step.
+ * Nothing here has a box around it. The headline is set directly on the
+ * screen, with the page behind it softly veiled in the theme's background
+ * color so it stays readable without a card. Morning is a gentle waking:
+ * light swelling in, airy confetti drifting wide, the words rising letter by
+ * letter. Night is slower and dimmer still: a dusk dim, a breath of light,
+ * and sparkles rising as the message settles. Everything runs off one clock,
+ * so every layer and the haptics stay in step.
  */
 export function CelebrationHost() {
   const event = useCelebrationStore((s) => s.event);
@@ -85,7 +92,8 @@ function Celebration({
   }, [clock, total, onDone, tone, headline, detail]);
 
   const reach = Math.min(1100, Math.hypot(width, height));
-  const top = height * 0.3;
+  const top = height * 0.27;
+  const veilY = top + 46;
 
   return (
     <View
@@ -99,12 +107,23 @@ function Celebration({
           <Tint
             clock={clock}
             color={colors.primary}
-            peak={0.12}
-            rise={250}
+            peak={0.08}
+            rise={300}
             fallStart={900}
             fall={700}
           />
-          <ReducedBanner
+          <Veil
+            clock={clock}
+            y={veilY}
+            width={width}
+            color={colors.background}
+            peak={0.6}
+            start={0}
+            rise={300}
+            holdUntil={1100}
+            fall={400}
+          />
+          <ReducedText
             clock={clock}
             headline={headline}
             detail={detail}
@@ -117,10 +136,10 @@ function Celebration({
           <Tint
             clock={clock}
             color={colors.primary}
-            peak={0.07}
-            rise={180}
-            fallStart={180}
-            fall={760}
+            peak={0.045}
+            rise={420}
+            fallStart={420}
+            fall={900}
           />
           <Bloom
             id="m1"
@@ -128,11 +147,11 @@ function Celebration({
             origin={event.origin}
             size={reach * 1.4}
             color={colors.achievement}
-            peak={0.3}
-            grow={800}
-            rise={200}
-            fallStart={260}
-            fall={900}
+            peak={0.2}
+            grow={1100}
+            rise={420}
+            fallStart={500}
+            fall={1300}
           />
           <Bloom
             id="m2"
@@ -140,31 +159,32 @@ function Celebration({
             origin={event.origin}
             size={reach}
             color={colors.primary}
-            peak={0.2}
-            grow={650}
-            rise={160}
-            fallStart={220}
-            fall={800}
+            peak={0.13}
+            grow={900}
+            rise={380}
+            fallStart={450}
+            fall={1200}
           />
           <Ring
             clock={clock}
             origin={event.origin}
             color={colors.primary}
             start={0}
-            length={900}
+            length={1400}
             endScale={(reach / 220) * 1.1}
-            borderWidth={3}
-            peak={0.5}
+            borderWidth={1.5}
+            peak={0.28}
           />
-          <Ring
+          <Veil
             clock={clock}
-            origin={event.origin}
-            color={colors.achievement}
-            start={110}
-            length={900}
-            endScale={(reach / 220) * 1.1}
-            borderWidth={2}
-            peak={0.4}
+            y={veilY}
+            width={width}
+            color={colors.background}
+            peak={0.7}
+            start={80}
+            rise={520}
+            holdUntil={1900}
+            fall={600}
           />
           <View
             pointerEvents="none"
@@ -182,7 +202,7 @@ function Celebration({
               />
             ))}
           </View>
-          <MorningBanner
+          <MorningText
             clock={clock}
             headline={headline}
             colors={colors}
@@ -194,9 +214,9 @@ function Celebration({
           <Tint
             clock={clock}
             color={colors.focus.bgTo}
-            peak={0.16}
-            rise={900}
-            fallStart={2300}
+            peak={0.1}
+            rise={1100}
+            fallStart={2500}
             fall={1000}
           />
           <Bloom
@@ -205,10 +225,10 @@ function Celebration({
             origin={event.origin}
             size={reach * 1.2}
             color={colors.achievement}
-            peak={0.38}
-            grow={1500}
-            rise={700}
-            fallStart={1500}
+            peak={0.26}
+            grow={1700}
+            rise={900}
+            fallStart={1700}
             fall={1700}
           />
           <Bloom
@@ -217,31 +237,42 @@ function Celebration({
             origin={{ x: width / 2, y: height * 0.45 }}
             size={reach}
             color={colors.primary}
-            peak={0.2}
-            grow={1800}
-            rise={900}
-            fallStart={1700}
-            fall={1500}
+            peak={0.14}
+            grow={2000}
+            rise={1000}
+            fallStart={1900}
+            fall={1600}
           />
           <Ring
             clock={clock}
             origin={event.origin}
             color={colors.achievement}
             start={0}
-            length={1600}
+            length={2000}
             endScale={reach / 300}
-            borderWidth={2}
-            peak={0.5}
+            borderWidth={1.5}
+            peak={0.3}
           />
           <Ring
             clock={clock}
             origin={event.origin}
             color={colors.primary}
-            start={380}
-            length={1600}
+            start={450}
+            length={2000}
             endScale={reach / 300}
-            borderWidth={2}
-            peak={0.4}
+            borderWidth={1.5}
+            peak={0.22}
+          />
+          <Veil
+            clock={clock}
+            y={veilY}
+            width={width}
+            color={colors.background}
+            peak={0.6}
+            start={200}
+            rise={900}
+            holdUntil={2800}
+            fall={700}
           />
           <View
             pointerEvents="none"
@@ -259,7 +290,7 @@ function Celebration({
               />
             ))}
           </View>
-          <EveningBanner
+          <EveningText
             clock={clock}
             headline={headline}
             detail={detail}
@@ -381,9 +412,75 @@ function Bloom({
   );
 }
 
+/** A feathered patch of the theme's background color behind the headline.
+ * It has no edge: it just lets the page behind the words fade back, so
+ * they stay readable without a card. No scaling, only opacity. */
+function Veil({
+  clock,
+  y,
+  width,
+  color,
+  peak,
+  start,
+  rise,
+  holdUntil,
+  fall,
+}: {
+  clock: SharedValue<number>;
+  y: number;
+  width: number;
+  color: string;
+  peak: number;
+  start: number;
+  rise: number;
+  holdUntil: number;
+  fall: number;
+}) {
+  const w = width * 1.4;
+  const h = 320;
+  const style = useAnimatedStyle(() => {
+    const t = clock.get();
+    const up = easeOutCubic(window01(t, start, rise));
+    const down = easeInOutSine(window01(t, holdUntil, fall));
+    return { opacity: peak * up * (1 - down) };
+  });
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: 'absolute',
+          left: (width - w) / 2,
+          top: y - h / 2,
+          width: w,
+          height: h,
+        },
+        style,
+      ]}
+    >
+      <Svg width={w} height={h}>
+        <Defs>
+          <RadialGradient id="veil" cx="50%" cy="50%" rx="50%" ry="50%">
+            <Stop offset="0" stopColor={color} stopOpacity={1} />
+            <Stop offset="0.55" stopColor={color} stopOpacity={0.7} />
+            <Stop offset="1" stopColor={color} stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        <Ellipse
+          cx={w / 2}
+          cy={h / 2}
+          rx={w / 2}
+          ry={h / 2}
+          fill="url(#veil)"
+        />
+      </Svg>
+    </Animated.View>
+  );
+}
+
 const RING = 220;
 
-/** An expanding ring: a shockwave in the morning, a slow breath at night. */
+/** A single hairline ring spreading outward, like a ripple in still water. */
 function Ring({
   clock,
   origin,
@@ -430,8 +527,8 @@ function Ring({
   );
 }
 
-/** One confetti piece: pops outward fast, then arcs under a little gravity
- * while spinning and fading. */
+/** One piece of morning confetti: small and translucent, it unfolds
+ * outward, drifts, turns slowly, and fades like dust in morning light. */
 function BurstPiece({
   p,
   clock,
@@ -441,10 +538,10 @@ function BurstPiece({
   clock: SharedValue<number>;
   color: string;
 }) {
-  const w = p.kind === 'streamer' ? p.size * 0.45 : p.size;
+  const w = p.kind === 'streamer' ? p.size * 0.35 : p.size;
   const h =
     p.kind === 'streamer'
-      ? p.size * 1.7
+      ? p.size * 1.5
       : p.kind === 'diamond'
         ? p.size * 0.9
         : p.size;
@@ -452,14 +549,14 @@ function BurstPiece({
     const u = clamp01((clock.get() - p.delay) / p.life);
     const out = easeOutCubic(u);
     const alpha =
-      u < 0.08 ? u / 0.08 : u > 0.6 ? 1 - ((u - 0.6) / 0.4) ** 2 : 1;
+      u < 0.15 ? u / 0.15 : u > 0.5 ? 1 - ((u - 0.5) / 0.5) ** 2 : 1;
     return {
-      opacity: u <= 0 ? 0 : alpha,
+      opacity: u <= 0 ? 0 : alpha * 0.85,
       transform: [
         { translateX: Math.cos(p.angle) * p.distance * out },
         { translateY: Math.sin(p.angle) * p.distance * out + p.fall * u * u },
         { rotate: `${p.spin * u}rad` },
-        { scale: (0.4 + 0.6 * easeOutBack(clamp01(u * 6))) * (1 - 0.35 * u) },
+        { scale: (0.5 + 0.5 * easeOutSoft(clamp01(u * 4))) * (1 - 0.25 * u) },
       ],
     };
   });
@@ -498,7 +595,7 @@ function DriftPiece({
     const glow =
       Math.sin(Math.PI * u) ** 1.2 * (0.65 + 0.35 * Math.sin(u * p.twinkle));
     return {
-      opacity: u <= 0 ? 0 : glow,
+      opacity: u <= 0 ? 0 : glow * 0.8,
       transform: [
         { translateX: p.dx + Math.sin(u * p.swayTurns * Math.PI * 2) * p.sway },
         { translateY: p.dy - p.rise * easeOutCubic(u) },
@@ -529,10 +626,10 @@ function DriftPiece({
             style={[
               styles.bar,
               {
-                top: s / 2 - 1,
+                top: s / 2 - 0.5,
                 left: 0,
                 right: 0,
-                height: 2,
+                height: 1,
                 backgroundColor: color,
               },
             ]}
@@ -541,10 +638,10 @@ function DriftPiece({
             style={[
               styles.bar,
               {
-                left: s / 2 - 1,
+                left: s / 2 - 0.5,
                 top: 0,
                 bottom: 0,
-                width: 2,
+                width: 1,
                 backgroundColor: color,
               },
             ]}
@@ -555,9 +652,9 @@ function DriftPiece({
   );
 }
 
-/** The morning sticker: pops in with overshoot, letters cascade, then lifts
- * away. */
-function MorningBanner({
+/** The morning headline, set straight onto the screen. The letters rise one
+ * after another with a barely-there overshoot, hold, then lift away. */
+function MorningText({
   clock,
   headline,
   colors,
@@ -568,48 +665,28 @@ function MorningBanner({
   colors: ThemeTokens;
   top: number;
 }) {
-  const card = useAnimatedStyle(() => {
-    const t = clock.get();
-    const enter = easeOutSoft(window01(t, 120, 520));
-    const exit = easeInOutSine(window01(t, 1450, 350));
-    return {
-      opacity: clamp01(window01(t, 120, 120) * 1.5) * (1 - exit),
-      transform: [
-        { rotate: '-1.5deg' },
-        { scale: (0.8 + 0.2 * enter) * (1 - 0.06 * exit) },
-        { translateY: -26 * exit },
-      ],
-    };
+  const wrap = useAnimatedStyle(() => {
+    const exit = easeInOutSine(window01(clock.get(), 1900, 600));
+    return { opacity: 1 - exit, transform: [{ translateY: -10 * exit }] };
   });
   let letterIndex = 0;
   return (
-    <View pointerEvents="none" style={[styles.bannerWrap, { top }]}>
-      <Animated.View
-        style={[
-          styles.sticker,
-          {
-            backgroundColor: colors.card,
-            borderColor: colors.primary,
-            shadowColor: colors.primary,
-          },
-          card,
-        ]}
-      >
-        <View style={styles.words}>
-          {headline.split(' ').map((word, w) => (
-            <View key={w} style={styles.word}>
-              {word.split('').map((char, c) => (
-                <Letter
-                  key={c}
-                  char={char}
-                  index={letterIndex++}
-                  clock={clock}
-                  color={colors.foreground}
-                />
-              ))}
-            </View>
-          ))}
-        </View>
+    <View pointerEvents="none" style={[styles.textWrap, { top }]}>
+      <Animated.View style={[styles.words, wrap]}>
+        {headline.split(' ').map((word, w) => (
+          <View key={w} style={styles.word}>
+            {word.split('').map((char, c) => (
+              <Letter
+                key={c}
+                char={char}
+                index={letterIndex++}
+                clock={clock}
+                color={colors.foreground}
+                halo={colors.background}
+              />
+            ))}
+          </View>
+        ))}
       </Animated.View>
     </View>
   );
@@ -620,33 +697,46 @@ function Letter({
   index,
   clock,
   color,
+  halo,
 }: {
   char: string;
   index: number;
   clock: SharedValue<number>;
   color: string;
+  halo: string;
 }) {
   const style = useAnimatedStyle(() => {
-    const p = window01(clock.get(), 190 + index * 32, 380);
-    const back = easeOutSoft(p);
+    const p = window01(clock.get(), 150 + index * 26, 520);
+    const soft = easeOutSoft(p);
     return {
-      opacity: clamp01(p * 3),
+      opacity: clamp01(p * 2.5),
       transform: [
-        { translateY: (1 - back) * 14 },
-        { scale: 0.85 + 0.15 * back },
+        { translateY: (1 - soft) * 12 },
+        { scale: 0.92 + 0.08 * soft },
       ],
     };
   });
   return (
-    <Animated.Text style={[styles.letter, { color }, style]}>
+    <Animated.Text
+      style={[
+        styles.letter,
+        {
+          color,
+          textShadowColor: halo,
+          textShadowRadius: 12,
+          textShadowOffset: { width: 0, height: 0 },
+        },
+        style,
+      ]}
+    >
       {char}
     </Animated.Text>
   );
 }
 
-/** The night message: no pop, no bounce. It eases in, settles, and fades
- * slowly as the day comes to rest. */
-function EveningBanner({
+/** The night message: no spring, no scaling. It fades up a few points,
+ * rests, and fades away slowly as the day comes to a close. */
+function EveningText({
   clock,
   headline,
   detail,
@@ -659,43 +749,39 @@ function EveningBanner({
   colors: ThemeTokens;
   top: number;
 }) {
-  const card = useAnimatedStyle(() => {
+  const wrap = useAnimatedStyle(() => {
     const t = clock.get();
-    const enter = easeOutCubic(window01(t, 350, 900));
-    const exit = easeInOutSine(window01(t, 2500, 700));
+    const enter = easeOutCubic(window01(t, 400, 1100));
+    const exit = easeInOutSine(window01(t, 2800, 700));
     return {
       opacity: enter * (1 - exit),
-      transform: [
-        { translateY: (1 - enter) * 14 - exit * 10 },
-        { scale: 1.06 - 0.06 * enter },
-      ],
+      transform: [{ translateY: (1 - enter) * 8 - exit * 8 }],
     };
   });
   const sub = useAnimatedStyle(() => ({
-    opacity: easeOutCubic(window01(clock.get(), 750, 800)),
+    opacity: easeOutCubic(window01(clock.get(), 900, 900)),
   }));
+  const halo = {
+    textShadowColor: colors.background,
+    textShadowRadius: 12,
+    textShadowOffset: { width: 0, height: 0 },
+  };
   return (
-    <View pointerEvents="none" style={[styles.bannerWrap, { top }]}>
-      <Animated.View
-        style={[
-          styles.sticker,
-          styles.eveningCard,
-          {
-            backgroundColor: colors.card,
-            borderColor: colors.achievement,
-            shadowColor: colors.achievement,
-          },
-          card,
-        ]}
-      >
+    <View pointerEvents="none" style={[styles.textWrap, { top }]}>
+      <Animated.View style={[styles.eveningBlock, wrap]}>
         <Animated.Text
-          style={[styles.eveningHeadline, { color: colors.foreground }]}
+          style={[styles.eveningHeadline, halo, { color: colors.foreground }]}
         >
           {headline}
         </Animated.Text>
         {detail && (
           <Animated.Text
-            style={[styles.detail, { color: colors.mutedForeground }, sub]}
+            style={[
+              styles.detail,
+              halo,
+              { color: colors.mutedForeground },
+              sub,
+            ]}
           >
             {detail}
           </Animated.Text>
@@ -706,7 +792,7 @@ function EveningBanner({
 }
 
 /** Reduce Motion: no movement at all, just a gentle fade in and out. */
-function ReducedBanner({
+function ReducedText({
   clock,
   headline,
   detail,
@@ -721,30 +807,24 @@ function ReducedBanner({
 }) {
   const style = useAnimatedStyle(() => {
     const t = clock.get();
-    return { opacity: window01(t, 0, 250) * (1 - window01(t, 1200, 350)) };
+    return { opacity: window01(t, 0, 300) * (1 - window01(t, 1200, 400)) };
   });
+  const halo = {
+    textShadowColor: colors.background,
+    textShadowRadius: 12,
+    textShadowOffset: { width: 0, height: 0 },
+  };
   return (
-    <View pointerEvents="none" style={[styles.bannerWrap, { top }]}>
-      <Animated.View
-        style={[
-          styles.sticker,
-          styles.eveningCard,
-          {
-            backgroundColor: colors.card,
-            borderColor: colors.primary,
-            shadowColor: colors.primary,
-          },
-          style,
-        ]}
-      >
+    <View pointerEvents="none" style={[styles.textWrap, { top }]}>
+      <Animated.View style={[styles.eveningBlock, style]}>
         <Animated.Text
-          style={[styles.eveningHeadline, { color: colors.foreground }]}
+          style={[styles.eveningHeadline, halo, { color: colors.foreground }]}
         >
           {headline}
         </Animated.Text>
         {detail && (
           <Animated.Text
-            style={[styles.detail, { color: colors.mutedForeground }]}
+            style={[styles.detail, halo, { color: colors.mutedForeground }]}
           >
             {detail}
           </Animated.Text>
@@ -757,37 +837,27 @@ function ReducedBanner({
 const styles = StyleSheet.create({
   origin: { position: 'absolute', width: 0, height: 0 },
   bar: { position: 'absolute', borderRadius: 1 },
-  bannerWrap: {
+  textWrap: {
     position: 'absolute',
     left: 0,
     right: 0,
     alignItems: 'center',
     paddingHorizontal: 24,
   },
-  sticker: {
-    borderWidth: 3,
-    borderRadius: 24,
-    paddingVertical: 18,
-    paddingHorizontal: 26,
-    shadowOpacity: 0.35,
-    shadowRadius: 22,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 10,
-  },
   words: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     justifyContent: 'center',
-    columnGap: 14,
+    columnGap: 12,
     rowGap: 2,
   },
   word: { flexDirection: 'row' },
-  letter: { fontSize: 30, fontWeight: '700', letterSpacing: 0 },
-  eveningCard: { alignItems: 'center', gap: 6, borderWidth: 2 },
+  letter: { fontSize: 32, fontWeight: '600', letterSpacing: -0.2 },
+  eveningBlock: { alignItems: 'center', gap: 6 },
   eveningHeadline: {
     fontSize: 26,
-    fontWeight: '700',
-    letterSpacing: 0,
+    fontWeight: '600',
+    letterSpacing: 0.2,
     textAlign: 'center',
   },
   detail: { fontSize: 16, lineHeight: 22, textAlign: 'center' },

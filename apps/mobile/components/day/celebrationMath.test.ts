@@ -73,9 +73,9 @@ describe('morningParticles', () => {
 
   it('varies in size, with every size in range', () => {
     const sizes = particles.map((p) => p.size);
-    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(5);
-    expect(Math.max(...sizes)).toBeLessThanOrEqual(16);
-    expect(Math.max(...sizes) - Math.min(...sizes)).toBeGreaterThan(5);
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(4);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(12);
+    expect(Math.max(...sizes) - Math.min(...sizes)).toBeGreaterThan(3);
   });
 
   it('only uses palette indexes that exist, and finishes within the morning duration', () => {
@@ -106,7 +106,7 @@ describe('eveningParticles', () => {
 
   it('is slower than morning and finishes within the evening duration', () => {
     for (const p of particles) {
-      expect(p.life).toBeGreaterThanOrEqual(1600);
+      expect(p.life).toBeGreaterThanOrEqual(2000);
       expect(p.delay + p.life).toBeLessThan(DURATION.evening);
     }
   });

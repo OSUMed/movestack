@@ -10,7 +10,7 @@ export interface Origin {
 }
 
 /** Total life of each celebration, in ms. Morning is brisk; night is slow. */
-export const DURATION: Record<Tone, number> = { morning: 2200, evening: 3300 };
+export const DURATION: Record<Tone, number> = { morning: 2700, evening: 3600 };
 
 export function clamp01(x: number) {
   'worklet';
@@ -79,12 +79,12 @@ export function morningParticles(
     kind: kinds[Math.floor(rng() * kinds.length)],
     angle: (i / count) * Math.PI * 2 + (rng() - 0.5) * 0.7,
     distance: maxRadius * (0.22 + 0.78 * rng() ** 0.8),
-    size: 5 + rng() ** 2 * 11,
+    size: 4 + rng() ** 2 * 8,
     colorIndex: Math.floor(rng() * paletteSize),
-    delay: rng() * 160,
-    life: 1150 + rng() * 650,
-    spin: (rng() < 0.5 ? -1 : 1) * (2 + rng() * 5),
-    fall: maxRadius * (0.06 + rng() * 0.12),
+    delay: rng() * 220,
+    life: 1500 + rng() * 800,
+    spin: (rng() < 0.5 ? -1 : 1) * (1 + rng() * 2.5),
+    fall: maxRadius * (0.02 + rng() * 0.05),
   }));
 }
 
@@ -119,10 +119,10 @@ export function eveningParticles(
       dx: (rng() - 0.5) * spread,
       dy: (rng() - 0.35) * 170,
       rise: 70 + rng() * 230,
-      size: sparkle ? 9 + rng() * 9 : 3 + rng() * 6,
+      size: sparkle ? 7 + rng() * 6 : 2 + rng() * 5,
       colorIndex: Math.floor(rng() * paletteSize),
       delay: rng() * 750,
-      life: 1600 + rng() * 1000,
+      life: 2000 + rng() * 800,
       sway: 6 + rng() * 16,
       swayTurns: 0.6 + rng() * 1.2,
       twinkle: 6 + rng() * 10,
