@@ -98,6 +98,18 @@ export function removeFromCollection(collectionId: string, exerciseId: string) {
   );
 }
 
+/** Puts a removed membership back at its original position (Undo). */
+export function restoreToCollection(
+  collectionId: string,
+  exerciseId: string,
+  position: number,
+) {
+  return apiClient.post(`/collections/${collectionId}/exercises`, {
+    exerciseId,
+    position,
+  });
+}
+
 export function useInvalidateCollections() {
   return useInvalidate();
 }

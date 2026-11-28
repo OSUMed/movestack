@@ -1,5 +1,300 @@
-import { View } from 'react-native';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { CollectionFormSheet } from '@/components/exercises/CollectionFormSheet';
+import { ExercisePickerSheet } from '@/components/exercises/ExercisePickerSheet';
+import { QuietButton } from '@/components/quiet/Button';
+import { SwipeRow, closeOpenRow } from '@/components/quiet/SwipeRow';
+import {
+  addToCollection,
+  removeFromCollection,
+  restoreToCollection,
+  useCollection,
+  useDeleteCollection,
+  useInvalidateCollections,
+  useUpdateCollection,
+} from '@/hooks/useCollections';
+import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { confirmDestructive, showActions } from '@/lib/actions';
+import { toast } from '@/stores/toastStore';
+import {
+  layout,
+  space,
+  stroke,
+  type,
+  type QuietPalette,
+} from '@/theme/quietJoy';
 
-export default function Placeholder() {
-  return <View />;
+/**
+ * One collection: its exercises, in order. Add several at once from the
+ * library, remove one with a swipe or long press (with Undo), rename it, or
+ * delete it - deleting never touches the exercises themselves.
+ */
+export default function CollectionDetailScreen() {
+  const styles = useQuietStyles(makeStyles);
+  const { q, gutter } = useQuiet();
+  const router = useRouter();
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const { data: collection, isPending, isError } = useCollection(id);
+  const update = useUpdateCollection(id);
+  const del = useDeleteCollection();
+  const invalidate = useInvalidateCollections();
+  const [editing, setEditing] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  if (isPending || isError || !collection) {
+    return (
+      <View style={[styles.screen, styles.center]}>
+        <Stack.Screen options={{ title: '' }} />
+        {isPending ? (
+          <ActivityIndicator color={q.strongAccent} />
+        ) : (
+          <Text style={styles.muted}>Collection not found.</Text>
+        )}
+      </View>
+    );
+  }
+
+  const members = collection.exercises ?? [];
+
+  async function remove(exerciseId: string, name: string, position: number) {
+    try {
+      await removeFromCollection(collection!.id, exerciseId);
+      await invalidate();
+      toast(`Removed ${name}`, async () => {
+        await restoreToCollection(collection!.id, exerciseId, position);
+        await invalidate();
+      });
+    } catch {
+      toast('Could not remove that exercise');
+    }
+  }
+
+  async function add(ids: string[]) {
+    setBusy(true);
+    try {
+      const added = await addToCollection(collection!.id, ids);
+      await invalidate();
+      setAdding(false);
+      toast(
+        added.length === 1
+          ? 'Added 1 exercise'
+          : `Added ${added.length} exercises`,
+        async () => {
+          await Promise.all(
+            added.map((x) => removeFromCollection(collection!.id, x)),
+          );
+          await invalidate();
+        },
+      );
+    } catch {
+      await invalidate();
+      toast('Some exercises could not be added; try again');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function deleteCollection() {
+    confirmDestructive(
+      `Delete ${collection!.name}?`,
+      'The collection is removed. Its exercises stay in your library.',
+      'Delete',
+      async () => {
+        try {
+          await del.mutateAsync(collection!.id);
+          toast(`Deleted ${collection!.name}`);
+          router.back();
+        } catch {
+          toast('Could not delete that collection');
+        }
+      },
+    );
+  }
+
+  return (
+    <View style={styles.screen}>
+      <Stack.Screen
+        options={{
+          title: '',
+          headerRight: () => (
+            <QuietButton
+              label="Edit"
+              variant="text"
+              onPress={() => setEditing(true)}
+            />
+          ),
+        }}
+      />
+      <FlatList
+        data={members}
+        keyExtractor={(m) => m.exerciseId}
+        contentInsetAdjustmentBehavior="automatic"
+        onScrollBeginDrag={closeOpenRow}
+        contentContainerStyle={{
+          paddingHorizontal: gutter,
+          paddingBottom: space[8],
+        }}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <Text style={styles.title} accessibilityRole="header">
+              {collection.name}
+            </Text>
+            {collection.description ? (
+              <Text style={styles.muted}>{collection.description}</Text>
+            ) : null}
+            <View style={styles.headerRow}>
+              <Text style={styles.count}>
+                {members.length}{' '}
+                {members.length === 1 ? 'exercise' : 'exercises'}
+              </Text>
+              <QuietButton
+                label="Add exercises"
+                variant="secondary"
+                onPress={() => setAdding(true)}
+              />
+            </View>
+          </View>
+        }
+        ItemSeparatorComponent={() => <View style={styles.divider} />}
+        ListEmptyComponent={
+          <Text style={[styles.muted, styles.empty]}>
+            No exercises yet. Add some from your library.
+          </Text>
+        }
+        ListFooterComponent={
+          <View style={styles.footer}>
+            <Pressable
+              onPress={deleteCollection}
+              accessibilityRole="button"
+              style={styles.delete}
+            >
+              <Text style={[styles.deleteText, { color: q.danger }]}>
+                Delete collection
+              </Text>
+            </Pressable>
+          </View>
+        }
+        renderItem={({ item }) => (
+          <SwipeRow
+            right={[
+              {
+                label: 'Remove',
+                icon: {
+                  ios: 'folder.badge.minus',
+                  android: 'remove',
+                  web: 'remove',
+                },
+                tone: 'quiet',
+                onPress: () =>
+                  void remove(
+                    item.exerciseId,
+                    item.exercise.name,
+                    item.position,
+                  ),
+              },
+            ]}
+          >
+            <Pressable
+              onPress={() => router.push(`/exercises/${item.exerciseId}`)}
+              onLongPress={() =>
+                showActions(item.exercise.name, [
+                  {
+                    label: 'View exercise',
+                    onPress: () => router.push(`/exercises/${item.exerciseId}`),
+                  },
+                  {
+                    label: 'Remove from collection',
+                    destructive: true,
+                    onPress: () =>
+                      void remove(
+                        item.exerciseId,
+                        item.exercise.name,
+                        item.position,
+                      ),
+                  },
+                ])
+              }
+              delayLongPress={450}
+              accessibilityRole="button"
+              accessibilityHint="Opens the exercise. Long press for more."
+              style={({ pressed }) => [
+                styles.row,
+                pressed && { backgroundColor: q.surface },
+              ]}
+            >
+              <Text style={styles.name} numberOfLines={2}>
+                {item.exercise.name}
+              </Text>
+            </Pressable>
+          </SwipeRow>
+        )}
+      />
+
+      <CollectionFormSheet
+        visible={editing}
+        initial={{ name: collection.name, description: collection.description }}
+        saving={update.isPending}
+        onClose={() => setEditing(false)}
+        onSave={async (input) => {
+          try {
+            await update.mutateAsync(input);
+            setEditing(false);
+          } catch {
+            toast('Could not save that collection');
+          }
+        }}
+      />
+      <ExercisePickerSheet
+        visible={adding}
+        title={`Add to ${collection.name}`}
+        presentIds={members.map((m) => m.exerciseId)}
+        addLabel={(n) => (n === 0 ? 'Add exercises' : `Add ${n}`)}
+        saving={busy}
+        onAdd={(ids) => void add(ids)}
+        onClose={() => setAdding(false)}
+      />
+    </View>
+  );
 }
+
+const makeStyles = (q: QuietPalette) =>
+  StyleSheet.create({
+    screen: { flex: 1, backgroundColor: q.background },
+    center: { alignItems: 'center', justifyContent: 'center' },
+    header: { gap: space[2], paddingTop: space[4], paddingBottom: space[4] },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: space[3],
+    },
+    title: { ...type('page'), color: q.text },
+    muted: { ...type('body'), color: q.secondary },
+    count: { ...type('meta'), color: q.secondary },
+    empty: { paddingVertical: space[6] },
+    divider: { height: stroke.divider, backgroundColor: q.divider },
+    row: {
+      minHeight: layout.rowMinHeight,
+      justifyContent: 'center',
+      paddingVertical: layout.rowVerticalPadding,
+      backgroundColor: q.background,
+    },
+    name: { ...type('title'), color: q.text },
+    footer: {
+      marginTop: space[8],
+      borderTopWidth: stroke.divider,
+      borderTopColor: q.divider,
+      paddingTop: space[4],
+    },
+    delete: { minHeight: 44, justifyContent: 'center' },
+    deleteText: { ...type('button') },
+  });

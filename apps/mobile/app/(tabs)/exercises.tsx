@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BulkEditView } from '@/components/exercises/BulkEditView';
+import { CollectionsView } from '@/components/exercises/CollectionsView';
 import { LibraryView } from '@/components/exercises/LibraryView';
 import { QuietButton } from '@/components/quiet/Button';
 import { Segmented } from '@/components/quiet/Segmented';
@@ -59,7 +60,9 @@ export default function ExercisesScreen() {
       <View style={[styles.body, segment !== 'edit' && styles.hidden]}>
         <BulkEditView />
       </View>
-      <View style={[styles.body, segment !== 'collections' && styles.hidden]} />
+      <View style={[styles.body, segment !== 'collections' && styles.hidden]}>
+        <CollectionsView />
+      </View>
     </View>
   );
 }
