@@ -1,0 +1,32 @@
+import { create } from 'zustand';
+import {
+  DEFAULT_ANALYTICS_SORT,
+  type AnalyticsDays,
+  type PaceFilter,
+} from '@/lib/library';
+
+/**
+ * Analytics' working context - period, search, filters, sort - kept outside
+ * the screen so it is exactly as you left it after opening an exercise or
+ * switching tabs. In memory only; a fresh launch starts at the defaults
+ * (14 days, everything, most attention first).
+ */
+interface AnalyticsState {
+  days: AnalyticsDays;
+  includeSleeping: boolean;
+  pace: PaceFilter;
+  sort: string;
+  search: string;
+  collectionId: string | null;
+  set: (patch: Partial<Omit<AnalyticsState, 'set'>>) => void;
+}
+
+export const useAnalyticsStore = create<AnalyticsState>((set) => ({
+  days: 14,
+  includeSleeping: false,
+  pace: 'all',
+  sort: DEFAULT_ANALYTICS_SORT,
+  search: '',
+  collectionId: null,
+  set: (patch) => set(patch),
+}));

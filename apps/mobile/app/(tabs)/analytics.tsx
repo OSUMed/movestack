@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QuietButton } from '@/components/quiet/Button';
+import { AnimatedBar } from '@/components/quiet/AnimatedBar';
 import { MenuButton } from '@/components/quiet/MenuButton';
 import { PillRow } from '@/components/quiet/PillRow';
 import { Segmented } from '@/components/quiet/Segmented';
@@ -21,20 +22,20 @@ import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { showActions } from '@/lib/actions';
 import {
   ANALYTICS_PERIODS,
-  ANALYTICS_SORTS,
+  ANALYTICS_SORT_OPTIONS,
   COLLECTION_WEEKLY_TARGET,
-  withCollectionTarget,
-  PACE_LABEL,
   collectionsIn,
+  comparisonText,
   filterAnalytics,
-  nextSort,
   sortAnalytics,
+  withCollectionFallback,
   type AnalyticsCollection,
   type AnalyticsDays,
   type AnalyticsExercise,
-  type AnalyticsSortKey,
+  type AnalyticsPace,
   type PaceFilter,
 } from '@/lib/library';
+import { useAnalyticsStore } from '@/stores/analyticsStore';
 import {
   layout,
   radius,
@@ -50,36 +51,30 @@ const PERIODS = ANALYTICS_PERIODS.map((d) => ({
 }));
 const PACE_FILTERS: { value: PaceFilter; label: string }[] = [
   { value: 'all', label: 'All exercises' },
-  { value: 'good', label: 'Good pace' },
+  { value: 'good', label: 'On track' },
   { value: 'behind', label: 'Behind' },
 ];
-
-/** "+6", "−2", "0" */
-const signed = (n: number) =>
-  n > 0 ? `+${Math.round(n)}` : n < 0 ? `−${Math.abs(Math.round(n))}` : '0';
+const PACE_WORD: Record<AnalyticsPace, string> = {
+  good: 'On track',
+  behind: 'Behind',
+  no_target: 'No target',
+};
 
 /**
- * Analytics: what you're keeping up with over a rolling 7, 14 or 28 days.
- * Collections first, each as one bar for its goal fulfillment and its
- * change from the window before; then every exercise, with days practiced
- * against expected and the change. All numbers come from the API; filtering
- * and sorting are the web table's rules, shared from apps/web/src/lib.
- * See docs/design/analytics-approach.md.
+ * Analytics: how well you're keeping up over a rolling 7, 14 or 28 days.
+ * Collections first, each as one bar for its goal fulfillment and how that
+ * changed from the window before; then every exercise by how many practice
+ * days it got against how many it needed. The numbers come from the API
+ * (equal-weight collections, each exercise capped at 100%); filtering and
+ * sorting are shared with the web in apps/web/src/lib/analyticsTable.
+ * Informational, so rows open the exercise and nothing swipes.
  */
 export default function AnalyticsScreen() {
   const styles = useQuietStyles(makeStyles);
   const { q, gutter } = useQuiet();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const [days, setDays] = useState<AnalyticsDays>(14);
-  const [includeSleeping, setIncludeSleeping] = useState(false);
-  const [pace, setPace] = useState<PaceFilter>('all');
-  const [sort, setSort] = useState<{ key: AnalyticsSortKey; asc: boolean }>({
-    key: 'shortfall',
-    asc: false,
-  });
-  const [search, setSearch] = useState('');
-  const [collectionId, setCollectionId] = useState<string | null>(null);
+  const s = useAnalyticsStore();
   const {
     data: raw,
     isPending,
@@ -87,28 +82,29 @@ export default function AnalyticsScreen() {
     failureCount,
     refetch,
     isRefetching,
-  } = useAnalytics(days, includeSleeping);
-  const exercises = useExercises(undefined, 'all');
+  } = useAnalytics(s.days, s.includeSleeping);
+  const library = useExercises(undefined, 'all');
 
   const memberships = useMemo(
     () =>
       new Map(
-        (exercises.data ?? []).map((e) => [
+        (library.data ?? []).map((e) => [
           e.id,
           (e.collectionExercises ?? []).map((c) => c.collection),
         ]),
       ),
-    [exercises.data],
+    [library.data],
   );
-  const collections = useMemo(
-    () => collectionsIn(exercises.data),
-    [exercises.data],
+  const filterCollections = useMemo(
+    () => collectionsIn(library.data),
+    [library.data],
   );
-  // For now, every collection aims for five practices a week.
+  // Every collection, however it is named. One the API couldn't score (none of
+  // its exercises has a target) falls back to a default of five practices a week.
   const data = useMemo(
     () =>
       raw
-        ? withCollectionTarget(
+        ? withCollectionFallback(
             raw,
             COLLECTION_WEEKLY_TARGET,
             (id) => memberships.get(id) ?? [],
@@ -116,50 +112,51 @@ export default function AnalyticsScreen() {
         : undefined,
     [raw, memberships],
   );
+  const sortOption =
+    ANALYTICS_SORT_OPTIONS.find((o) => o.id === s.sort) ??
+    ANALYTICS_SORT_OPTIONS[0];
   const rows = useMemo(
     () =>
       sortAnalytics(
         filterAnalytics(
           data?.exercises ?? [],
-          { search, collectionId, pace },
+          { search: s.search, collectionId: s.collectionId, pace: s.pace },
           (id) => memberships.get(id) ?? [],
         ),
-        sort.key,
-        sort.asc,
+        sortOption.key,
+        sortOption.asc,
       ),
-    [data, search, collectionId, pace, sort, memberships],
+    [data, s.search, s.collectionId, s.pace, sortOption, memberships],
   );
-  const collectionCards = [...(data?.collections ?? [])].sort((a, b) =>
+  const collections = [...(data?.collections ?? [])].sort((a, b) =>
     a.name.localeCompare(b.name),
   );
 
   function openFilter() {
     showActions('Show', [
       ...PACE_FILTERS.map((f) => ({
-        label: f.value === pace ? `${f.label}  ✓` : f.label,
-        onPress: () => setPace(f.value),
+        label: f.value === s.pace ? `${f.label}  ✓` : f.label,
+        onPress: () => s.set({ pace: f.value }),
       })),
       {
-        label: includeSleeping
+        label: s.includeSleeping
           ? 'Hide sleeping exercises'
           : 'Include sleeping exercises',
-        onPress: () => setIncludeSleeping((v) => !v),
+        onPress: () => s.set({ includeSleeping: !s.includeSleeping }),
       },
     ]);
   }
-
   function openSort() {
     showActions(
       'Sort by',
-      ANALYTICS_SORTS.map((o) => ({
-        label:
-          o.value === sort.key
-            ? `${o.label}  ${sort.asc ? '↑' : '↓'}`
-            : o.label,
-        onPress: () => setSort(nextSort(sort, o.value)),
+      ANALYTICS_SORT_OPTIONS.map((o) => ({
+        label: o.id === sortOption.id ? `${o.label}  ✓` : o.label,
+        onPress: () => s.set({ sort: o.id }),
       })),
     );
   }
+
+  const filtered = s.pace !== 'all' || s.includeSleeping;
 
   const header = (
     <View style={styles.header}>
@@ -169,58 +166,28 @@ export default function AnalyticsScreen() {
         </Text>
         <MenuButton />
       </View>
-      <Text style={styles.subtitle}>
-        {"What you're keeping up with, and what needs attention."}
-      </Text>
       <Segmented
         options={PERIODS}
-        value={String(days)}
-        onChange={(v) => setDays(Number(v) as AnalyticsDays)}
+        value={String(s.days)}
+        onChange={(v) => s.set({ days: Number(v) as AnalyticsDays })}
       />
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Collections</Text>
-        <Text style={styles.note}>
-          Each collection aims for {COLLECTION_WEEKLY_TARGET} practices a week.
-        </Text>
-        {collectionCards.length === 0 ? (
+        {collections.length === 0 ? (
           <Text style={styles.muted}>No collections yet.</Text>
         ) : (
-          collectionCards.map((c) => (
-            <CollectionRow key={c.id} c={c} days={days} />
+          collections.map((c) => (
+            <CollectionSummary key={c.id} c={c} days={s.days} />
           ))
         )}
       </View>
 
+      <View style={styles.rule} />
+
       <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Exercises</Text>
-        <TextInput
-          style={styles.search}
-          value={search}
-          onChangeText={setSearch}
-          placeholder="Search exercises"
-          placeholderTextColor={q.secondary}
-          autoCapitalize="none"
-          autoCorrect={false}
-          clearButtonMode="while-editing"
-          accessibilityLabel="Search exercises"
-        />
-        {collections.length > 0 && (
-          <View style={styles.pills}>
-            <PillRow
-              options={[
-                { value: '__all__', label: 'All' },
-                ...collections.map((c) => ({ value: c.id, label: c.name })),
-              ]}
-              value={collectionId ?? '__all__'}
-              onChange={(v) => setCollectionId(v === '__all__' ? null : v)}
-            />
-          </View>
-        )}
-        <View style={styles.toolbar}>
-          <Text style={styles.count}>
-            {rows.length} {rows.length === 1 ? 'exercise' : 'exercises'}
-          </Text>
+        <View style={styles.exercisesHead}>
+          <Text style={styles.sectionTitle}>Exercises</Text>
           <View style={styles.tools}>
             <Pressable
               onPress={openFilter}
@@ -228,25 +195,56 @@ export default function AnalyticsScreen() {
               style={styles.tool}
             >
               <Text
-                style={[
-                  styles.toolText,
-                  (pace !== 'all' || includeSleeping) && {
-                    color: q.strongAccent,
-                  },
-                ]}
+                style={[styles.toolText, filtered && { color: q.strongAccent }]}
               >
                 Filter
               </Text>
             </Pressable>
+            <Text style={styles.toolText}>·</Text>
             <Pressable
               onPress={openSort}
               accessibilityRole="button"
               style={styles.tool}
             >
-              <Text style={styles.toolText}>Sort</Text>
+              <Text
+                style={[
+                  styles.toolText,
+                  sortOption.id !== 'attention' && { color: q.strongAccent },
+                ]}
+              >
+                Sort
+              </Text>
             </Pressable>
           </View>
         </View>
+        <Text style={styles.note}>
+          Practice days: days with at least one practice, against the days the
+          frequency calls for.
+        </Text>
+        <TextInput
+          style={styles.search}
+          value={s.search}
+          onChangeText={(search) => s.set({ search })}
+          placeholder="Search exercises"
+          placeholderTextColor={q.secondary}
+          autoCapitalize="none"
+          autoCorrect={false}
+          clearButtonMode="while-editing"
+          accessibilityLabel="Search exercises"
+        />
+        {filterCollections.length > 0 && (
+          <PillRow
+            options={[
+              { value: '__all__', label: 'All' },
+              ...filterCollections.map((c) => ({ value: c.id, label: c.name })),
+            ]}
+            value={s.collectionId ?? '__all__'}
+            onChange={(v) =>
+              s.set({ collectionId: v === '__all__' ? null : v })
+            }
+            accessibilityLabel="Filter by collection"
+          />
+        )}
       </View>
     </View>
   );
@@ -298,7 +296,7 @@ export default function AnalyticsScreen() {
         }
         ItemSeparatorComponent={() => <View style={styles.divider} />}
         ListEmptyComponent={
-          <Text style={[styles.muted, styles.empty]}>Nothing matches.</Text>
+          <Text style={[styles.muted, styles.empty]}>No exercises match.</Text>
         }
         renderItem={({ item }) => (
           <ExerciseRow
@@ -311,50 +309,63 @@ export default function AnalyticsScreen() {
   );
 }
 
-/** One collection: its goal fulfillment as a bar, and the change. */
-function CollectionRow({ c, days }: { c: AnalyticsCollection; days: number }) {
+const plural = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
+
+/** One collection: its fulfillment, an 8dp bar, and the change in words. */
+function CollectionSummary({
+  c,
+  days,
+}: {
+  c: AnalyticsCollection;
+  days: number;
+}) {
   const styles = useQuietStyles(makeStyles);
+  const scored = c.score != null;
+  const compare = comparisonText(c.deltaPp, days);
+  const count = plural(c.exerciseCount, 'exercise', 'exercises');
+  const lines = [
+    c.usesDefaultTarget
+      ? `Default target: ${COLLECTION_WEEKLY_TARGET} practices a week`
+      : null,
+    scored ? compare : null,
+    !scored
+      ? c.exerciseCount === 0
+        ? 'No exercises yet'
+        : 'No exercises with a target yet'
+      : null,
+  ].filter(Boolean) as string[];
+  const value = !scored
+    ? '—'
+    : c.usesDefaultTarget && c.target != null
+      ? `${c.practices} of ${c.target}`
+      : `${Math.round(c.score!)}%`;
   return (
     <View
       style={styles.collection}
       accessible
-      accessibilityLabel={`${c.name}: ${
-        c.score == null
-          ? 'no target'
-          : c.target != null
+      accessibilityLabel={`${c.name}. ${
+        scored
+          ? c.usesDefaultTarget
             ? `${c.practices} of ${c.target} practices`
-            : `${Math.round(c.score)} percent of goals`
-      }${c.deltaPp != null ? `, ${signed(c.deltaPp)} points versus the previous ${days} days` : ''}`}
+            : `${Math.round(c.score!)} percent of goals met`
+          : 'No target'
+      }. ${lines.join('. ')}. ${count}.`}
     >
       <View style={styles.collectionTop}>
         <Text style={styles.name} numberOfLines={1}>
           {c.name}
         </Text>
-        <Text style={styles.value}>
-          {c.target != null
-            ? `${c.practices} of ${c.target}`
-            : c.score == null
-              ? 'No target'
-              : `${Math.round(c.score)}%`}
-        </Text>
+        <Text style={styles.value}>{value}</Text>
       </View>
-      <View style={styles.bar}>
-        <View
-          style={[styles.fill, { width: `${Math.min(100, c.score ?? 0)}%` }]}
-        />
-      </View>
-      <Text style={styles.meta}>
-        {c.deltaPp == null
-          ? `${c.exerciseCount} ${c.exerciseCount === 1 ? 'exercise' : 'exercises'}`
-          : `${signed(c.deltaPp)} pp vs previous ${days} days · ${c.exerciseCount} ${
-              c.exerciseCount === 1 ? 'exercise' : 'exercises'
-            }`}
-      </Text>
+      <AnimatedBar percent={c.score ?? 0} />
+      <Text style={styles.meta}>{[...lines, count].join(' · ')}</Text>
     </View>
   );
 }
 
-/** One exercise: days practiced against expected, pace, and the change. */
+/** One exercise: its name, practice days against what's needed, pace and a
+ * small bar. A new exercise shows no change; a no-target one stays neutral. */
 function ExerciseRow({
   e,
   onPress,
@@ -364,18 +375,27 @@ function ExerciseRow({
 }) {
   const styles = useQuietStyles(makeStyles);
   const { q } = useQuiet();
-  const line =
-    e.pace === 'no_target'
-      ? `${e.current} ${e.current === 1 ? 'day' : 'days'} · No target`
-      : `${e.current} of ${e.expected} days · ${PACE_LABEL[e.pace]}`;
-  const change = e.insufficientHistory ? 'New' : signed(e.delta);
+  const noTarget = e.pace === 'no_target';
+  const days =
+    noTarget || e.expected <= 0
+      ? plural(e.current, 'practice day', 'practice days')
+      : `${e.current} of ${e.expected} practice days`;
+  const change = e.insufficientHistory
+    ? 'New'
+    : e.delta === 0
+      ? null
+      : `${e.delta > 0 ? 'Up' : 'Down'} ${Math.abs(e.delta)} from before`;
+  const meta = [days, change].filter(Boolean).join(' · ');
+  const percent =
+    !noTarget && e.expected > 0
+      ? Math.min(100, (e.current / e.expected) * 100)
+      : 0;
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${e.name}. ${line}. ${
-        e.insufficientHistory ? 'New exercise' : `Change ${change} days`
-      }`}
+      accessibilityLabel={`${e.name}. ${meta}. ${PACE_WORD[e.pace]}.`}
+      accessibilityHint="Opens the exercise"
       style={({ pressed }) => [
         styles.row,
         pressed && { backgroundColor: q.surface },
@@ -386,13 +406,16 @@ function ExerciseRow({
           {e.name}
           {e.sleeping ? <Text style={styles.meta}> Sleeping</Text> : null}
         </Text>
-        <Text style={styles.meta}>{line}</Text>
+        <Text style={styles.meta}>{meta}</Text>
       </View>
-      <Text
-        style={[styles.change, e.pace === 'good' && { color: q.strongAccent }]}
-      >
-        {change}
-      </Text>
+      <View style={styles.rowEnd}>
+        <Text
+          style={[styles.pace, e.pace === 'good' && { color: q.strongAccent }]}
+        >
+          {PACE_WORD[e.pace]}
+        </Text>
+        {!noTarget && <AnimatedBar percent={percent} height={6} />}
+      </View>
     </Pressable>
   );
 }
@@ -413,31 +436,35 @@ const makeStyles = (q: QuietPalette) =>
       justifyContent: 'space-between',
     },
     title: { ...type('page'), color: q.text },
-    subtitle: { ...type('body'), color: q.secondary, marginTop: -space[2] },
-    section: { marginTop: space[4], gap: space[3] },
+    section: { gap: space[3] },
     sectionTitle: { ...type('section'), color: q.text },
     muted: { ...type('body'), color: q.secondary },
-    note: { ...type('meta'), color: q.secondary, marginTop: -space[2] },
+    note: { ...type('meta'), color: q.secondary },
     empty: { paddingVertical: space[6] },
-    collection: {
-      gap: space[2],
-      paddingVertical: space[3],
-      borderBottomWidth: stroke.divider,
-      borderBottomColor: q.divider,
-    },
+    collection: { gap: space[2], paddingVertical: space[2] },
     collectionTop: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       columnGap: space[3],
     },
-    value: { ...type('label'), color: q.text },
-    bar: {
-      height: 8,
-      borderRadius: 4,
-      backgroundColor: q.accentSoft,
-      overflow: 'hidden',
+    value: { ...type('title'), color: q.text, fontVariant: ['tabular-nums'] },
+    rule: {
+      height: stroke.divider,
+      backgroundColor: q.divider,
+      marginTop: space[2],
     },
-    fill: { height: 8, backgroundColor: q.strongAccent },
+    exercisesHead: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    tools: { flexDirection: 'row', alignItems: 'center' },
+    tool: {
+      minHeight: layout.hitTarget,
+      justifyContent: 'center',
+      paddingHorizontal: space[2],
+    },
+    toolText: { ...type('label'), color: q.secondary },
     search: {
       minHeight: 44,
       borderRadius: radius.field,
@@ -446,34 +473,17 @@ const makeStyles = (q: QuietPalette) =>
       ...type('body'),
       color: q.text,
     },
-    pills: {},
-    toolbar: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    count: { ...type('meta'), color: q.secondary },
-    tools: { flexDirection: 'row', columnGap: space[1] },
-    tool: {
-      minHeight: layout.hitTarget,
-      justifyContent: 'center',
-      paddingHorizontal: space[2],
-    },
-    toolText: { ...type('label'), color: q.secondary },
     divider: { height: stroke.divider, backgroundColor: q.divider },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      columnGap: space[3],
+      columnGap: space[4],
       minHeight: layout.rowMinHeight,
       paddingVertical: layout.rowVerticalPadding,
     },
     rowText: { flex: 1, gap: layout.rowGap },
-    name: { ...type('title'), color: q.text },
+    rowEnd: { width: 104, gap: space[2], alignItems: 'flex-end' },
+    pace: { ...type('meta'), fontSize: 13, color: q.secondary },
+    name: { ...type('title'), color: q.text, flexShrink: 1 },
     meta: { ...type('meta'), color: q.secondary },
-    change: {
-      ...type('label'),
-      color: q.secondary,
-      fontVariant: ['tabular-nums'],
-    },
   });

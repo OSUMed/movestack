@@ -3,8 +3,11 @@ import {
   filterAnalytics,
   nextSort,
   sortAnalytics,
-  withCollectionTarget,
+  ANALYTICS_SORT_OPTIONS,
+  comparisonText,
+  withCollectionFallback,
   type AnalyticsExercise,
+  type AnalyticsResponse,
 } from './analyticsTable';
 
 const row = (
@@ -100,50 +103,100 @@ describe('analytics table', () => {
   });
 });
 
-describe('collection target', () => {
-  it('gives every collection 5 practices a week, scaled to the window', () => {
-    const res = withCollectionTarget(
+describe('sort options', () => {
+  const attention = ANALYTICS_SORT_OPTIONS.find((o) => o.id === 'attention')!;
+  const rows = [
+    row('a', 'A', { expected: 6, current: 6, priority: 1 }),
+    row('b', 'B', { expected: 6, current: 1, priority: 2 }),
+    row('c', 'C', { expected: 6, current: 1, priority: 5 }),
+  ];
+
+  it('the default lists the biggest shortfall first, ties to higher priority', () => {
+    const sorted = sortAnalytics(rows, attention.key, attention.asc);
+    expect(sorted.map((r) => r.exerciseId)).toEqual(['c', 'b', 'a']);
+  });
+
+  it('every option has a unique id', () => {
+    const ids = ANALYTICS_SORT_OPTIONS.map((o) => o.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
+describe('collection fallback', () => {
+  const base = (over: Partial<AnalyticsExercise>[]): AnalyticsResponse => ({
+    days: 14 as const,
+    exercises: over.map((o, i) =>
+      row(`e${i}`, `E${i}`, { pace: 'no_target', goalFulfillment: null, ...o }),
+    ),
+    collections: [
       {
-        days: 14,
-        exercises: [
-          row('a', 'A', { current: 4, previous: 2 }),
-          row('b', 'B', { current: 3, previous: 1 }),
-          row('c', 'C', { current: 12, previous: 9 }),
-        ],
-        collections: [
-          {
-            id: 'hips',
-            name: 'Hips',
-            exerciseCount: 2,
-            score: null,
-            previousScore: null,
-            deltaPp: null,
-          },
-          {
-            id: 'core',
-            name: 'Core',
-            exerciseCount: 1,
-            score: null,
-            previousScore: null,
-            deltaPp: null,
-          },
-        ],
+        id: 'c',
+        name: 'C',
+        exerciseCount: over.length,
+        score: null,
+        previousScore: null,
+        deltaPp: null,
       },
+    ],
+  });
+
+  it('scores a collection with no targets against 5 practices a week, scaled', () => {
+    const res = withCollectionFallback(
+      base([
+        { current: 4, previous: 2 },
+        { current: 3, previous: 1 },
+      ]),
       5,
-      (id) => (id === 'c' ? [{ id: 'core' }] : [{ id: 'hips' }]),
+      () => [{ id: 'c' }],
     );
-    const [hips, core] = res.collections;
-    // 7 of 10 practices over 14 days; 3 of 10 before.
-    expect(hips).toMatchObject({
+    expect(res.collections[0]).toMatchObject({
       practices: 7,
       target: 10,
       score: 70,
       previousScore: 30,
       deltaPp: 40,
+      usesDefaultTarget: true,
     });
-    // Capped at 100%.
-    expect(core.score).toBe(100);
-    // Exercises keep their own numbers.
-    expect(res.exercises[0].expected).toBe(6);
+  });
+
+  it('never replaces a score the API already computed', () => {
+    const scored = base([{ current: 4 }]);
+    scored.collections[0] = {
+      ...scored.collections[0],
+      score: 83,
+      previousScore: 80,
+      deltaPp: 3,
+    };
+    const res = withCollectionFallback(scored, 5, () => [{ id: 'c' }]);
+    expect(res.collections[0]).toEqual(scored.collections[0]);
+  });
+
+  it('shows no change when a member is new, and ignores empty collections', () => {
+    const res = withCollectionFallback(
+      base([{ current: 4, previous: 2, insufficientHistory: true }]),
+      5,
+      () => [{ id: 'c' }],
+    );
+    expect(res.collections[0].deltaPp).toBeNull();
+    expect(res.collections[0].score).toBe(40);
+    const empty = withCollectionFallback(base([{ current: 4 }]), 5, () => []);
+    expect(empty.collections[0].score).toBeNull();
+  });
+
+  it('caps at 100%', () => {
+    const res = withCollectionFallback(base([{ current: 20 }]), 5, () => [
+      { id: 'c' },
+    ]);
+    expect(res.collections[0].score).toBe(100);
+  });
+});
+
+describe('comparison wording', () => {
+  it('is readable, and silent when there is nothing to compare', () => {
+    expect(comparisonText(6.4, 14)).toBe('+6 points vs previous 14 days');
+    expect(comparisonText(-4, 7)).toBe('\u22124 points vs previous 7 days');
+    expect(comparisonText(1, 28)).toBe('+1 point vs previous 28 days');
+    expect(comparisonText(0.2, 14)).toBe('Same as previous 14 days');
+    expect(comparisonText(null, 14)).toBeNull();
   });
 });
