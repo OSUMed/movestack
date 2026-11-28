@@ -99,6 +99,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="focus"
         options={{
+          headerShown: false,
           title: 'Focus',
           tabBarIcon: ({ color }) => (
             <SymbolView
