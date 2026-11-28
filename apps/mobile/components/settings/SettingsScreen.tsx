@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { HealthStatus } from '@/components/HealthStatus';
 import { CelebrationStyles } from '@/components/settings/CelebrationStyles';
 import { NavigationSettings } from '@/components/settings/NavigationSettings';
+import { StarterLibrarySettings } from '@/components/settings/StarterLibrarySettings';
 import { ThemeGallery } from '@/components/settings/ThemeGallery';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { DEFAULT_API_URL, LOCAL_API_URL } from '@/lib/config';
@@ -63,7 +64,9 @@ export function SettingsScreen() {
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
     >
-      <Text style={styles.sectionLabel}>APPEARANCE</Text>
+      <StarterLibrarySettings />
+
+      <Text style={[styles.sectionLabel, styles.spaced]}>APPEARANCE</Text>
       <View style={styles.segmented}>
         {MODES.map((option) => {
           const active = option.value === mode;
