@@ -18,14 +18,14 @@ import { type } from '@/theme/quietJoy';
 export function PracticeCalendar() {
   const { q, gutter } = useQuiet();
   const today = localToday();
-  const [month, setMonth] = useState(today.slice(0, 7) + '-01');
+  const currentStart = shiftDate(mondayOf(today), -14);
+  const [start, setStart] = useState(currentStart);
   const [selected, setSelected] = useState(today);
   const user = useAuthStore((s) => s.session?.user.id);
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const library = useExercises(undefined, 'all');
-  const start = mondayOf(month);
   const queries = useQueries({
-    queries: Array.from({ length: 6 }, (_, i) => {
+    queries: Array.from({ length: 3 }, (_, i) => {
       const week = shiftDate(start, i * 7);
       return {
         queryKey: ['practice', 'week', user, week, timezone],
@@ -40,12 +40,25 @@ export function PracticeCalendar() {
   });
   const logs = queries.flatMap((query) => query.data ?? []);
   function move(delta: number) {
-    const date = new Date(month + 'T12:00:00Z');
-    date.setUTCMonth(date.getUTCMonth() + delta);
-    setMonth(date.toISOString().slice(0, 10));
+    const next = shiftDate(start, delta * 21);
+    setStart(next);
+    const offset = Math.round(
+      (new Date(selected + 'T12:00:00Z').getTime() -
+        new Date(start + 'T12:00:00Z').getTime()) /
+        86400000,
+    );
+    const nextSelected = shiftDate(next, Math.max(0, Math.min(20, offset)));
+    setSelected(nextSelected > today ? today : nextSelected);
   }
   return (
-    <ScrollView contentContainerStyle={{ padding: gutter, gap: 16 }}>
+    <ScrollView
+      contentContainerStyle={{
+        paddingHorizontal: gutter,
+        paddingTop: 12,
+        paddingBottom: 24,
+        gap: 8,
+      }}
+    >
       <View
         style={{
           flexDirection: 'row',
@@ -55,26 +68,27 @@ export function PracticeCalendar() {
       >
         <QuietButton
           label="‹"
-          accessibilityLabel="Previous month"
+          accessibilityLabel="Previous three weeks"
           variant="text"
           onPress={() => move(-1)}
         />
         <Text style={[type('label'), { color: q.text }]}>
-          {dateLabel(month, { month: 'long', year: 'numeric' })}
+          {dateLabel(start, { month: 'short', day: 'numeric' })} –{' '}
+          {dateLabel(shiftDate(start, 20))}
         </Text>
         <QuietButton
           label="›"
-          accessibilityLabel="Next month"
+          accessibilityLabel="Next three weeks"
           variant="text"
-          disabled={month.slice(0, 7) >= today.slice(0, 7)}
+          disabled={start >= currentStart}
           onPress={() => move(1)}
         />
       </View>
       <QuietButton
-        label="Current month"
+        label="Back to today"
         variant="text"
         onPress={() => {
-          setMonth(today.slice(0, 7) + '-01');
+          setStart(currentStart);
           setSelected(today);
         }}
       />
@@ -91,7 +105,7 @@ export function PracticeCalendar() {
           </Text>
         ))}
       </View>
-      {Array.from({ length: 6 }, (_, row) => (
+      {Array.from({ length: 3 }, (_, row) => (
         <View key={row} style={{ flexDirection: 'row' }}>
           {Array.from({ length: 7 }, (_, col) => {
             const date = shiftDate(start, row * 7 + col);
@@ -105,7 +119,7 @@ export function PracticeCalendar() {
                 accessibilityState={{ selected: selected === date }}
                 style={{
                   flex: 1,
-                  minHeight: 48,
+                  minHeight: 44,
                   alignItems: 'center',
                   justifyContent: 'center',
                   borderRadius: 8,
@@ -119,10 +133,7 @@ export function PracticeCalendar() {
                   style={[
                     type('body'),
                     {
-                      color:
-                        date.slice(0, 7) === month.slice(0, 7)
-                          ? q.text
-                          : q.muted,
+                      color: date <= today ? q.text : q.muted,
                     },
                   ]}
                 >
