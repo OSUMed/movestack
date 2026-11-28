@@ -1,7 +1,7 @@
-// Pure helpers for the day celebrations: easing, the confetti physics, and
-// the generators that scatter pieces. No React Native imports, so they are
-// unit-testable. The functions the animation calls every frame are
-// worklets, because they run on the UI thread.
+// Pure helpers for the day celebrations: easing, the falling-piece physics,
+// the seasonal styles, and the generators that scatter pieces. No React
+// Native imports, so they are unit-testable. The functions the animation
+// calls every frame are worklets, because they run on the UI thread.
 
 export type Tone = 'morning' | 'evening';
 export interface Origin {
@@ -38,10 +38,159 @@ export function easeOutSoft(p: number) {
   return 1 + c3 * (p - 1) ** 3 + c1 * (p - 1) ** 2;
 }
 
-type Rng = () => number;
+// ---------------------------------------------------------------------------
+// Styles: what falls. Every style keeps a little confetti in the mix, so it
+// still reads as a celebration, and adds its own shapes and movement.
+
+export type Season = 'autumn' | 'winter' | 'spring' | 'summer';
+/** What the user picks: a fixed style, or the current season. */
+export type StyleChoice = 'auto' | 'confetti' | Season;
+/** What actually falls on a given day. */
+export type StyleId = 'confetti' | Season;
+
+/** Northern-hemisphere seasons by calendar month. */
+export function seasonFor(date: Date): Season {
+  const month = date.getMonth();
+  if (month === 11 || month <= 1) return 'winter';
+  if (month <= 4) return 'spring';
+  if (month <= 7) return 'summer';
+  return 'autumn';
+}
+
+export function resolveStyle(choice: StyleChoice, now: Date): StyleId {
+  return choice === 'auto' ? seasonFor(now) : choice;
+}
 
 export type PieceShape =
-  'dot' | 'rect' | 'streamer' | 'diamond' | 'sparkle' | 'petal';
+  | 'dot'
+  | 'rect'
+  | 'streamer'
+  | 'diamond'
+  | 'sparkle'
+  | 'petal'
+  | 'leaf'
+  | 'maple'
+  | 'snowflake'
+  | 'blossom';
+
+type ShapeTable = [PieceShape, number][];
+
+interface StyleSpec {
+  morning: ShapeTable;
+  evening: ShapeTable;
+  /** Multiplies fall speed: snow hangs in the air, confetti drops. */
+  speed: number;
+  /** Multiplies side-to-side sway: leaves and flakes wander. */
+  sway: number;
+  scale: number;
+}
+
+const STYLES: Record<StyleId, StyleSpec> = {
+  confetti: {
+    morning: [
+      ['rect', 0.3],
+      ['dot', 0.22],
+      ['streamer', 0.22],
+      ['diamond', 0.14],
+      ['sparkle', 0.12],
+    ],
+    evening: [
+      ['petal', 0.36],
+      ['dot', 0.34],
+      ['sparkle', 0.3],
+    ],
+    speed: 1,
+    sway: 1,
+    scale: 1,
+  },
+  autumn: {
+    morning: [
+      ['maple', 0.26],
+      ['leaf', 0.26],
+      ['rect', 0.16],
+      ['dot', 0.12],
+      ['streamer', 0.12],
+      ['diamond', 0.08],
+    ],
+    evening: [
+      ['leaf', 0.4],
+      ['maple', 0.3],
+      ['petal', 0.15],
+      ['dot', 0.15],
+    ],
+    speed: 0.8,
+    sway: 1.5,
+    scale: 1.1,
+  },
+  winter: {
+    morning: [
+      ['snowflake', 0.4],
+      ['dot', 0.3],
+      ['sparkle', 0.14],
+      ['rect', 0.1],
+      ['streamer', 0.06],
+    ],
+    evening: [
+      ['snowflake', 0.45],
+      ['dot', 0.4],
+      ['sparkle', 0.15],
+    ],
+    speed: 0.6,
+    sway: 1.3,
+    scale: 1,
+  },
+  spring: {
+    morning: [
+      ['blossom', 0.3],
+      ['petal', 0.26],
+      ['rect', 0.14],
+      ['dot', 0.14],
+      ['streamer', 0.1],
+      ['sparkle', 0.06],
+    ],
+    evening: [
+      ['blossom', 0.35],
+      ['petal', 0.4],
+      ['dot', 0.15],
+      ['sparkle', 0.1],
+    ],
+    speed: 0.75,
+    sway: 1.4,
+    scale: 1,
+  },
+  summer: {
+    morning: [
+      ['sparkle', 0.3],
+      ['dot', 0.26],
+      ['rect', 0.16],
+      ['streamer', 0.14],
+      ['diamond', 0.14],
+    ],
+    evening: [
+      ['sparkle', 0.45],
+      ['dot', 0.4],
+      ['petal', 0.15],
+    ],
+    speed: 0.9,
+    sway: 1.1,
+    scale: 1,
+  },
+};
+
+/** Which shapes a style can produce for a tone (used by the settings preview
+ * and the tests). */
+export function shapesFor(style: StyleId, tone: Tone): PieceShape[] {
+  return STYLES[style][tone].map(([shape]) => shape);
+}
+
+/** Every palette has this many colors, so any piece's color index is valid
+ * for any style. */
+export const PALETTE_SIZE = 6;
+
+// ---------------------------------------------------------------------------
+// Falling pieces.
+
+type Rng = () => number;
 
 export interface ConfettiPiece {
   id: number;
@@ -97,10 +246,8 @@ export interface Field {
   height: number;
   /** Where the slider handle landed; poppers launch from here. */
   origin: Origin;
-  paletteSize: number;
+  style: StyleId;
 }
-
-type ShapeTable = [PieceShape, number][];
 
 function pickShape(table: ShapeTable, rng: Rng): PieceShape {
   let r = rng() * table.reduce((sum, [, weight]) => sum + weight, 0);
@@ -132,21 +279,28 @@ function dimensions(shape: PieceShape, scale: number, rng: Rng) {
     }
     case 'petal':
       return { w: s(6, 4), h: s(11, 7) };
+    case 'leaf':
+      return { w: s(11, 6), h: s(15, 8) };
+    case 'maple': {
+      const d = s(13, 8);
+      return { w: d, h: d };
+    }
+    case 'snowflake': {
+      const d = s(10, 8);
+      return { w: d, h: d };
+    }
+    case 'blossom': {
+      const d = s(10, 6);
+      return { w: d, h: d };
+    }
   }
 }
 
-const MORNING_SHAPES: ShapeTable = [
-  ['rect', 0.3],
-  ['dot', 0.22],
-  ['streamer', 0.22],
-  ['diamond', 0.14],
-  ['sparkle', 0.12],
-];
-const EVENING_SHAPES: ShapeTable = [
-  ['petal', 0.36],
-  ['dot', 0.34],
-  ['sparkle', 0.3],
-];
+/** Snowflakes turn slowly; everything else tumbles at its own pace. */
+function spinFor(shape: PieceShape, base: number, rng: Rng) {
+  const direction = rng() < 0.5 ? -1 : 1;
+  return direction * base * (shape === 'snowflake' ? 0.3 : 1);
+}
 
 const CASCADE_MORNING = 60;
 const POPPERS_MORNING = 16;
@@ -154,65 +308,66 @@ const CASCADE_EVENING = 36;
 const LOFTS_EVENING = 8;
 
 /**
- * Morning: confetti pours in across the whole width of the screen, fast and
- * bright, with a few extra pieces popping up from the handle. Every piece
- * gets its own speed, sway, spin and flutter, so nothing moves in unison.
+ * Morning: pieces pour in across the whole width of the screen, fast and
+ * bright, with a few extra popping up from the handle. Every piece gets its
+ * own speed, sway, spin and flutter, so nothing moves in unison.
  */
 export function morningConfetti(
   field: Field,
   rng: Rng = Math.random,
 ): ConfettiPiece[] {
-  const { width, height, origin, paletteSize } = field;
+  const { width, height, origin } = field;
+  const spec = STYLES[field.style];
   const pieces: ConfettiPiece[] = [];
 
   for (let i = 0; i < CASCADE_MORNING; i++) {
-    const shape = pickShape(MORNING_SHAPES, rng);
-    const vt = 380 + rng() * 340;
+    const shape = pickShape(spec.morning, rng);
+    const vt = (380 + rng() * 340) * spec.speed;
     const y0 = -(12 + rng() * 80);
     const exitMs = ((height + 140 - y0) / vt) * 1000;
     pieces.push({
       id: i,
       shape,
-      ...dimensions(shape, 1, rng),
+      ...dimensions(shape, spec.scale, rng),
       x0: ((i + rng()) / CASCADE_MORNING) * width,
       y0,
       vx0: (rng() - 0.5) * 140,
       vy0: vt * (0.15 + rng() * 0.5),
       vt,
       drag: 1.1 + rng() * 1.3,
-      colorIndex: Math.floor(rng() * paletteSize),
+      colorIndex: Math.floor(rng() * PALETTE_SIZE),
       delay: rng() * 750,
       life: Math.min(exitMs + 150, 2600),
-      sway: 12 + rng() * 30,
+      sway: (12 + rng() * 30) * spec.sway,
       swayHz: 0.5 + rng() * 0.9,
       swayPhase: rng() * TAU,
-      spin: (rng() < 0.5 ? -1 : 1) * (1.2 + rng() * 4),
+      spin: spinFor(shape, 1.2 + rng() * 4, rng),
       flipHz: 1.2 + rng() * 2.6,
       flipPhase: rng() * TAU,
     });
   }
 
   for (let j = 0; j < POPPERS_MORNING; j++) {
-    const shape = pickShape(MORNING_SHAPES, rng);
+    const shape = pickShape(spec.morning, rng);
     const angle = -Math.PI / 2 + (rng() - 0.5) * Math.PI * 0.78;
     const speed = 480 + rng() * 520;
     pieces.push({
       id: CASCADE_MORNING + j,
       shape,
-      ...dimensions(shape, 1, rng),
+      ...dimensions(shape, spec.scale, rng),
       x0: origin.x + (rng() - 0.5) * 24,
       y0: origin.y,
       vx0: Math.cos(angle) * speed,
       vy0: Math.sin(angle) * speed,
-      vt: 300 + rng() * 300,
+      vt: (300 + rng() * 300) * spec.speed,
       drag: 1.4 + rng() * 1.6,
-      colorIndex: Math.floor(rng() * paletteSize),
+      colorIndex: Math.floor(rng() * PALETTE_SIZE),
       delay: rng() * 90,
       life: 2300 + rng() * 900,
-      sway: 8 + rng() * 18,
+      sway: (8 + rng() * 18) * spec.sway,
       swayHz: 0.6 + rng() * 0.9,
       swayPhase: rng() * TAU,
-      spin: (rng() < 0.5 ? -1 : 1) * (1.5 + rng() * 4),
+      spin: spinFor(shape, 1.5 + rng() * 4, rng),
       flipHz: 1.2 + rng() * 2.6,
       flipPhase: rng() * TAU,
     });
@@ -221,63 +376,65 @@ export function morningConfetti(
 }
 
 /**
- * Night: the same cascade, slowed to a drift. Soft petals and sparkles
- * settle down from the top of the screen, and a few lift gently from the
- * handle before they float back down.
+ * Night: the same shower slowed to a drift. Soft pieces settle down from the
+ * top of the screen, and a few lift gently from the handle before they float
+ * back down.
  */
 export function eveningConfetti(
   field: Field,
   rng: Rng = Math.random,
 ): ConfettiPiece[] {
-  const { width, origin, paletteSize } = field;
+  const { width, origin } = field;
+  const spec = STYLES[field.style];
+  const scale = 0.9 * spec.scale;
   const pieces: ConfettiPiece[] = [];
 
   for (let i = 0; i < CASCADE_EVENING; i++) {
-    const shape = pickShape(EVENING_SHAPES, rng);
-    const vt = 70 + rng() * 70;
+    const shape = pickShape(spec.evening, rng);
+    const vt = (70 + rng() * 70) * spec.speed;
     pieces.push({
       id: i,
       shape,
-      ...dimensions(shape, 0.9, rng),
+      ...dimensions(shape, scale, rng),
       x0: ((i + rng()) / CASCADE_EVENING) * width,
       y0: -(12 + rng() * 90),
       vx0: (rng() - 0.5) * 40,
       vy0: vt * (0.3 + rng() * 0.4),
       vt,
       drag: 1 + rng() * 0.8,
-      colorIndex: Math.floor(rng() * paletteSize),
+      colorIndex: Math.floor(rng() * PALETTE_SIZE),
       delay: rng() * 700,
       life: 2400 + rng() * 800,
-      sway: 20 + rng() * 40,
+      sway: (20 + rng() * 40) * spec.sway,
       swayHz: 0.22 + rng() * 0.35,
       swayPhase: rng() * TAU,
-      spin: (rng() < 0.5 ? -1 : 1) * (0.4 + rng() * 1.1),
+      spin: spinFor(shape, 0.4 + rng() * 1.1, rng),
       flipHz: 0.8 + rng() * 1.6,
       flipPhase: rng() * TAU,
     });
   }
 
   for (let j = 0; j < LOFTS_EVENING; j++) {
-    const shape = pickShape(EVENING_SHAPES, rng);
+    const shape = pickShape(spec.evening, rng);
     const angle = -Math.PI / 2 + (rng() - 0.5) * Math.PI * 0.6;
     const speed = 160 + rng() * 160;
     pieces.push({
       id: CASCADE_EVENING + j,
       shape,
-      ...dimensions(shape, 0.9, rng),
+      ...dimensions(shape, scale, rng),
       x0: origin.x + (rng() - 0.5) * 24,
       y0: origin.y,
       vx0: Math.cos(angle) * speed,
       vy0: Math.sin(angle) * speed,
-      vt: 60 + rng() * 40,
+      vt: (60 + rng() * 40) * spec.speed,
       drag: 1.2 + rng() * 0.8,
-      colorIndex: Math.floor(rng() * paletteSize),
+      colorIndex: Math.floor(rng() * PALETTE_SIZE),
       delay: rng() * 250,
       life: 2600 + rng() * 700,
-      sway: 12 + rng() * 22,
+      sway: (12 + rng() * 22) * spec.sway,
       swayHz: 0.25 + rng() * 0.35,
       swayPhase: rng() * TAU,
-      spin: (rng() < 0.5 ? -1 : 1) * (0.4 + rng() * 1.1),
+      spin: spinFor(shape, 0.4 + rng() * 1.1, rng),
       flipHz: 0.8 + rng() * 1.6,
       flipPhase: rng() * TAU,
     });

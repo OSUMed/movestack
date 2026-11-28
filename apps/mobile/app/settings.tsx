@@ -1,6 +1,7 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { HealthStatus } from '@/components/HealthStatus';
+import { CelebrationStyles } from '@/components/settings/CelebrationStyles';
 import { ThemeGallery } from '@/components/settings/ThemeGallery';
 import { useTheme, useThemedStyles } from '@/hooks/useTheme';
 import { DEFAULT_API_URL, LOCAL_API_URL } from '@/lib/config';
@@ -77,6 +78,12 @@ export default function SettingsScreen() {
 
       <Text style={[styles.sectionLabel, styles.spaced]}>THEME</Text>
       <ThemeGallery horizontalPadding={PADDING} />
+
+      <Text style={[styles.sectionLabel, styles.spaced]}>CELEBRATION</Text>
+      <CelebrationStyles />
+      <Text style={[styles.note, styles.celebrationNote]}>
+        What falls when you start or end your day. It plays on the Today tab.
+      </Text>
 
       <Text style={[styles.sectionLabel, styles.spaced]}>ACCOUNT</Text>
       <View style={styles.card}>
@@ -167,6 +174,7 @@ const makeStyles = (c: ThemeTokens) =>
     cardSubtitle: { fontSize: 13, color: c.mutedForeground, marginTop: 2 },
     signOutButton: { marginTop: 12, alignSelf: 'flex-start' },
     signOut: { fontSize: 16, fontWeight: '600', color: c.destructive },
+    celebrationNote: { marginTop: 10 },
     note: {
       fontSize: 13,
       lineHeight: 19,

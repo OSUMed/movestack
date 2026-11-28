@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DURATION,
+  PALETTE_SIZE,
   clamp01,
   easeOutCubic,
   easeOutSoft,
@@ -8,9 +9,13 @@ import {
   morningConfetti,
   pieceX,
   pieceY,
+  resolveStyle,
+  seasonFor,
+  shapesFor,
   window01,
   type ConfettiPiece,
   type Field,
+  type StyleId,
 } from './celebrationMath';
 
 // A small deterministic generator so particle tests don't flake.
@@ -22,12 +27,19 @@ function seeded(seed: number) {
   };
 }
 
-const field: Field = {
+const STYLE_IDS: StyleId[] = [
+  'confetti',
+  'autumn',
+  'winter',
+  'spring',
+  'summer',
+];
+const field = (style: StyleId): Field => ({
   width: 393,
   height: 852,
   origin: { x: 330, y: 250 },
-  paletteSize: 6,
-};
+  style,
+});
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
 describe('easing', () => {
@@ -55,9 +67,59 @@ describe('easing', () => {
   });
 });
 
-describe('confetti physics', () => {
+describe('seasons and style choice', () => {
+  it('maps every month to a season (northern hemisphere)', () => {
+    const season = (month: number) => seasonFor(new Date(2026, month, 15));
+    expect([0, 1, 11].map(season)).toEqual(['winter', 'winter', 'winter']);
+    expect([2, 3, 4].map(season)).toEqual(['spring', 'spring', 'spring']);
+    expect([5, 6, 7].map(season)).toEqual(['summer', 'summer', 'summer']);
+    expect([8, 9, 10].map(season)).toEqual(['autumn', 'autumn', 'autumn']);
+  });
+
+  it('switches on the first of the month, not mid-month', () => {
+    expect(seasonFor(new Date(2026, 10, 30))).toBe('autumn');
+    expect(seasonFor(new Date(2026, 11, 1))).toBe('winter');
+    expect(seasonFor(new Date(2027, 1, 28))).toBe('winter');
+    expect(seasonFor(new Date(2027, 2, 1))).toBe('spring');
+  });
+
+  it('auto follows the date; a fixed choice ignores it', () => {
+    const november = new Date(2026, 10, 27);
+    expect(resolveStyle('auto', november)).toBe('autumn');
+    expect(resolveStyle('winter', november)).toBe('winter');
+    expect(resolveStyle('confetti', november)).toBe('confetti');
+  });
+});
+
+describe('seasonal shapes', () => {
+  it('each season brings its own signature shape, plus some confetti', () => {
+    expect(shapesFor('autumn', 'morning')).toEqual(
+      expect.arrayContaining(['maple', 'leaf', 'rect']),
+    );
+    expect(shapesFor('winter', 'morning')).toEqual(
+      expect.arrayContaining(['snowflake', 'dot']),
+    );
+    expect(shapesFor('spring', 'morning')).toEqual(
+      expect.arrayContaining(['blossom', 'petal']),
+    );
+    expect(shapesFor('summer', 'morning')).toEqual(
+      expect.arrayContaining(['sparkle', 'dot']),
+    );
+  });
+
+  it('classic confetti uses none of the seasonal shapes', () => {
+    for (const tone of ['morning', 'evening'] as const) {
+      for (const shape of ['leaf', 'maple', 'snowflake', 'blossom'] as const) {
+        expect(shapesFor('confetti', tone)).not.toContain(shape);
+      }
+    }
+  });
+});
+
+describe('falling physics', () => {
+  const base = morningConfetti(field('confetti'), seeded(1))[0];
   const dropped: ConfettiPiece = {
-    ...morningConfetti(field, seeded(1))[0],
+    ...base,
     x0: 100,
     y0: -20,
     vx0: 0,
@@ -66,14 +128,7 @@ describe('confetti physics', () => {
     drag: 2,
     sway: 0,
   };
-  const popped: ConfettiPiece = {
-    ...dropped,
-    x0: 300,
-    y0: 250,
-    vy0: -900,
-    vt: 400,
-    drag: 2,
-  };
+  const popped: ConfettiPiece = { ...dropped, x0: 300, y0: 250, vy0: -900 };
 
   it('starts exactly at its start position', () => {
     expect(pieceX(dropped, 0)).toBeCloseTo(100, 5);
@@ -101,97 +156,110 @@ describe('confetti physics', () => {
   });
 
   it('sway stays within its amplitude', () => {
-    const swaying = { ...dropped, sway: 30, vx0: 0 };
+    const swaying = { ...dropped, sway: 30 };
     for (let t = 0; t < 4; t += 0.1) {
       expect(Math.abs(pieceX(swaying, t) - 100)).toBeLessThanOrEqual(30.001);
     }
   });
 });
 
-describe('morningConfetti', () => {
-  const pieces = morningConfetti(field, seeded(7));
-  const cascade = pieces.filter((p) => p.y0 < 0);
-  const poppers = pieces.filter((p) => p.y0 >= 0);
+describe.each(STYLE_IDS)('%s style', (style) => {
+  const f = field(style);
+  const morning = morningConfetti(f, seeded(7));
+  const evening = eveningConfetti(f, seeded(11));
 
-  it('makes unique pieces, mostly a cascade with a few poppers', () => {
-    expect(new Set(pieces.map((p) => p.id)).size).toBe(pieces.length);
-    expect(cascade.length).toBe(60);
-    expect(poppers.length).toBe(16);
-  });
-
-  it('the cascade starts above the screen and covers its full width', () => {
-    for (const p of cascade) {
-      expect(p.y0).toBeLessThan(0);
-      expect(p.x0).toBeGreaterThanOrEqual(0);
-      expect(p.x0).toBeLessThanOrEqual(field.width);
-    }
+  it('morning: unique pieces, a full-width cascade from above, poppers from the handle', () => {
+    expect(new Set(morning.map((p) => p.id)).size).toBe(morning.length);
+    const cascade = morning.filter((p) => p.y0 < 0);
+    const poppers = morning.filter((p) => p.y0 >= 0);
+    expect(cascade).toHaveLength(60);
+    expect(poppers).toHaveLength(16);
     const xs = cascade.map((p) => p.x0);
-    expect(Math.min(...xs)).toBeLessThan(field.width * 0.1);
-    expect(Math.max(...xs)).toBeGreaterThan(field.width * 0.9);
-  });
-
-  it('poppers launch upward from the handle', () => {
+    expect(Math.min(...xs)).toBeLessThan(f.width * 0.1);
+    expect(Math.max(...xs)).toBeGreaterThan(f.width * 0.9);
     for (const p of poppers) {
-      expect(p.y0).toBe(field.origin.y);
-      expect(Math.abs(p.x0 - field.origin.x)).toBeLessThanOrEqual(12);
+      expect(p.y0).toBe(f.origin.y);
       expect(p.vy0).toBeLessThan(0);
     }
   });
 
-  it('every piece is different, in speed, shape, and motion', () => {
-    expect(new Set(pieces.map((p) => p.shape)).size).toBeGreaterThanOrEqual(4);
-    expect(new Set(pieces.map((p) => p.vt.toFixed(1))).size).toBeGreaterThan(
-      pieces.length * 0.9,
-    );
-    expect(
-      new Set(pieces.map((p) => p.swayPhase.toFixed(2))).size,
-    ).toBeGreaterThan(pieces.length * 0.9);
+  it('evening: a full-width drift from above with a few gentle lofts', () => {
+    const cascade = evening.filter((p) => p.y0 < 0);
+    expect(cascade).toHaveLength(36);
+    expect(evening).toHaveLength(44);
+    const xs = cascade.map((p) => p.x0);
+    expect(Math.min(...xs)).toBeLessThan(f.width * 0.15);
+    expect(Math.max(...xs)).toBeGreaterThan(f.width * 0.85);
   });
 
-  it('finishes within the morning duration and uses valid palette indexes', () => {
-    for (const p of pieces) {
-      expect(p.delay + p.life).toBeLessThan(DURATION.morning);
+  it('only uses its own shapes, and valid colors and sizes', () => {
+    for (const p of morning) {
+      expect(shapesFor(style, 'morning')).toContain(p.shape);
       expect(p.colorIndex).toBeGreaterThanOrEqual(0);
-      expect(p.colorIndex).toBeLessThan(field.paletteSize);
+      expect(p.colorIndex).toBeLessThan(PALETTE_SIZE);
       expect(p.w).toBeGreaterThan(0);
       expect(p.h).toBeGreaterThan(0);
     }
+    for (const p of evening) {
+      expect(shapesFor(style, 'evening')).toContain(p.shape);
+      expect(p.colorIndex).toBeLessThan(PALETTE_SIZE);
+    }
   });
 
-  it('is different every time with the default generator', () => {
-    const a = morningConfetti(field).map((p) => p.x0);
-    const b = morningConfetti(field).map((p) => p.x0);
-    expect(a).not.toEqual(b);
-  });
-});
-
-describe('eveningConfetti', () => {
-  const evening = eveningConfetti({ ...field, paletteSize: 5 }, seeded(11));
-  const morning = morningConfetti(field, seeded(7));
-
-  it('also falls from the top across the width, with a few gentle lofts', () => {
-    const cascade = evening.filter((p) => p.y0 < 0);
-    expect(cascade.length).toBe(36);
-    expect(evening.length - cascade.length).toBe(8);
-    const xs = cascade.map((p) => p.x0);
-    expect(Math.min(...xs)).toBeLessThan(field.width * 0.15);
-    expect(Math.max(...xs)).toBeGreaterThan(field.width * 0.85);
+  it('finishes within each tone duration', () => {
+    for (const p of morning) {
+      expect(p.delay + p.life).toBeLessThan(DURATION.morning);
+    }
+    for (const p of evening) {
+      expect(p.delay + p.life).toBeLessThan(DURATION.evening);
+    }
   });
 
-  it('is much slower and softer than morning', () => {
+  it('night is much slower and softer than morning', () => {
     expect(mean(evening.map((p) => p.vt))).toBeLessThan(
       mean(morning.map((p) => p.vt)) / 3,
     );
-    expect(mean(evening.map((p) => Math.abs(p.spin)))).toBeLessThan(
-      mean(morning.map((p) => Math.abs(p.spin))),
+  });
+
+  it('every piece moves differently', () => {
+    expect(new Set(morning.map((p) => p.vt.toFixed(1))).size).toBeGreaterThan(
+      morning.length * 0.9,
+    );
+    expect(
+      new Set(morning.map((p) => p.swayPhase.toFixed(2))).size,
+    ).toBeGreaterThan(morning.length * 0.9);
+  });
+});
+
+describe('seasonal movement', () => {
+  const avgFall = (style: StyleId) =>
+    mean(morningConfetti(field(style), seeded(3)).map((p) => p.vt));
+  const avgSway = (style: StyleId) =>
+    mean(morningConfetti(field(style), seeded(3)).map((p) => p.sway));
+
+  it('snow falls slower than leaves, and leaves slower than confetti', () => {
+    expect(avgFall('winter')).toBeLessThan(avgFall('autumn'));
+    expect(avgFall('autumn')).toBeLessThan(avgFall('confetti'));
+  });
+
+  it('leaves and snow wander more than confetti', () => {
+    expect(avgSway('autumn')).toBeGreaterThan(avgSway('confetti'));
+    expect(avgSway('winter')).toBeGreaterThan(avgSway('confetti'));
+  });
+
+  it('snowflakes turn more slowly than other shapes', () => {
+    const pieces = morningConfetti(field('winter'), seeded(5));
+    const flakes = pieces.filter((p) => p.shape === 'snowflake');
+    const others = pieces.filter((p) => p.shape !== 'snowflake');
+    expect(flakes.length).toBeGreaterThan(5);
+    expect(mean(flakes.map((p) => Math.abs(p.spin)))).toBeLessThan(
+      mean(others.map((p) => Math.abs(p.spin))),
     );
   });
 
-  it('uses petals, dots, and sparkles only, and finishes within the evening duration', () => {
-    for (const p of evening) {
-      expect(['petal', 'dot', 'sparkle']).toContain(p.shape);
-      expect(p.delay + p.life).toBeLessThan(DURATION.evening);
-      expect(p.colorIndex).toBeLessThan(5);
-    }
+  it('is different every time with the default generator', () => {
+    const a = morningConfetti(field('autumn')).map((p) => p.x0);
+    const b = morningConfetti(field('autumn')).map((p) => p.x0);
+    expect(a).not.toEqual(b);
   });
 });

@@ -15,7 +15,6 @@ import {
   useCelebrationStore,
   type CelebrationEvent,
 } from '@/stores/celebrationStore';
-import type { ThemeTokens } from '@/theme/tokens';
 import {
   DURATION,
   clamp01,
@@ -27,6 +26,8 @@ import {
   type ConfettiPiece,
   type Origin,
 } from './celebrationMath';
+import { paletteFor } from './celebrationPalette';
+import { Glyph, isGlyph } from './Glyph';
 
 /**
  * The small moment of delight when the day starts or ends. Mounted once in
@@ -60,7 +61,7 @@ function Celebration({
   event: CelebrationEvent;
   onDone: () => void;
 }) {
-  const { colors } = useTheme();
+  const { colors, dark } = useTheme();
   const reduced = useReducedMotion();
   const clock = useSharedValue(0);
   const { tone } = event;
@@ -85,8 +86,7 @@ function Celebration({
 
   if (reduced) return null;
 
-  const palette =
-    tone === 'morning' ? morningPalette(colors) : eveningPalette(colors);
+  const palette = paletteFor(event.style, tone, colors, dark);
 
   return (
     <View
@@ -104,29 +104,17 @@ function Celebration({
         peak={tone === 'morning' ? 0.3 : 0.22}
       />
       {event.pieces.map((p) => (
-        <Piece key={p.id} p={p} clock={clock} color={palette[p.colorIndex]} />
+        <Piece
+          key={p.id}
+          p={p}
+          clock={clock}
+          color={palette[p.colorIndex]}
+          accent={palette[(p.colorIndex + 2) % palette.length]}
+        />
       ))}
     </View>
   );
 }
-
-// Every color comes from the active theme, so each theme gets its own
-// celebration from one implementation.
-const morningPalette = (c: ThemeTokens) => [
-  c.primary,
-  c.achievement,
-  c.warm,
-  c.progressComplete.gradientEnd,
-  c.progressComplete.sparkle ?? c.warm,
-  c.chart[1],
-];
-const eveningPalette = (c: ThemeTokens) => [
-  c.achievement,
-  c.primary,
-  c.progressComplete.sparkle ?? c.warm,
-  c.chart[2],
-  c.warm,
-];
 
 const RIPPLE = 220;
 
@@ -173,19 +161,27 @@ function Ripple({
   );
 }
 
-/** One piece of confetti, following its own physics. Rectangles, streamers
- * and petals flutter edge-on like paper, and streamers wave as they fall. */
+/** One falling piece, following its own physics. Paper-like shapes (rectangles,
+ * streamers, petals, leaves, blossoms) flutter edge-on, streamers wave as they
+ * fall, and snowflakes turn slowly. */
 function Piece({
   p,
   clock,
   color,
+  accent,
 }: {
   p: ConfettiPiece;
   clock: SharedValue<number>;
   color: string;
+  accent: string;
 }) {
   const flutters =
-    p.shape === 'rect' || p.shape === 'streamer' || p.shape === 'petal';
+    p.shape === 'rect' ||
+    p.shape === 'streamer' ||
+    p.shape === 'petal' ||
+    p.shape === 'leaf' ||
+    p.shape === 'maple' ||
+    p.shape === 'blossom';
   const waves = p.shape === 'streamer';
 
   const style = useAnimatedStyle(() => {
@@ -230,7 +226,9 @@ function Piece({
         style,
       ]}
     >
-      {p.shape === 'sparkle' ? (
+      {isGlyph(p.shape) ? (
+        <Glyph shape={p.shape} w={p.w} h={p.h} color={color} accent={accent} />
+      ) : p.shape === 'sparkle' ? (
         <>
           <View
             style={[
