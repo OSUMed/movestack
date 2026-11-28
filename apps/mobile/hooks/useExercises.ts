@@ -1,13 +1,32 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRef } from 'react';
 import { apiClient } from '@/lib/apiClient';
-import type { Exercise } from '@/lib/types';
+import {
+  freshProgress,
+  providerFor,
+  runQuickAdd,
+  type QuickAddProgress,
+} from '@/lib/library';
+import type { Exercise, ExerciseInput } from '@/lib/types';
 import { useAuthStore } from '@/stores/authStore';
 
+export type { ExerciseInput };
 export type ExerciseStatus = 'active' | 'sleeping' | 'all';
 
-/** Native counterpart to apps/web/src/hooks/useExercises.ts (read-only for
- * now). `status` defaults to 'active' server-side, so sleeping exercises
- * stay out of the library unless a caller asks for them. */
+/** Everything that shows exercise data, refreshed after any change to one. */
+const AFFECTED = ['exercises', 'collections', 'practice', 'analytics'];
+
+function useInvalidate() {
+  const client = useQueryClient();
+  return () =>
+    Promise.all(
+      AFFECTED.map((key) => client.invalidateQueries({ queryKey: [key] })),
+    );
+}
+
+/** Native counterpart to apps/web/src/hooks/useExercises.ts. `status`
+ * defaults to 'active' server-side, so sleeping exercises stay out of the
+ * library unless a caller asks for them. */
 export function useExercises(search?: string, status?: ExerciseStatus) {
   const session = useAuthStore((s) => s.session);
   const params = new URLSearchParams();
@@ -25,6 +44,8 @@ export function useExercises(search?: string, status?: ExerciseStatus) {
     queryFn: ({ signal }) =>
       apiClient.get<Exercise[]>(`/exercises${query}`, { signal }),
     enabled: !!session,
+    // Searching keeps showing the previous results until the new ones land.
+    placeholderData: (previous) => previous,
   });
 }
 
@@ -35,5 +56,70 @@ export function useExercise(id: string | undefined) {
     queryFn: ({ signal }) =>
       apiClient.get<Exercise>(`/exercises/${id}`, { signal }),
     enabled: !!session && !!id,
+  });
+}
+
+export function useUpdateExercise(id: string) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (input: Partial<ExerciseInput>) =>
+      apiClient.patch<Exercise>(`/exercises/${id}`, input),
+    onSuccess: invalidate,
+  });
+}
+
+export function useDeleteExercise() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (id: string) => apiClient.delete(`/exercises/${id}`),
+    onSuccess: invalidate,
+  });
+}
+
+export function useAddExerciseMedia(exerciseId: string) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (url: string) =>
+      apiClient.post(`/exercises/${exerciseId}/media`, {
+        provider: providerFor(url),
+        url,
+      }),
+    onSuccess: invalidate,
+  });
+}
+
+export function useBulkUpdateExercises() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (body: unknown) =>
+      apiClient.patch('/exercises/bulk/update', body),
+    onSuccess: invalidate,
+  });
+}
+
+/** Quick Add, using the web's resumable save sequence: a retry after a
+ * partial failure continues against the exercise already created. */
+export function useQuickAddExercise() {
+  const invalidate = useInvalidate();
+  const progress = useRef<QuickAddProgress>(freshProgress());
+  return useMutation({
+    mutationFn: (args: {
+      input: ExerciseInput;
+      collectionIds: string[];
+      videoUrl: string;
+    }) =>
+      runQuickAdd(
+        {
+          get: (path) => apiClient.get(path),
+          post: (path, body) => apiClient.post(path, body),
+        },
+        progress.current,
+        args,
+      ),
+    onSuccess: async () => {
+      progress.current = freshProgress();
+      await invalidate();
+    },
+    onError: invalidate,
   });
 }

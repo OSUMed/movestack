@@ -11,6 +11,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
 import { CelebrationHost } from '@/components/day/Celebration';
+import { UndoToastHost } from '@/components/quiet/UndoToast';
 import { useTheme } from '@/hooks/useTheme';
 import { supabase } from '@/lib/supabaseClient';
 import { useAuthStore } from '@/stores/authStore';
@@ -157,6 +158,7 @@ export default function RootLayout() {
           </Stack>
           {/* Above the navigator, so celebrations cross headers and tab bar. */}
           <CelebrationHost />
+          {session && <UndoToastHost />}
         </ThemeProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>
