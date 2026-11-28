@@ -7,6 +7,7 @@ import {
   secondaryLine,
   sortExercises,
   statsLookup,
+  suggestionsFor,
   UNCATEGORIZED,
   type LibraryStats,
 } from './exerciseLibrary';
@@ -40,6 +41,8 @@ const st = (
   dueToday: false,
   latest: null,
   weekCount: 0,
+  expected28: 12,
+  days28: 6,
   ...over,
 });
 
@@ -140,5 +143,26 @@ describe('filtering and grouping', () => {
       { id: 'c1', name: 'Hips' },
       { id: 'c2', name: 'Shoulders' },
     ]);
+  });
+});
+
+describe('suggestions', () => {
+  it('suggests due and behind exercises with reasons, by priority, excluding some', () => {
+    const list = [
+      ex('a', 'A', 1),
+      ex('b', 'B', 5),
+      ex('c', 'C', 3),
+      ex('d', 'D', 4),
+    ];
+    const stat = statsLookup([
+      st('a', { dueToday: true }),
+      st('b', { status14: 'needs_attention', days14: 2, expected14: 6 }),
+      st('c'),
+      st('d', { dueToday: true }),
+    ]);
+    const result = suggestionsFor(list, stat, { exclude: ['d'] });
+    expect(result.map((s) => s.exercise.id)).toEqual(['b', 'a']);
+    expect(result[0].reasons).toEqual(['2/6 in the last 14 days']);
+    expect(result[1].reasons).toEqual(['Due today']);
   });
 });

@@ -32,11 +32,16 @@ import {
 } from '@/components/day/dayTiming';
 import { makeDayStyles } from '@/components/day/dayStyles';
 import { WeeklyJourney } from '@/components/journey/WeeklyJourney';
-import { AddExercisesModal } from '@/components/practice/AddExercisesModal';
+import { ExercisePickerSheet } from '@/components/exercises/ExercisePickerSheet';
 import { TodayRow, type RowMode } from '@/components/practice/TodayRow';
 import { QuietButton } from '@/components/quiet/Button';
 import { SectionHeader } from '@/components/quiet/SectionHeader';
 import { useDay } from '@/hooks/useDay';
+import { useExercises } from '@/hooks/useExercises';
+import { useFocusBasket } from '@/hooks/useFocusBasket';
+import { usePracticeActions } from '@/hooks/usePracticeActions';
+import { closeOpenRow } from '@/components/quiet/SwipeRow';
+import { statsLookup, suggestionsFor } from '@/lib/library';
 import { usePractice } from '@/hooks/usePractice';
 import { useEndReveal } from '@/hooks/useEndReveal';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
@@ -45,7 +50,6 @@ import { dayCopy, greetingFor, motifFor, practiceMeta } from '@/lib/dayCopy';
 import { eveningSummary } from '@/lib/eveningSummary';
 import { weeklyGoal, type WeekExercise } from '@/lib/weekReflection';
 import { haptics } from '@/lib/haptics';
-import { uuidv4 } from '@/lib/uuid';
 import { useCelebrationStore } from '@/stores/celebrationStore';
 
 /** The real day: start it once, end it once, and it is done. Practice (in
@@ -60,6 +64,9 @@ export default function TodayScreen() {
   const { day, start, end, reopen } = useDay();
   const state = day.data;
   const p = usePractice(state?.behavioralDate);
+  const actions = usePracticeActions();
+  const focus = useFocusBasket();
+  const library = useExercises();
   const [adding, setAdding] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -231,27 +238,16 @@ export default function TodayScreen() {
   }
 
   function complete(exerciseId: string) {
-    p.complete.mutate(
-      { exerciseIds: [exerciseId], requestId: uuidv4() },
-      { onError: () => Alert.alert('Could not record practice') },
-    );
+    void actions.log([exerciseId]);
   }
 
   function undo(logId: string) {
     p.undo.mutate(logId, { onError: () => Alert.alert('Could not undo') });
   }
 
-  function remove(id: string) {
-    p.remove.mutate(id, {
-      onError: () => Alert.alert('Could not remove exercise'),
-    });
-  }
-
-  function add(exerciseIds: string[]) {
-    p.add.mutate(exerciseIds, {
-      onSuccess: () => setAdding(false),
-      onError: () => Alert.alert('Could not add exercises'),
-    });
+  async function add(exerciseIds: string[]) {
+    await actions.addToToday(exerciseIds);
+    setAdding(false);
   }
 
   if (day.isPending || (state && p.today.isPending)) {
@@ -366,6 +362,7 @@ export default function TodayScreen() {
     <View style={styles.screen}>
       <FlatList
         ref={listRef}
+        onScrollBeginDrag={closeOpenRow}
         alwaysBounceVertical
         onScrollEndDrag={endReveal.onScrollEndDrag}
         data={rows ?? []}
@@ -390,6 +387,19 @@ export default function TodayScreen() {
                   disabled={status === 'not_started'}
                   onPress={() => setAdding(true)}
                 />
+                {status === 'active' && firstUp && (
+                  <QuietButton
+                    label="Focus on what's left"
+                    variant="text"
+                    onPress={() =>
+                      focus.add(
+                        (rows ?? [])
+                          .filter((i) => logsFor(i.exerciseId).length === 0)
+                          .map((i) => i.exerciseId),
+                      )
+                    }
+                  />
+                )}
               </View>
             )}
             <Dismissable visible={status === 'active' && !showEndSlider}>
@@ -451,18 +461,85 @@ export default function TodayScreen() {
               }
               onComplete={() => complete(item.exerciseId)}
               onUndo={undo}
-              onRemove={() => remove(item.id)}
+              onRemove={() => void actions.removeFromToday(item)}
+              menu={[
+                {
+                  label: 'View exercise',
+                  onPress: () => router.push(`/exercises/${item.exerciseId}`),
+                },
+                {
+                  label: 'Edit exercise',
+                  onPress: () =>
+                    router.push({
+                      pathname: '/exercise-edit',
+                      params: { id: item.exerciseId },
+                    }),
+                },
+                ...(logsFor(item.exerciseId).length > 0
+                  ? [
+                      {
+                        label: 'Log again',
+                        onPress: () => complete(item.exerciseId),
+                      },
+                    ]
+                  : []),
+                {
+                  label: focus.has(item.exerciseId)
+                    ? 'Remove from Focus'
+                    : 'Add to Focus',
+                  onPress: () => focus.toggle(item.exerciseId),
+                },
+                {
+                  label: 'Remove from Today',
+                  onPress: () => void actions.removeFromToday(item),
+                },
+              ]}
+              swipeLeft={
+                mode === 'active' && logsFor(item.exerciseId).length === 0
+                  ? [
+                      {
+                        label: 'Done',
+                        icon: {
+                          ios: 'checkmark',
+                          android: 'check',
+                          web: 'check',
+                        },
+                        tone: 'primary',
+                        onPress: () => complete(item.exerciseId),
+                      },
+                    ]
+                  : []
+              }
+              swipeRight={[
+                {
+                  label: focus.has(item.exerciseId) ? 'Unfocus' : 'Focus',
+                  icon: {
+                    ios: 'scope',
+                    android: 'center_focus_strong',
+                    web: 'center_focus_strong',
+                  },
+                  tone: 'quiet',
+                  onPress: () => focus.toggle(item.exerciseId),
+                },
+              ]}
             />
           </AwakeRow>
         )}
       />
 
-      <AddExercisesModal
+      <ExercisePickerSheet
         visible={adding}
-        excludeIds={(rows ?? []).map((item) => item.exerciseId)}
-        saving={p.add.isPending}
+        title="Add to Today"
+        presentIds={(rows ?? []).map((item) => item.exerciseId)}
+        suggestions={suggestionsFor(
+          library.data ?? [],
+          statsLookup(p.stats.data),
+          { exclude: (rows ?? []).map((item) => item.exerciseId) },
+        )}
+        addLabel={(n) => (n === 0 ? 'Add to Today' : `Add ${n} to Today`)}
+        saving={actions.adding}
         onClose={() => setAdding(false)}
-        onAdd={add}
+        onAdd={(ids) => void add(ids)}
       />
     </View>
   );

@@ -17,6 +17,8 @@ export interface LibraryStats {
   frequency: Frequency;
   expected14: number | null;
   days14: number;
+  expected28: number | null;
+  days28: number;
   status14: PracticeStatus;
   status28: PracticeStatus;
   dueToday: boolean;
@@ -211,4 +213,40 @@ export function groupByCollection<E extends LibraryExercise>(
     });
   }
   return sorted;
+}
+
+export interface Suggestion<E> {
+  exercise: E;
+  reasons: string[];
+}
+
+/** "Suggested for Today": exercises that are due, or behind their 14- or
+ * 28-day target, with the reasons, highest priority first. Recommendations
+ * only - nothing is scheduled until the user chooses. */
+export function suggestionsFor<E extends LibraryExercise>(
+  exercises: readonly E[],
+  stat: StatsLookup,
+  {
+    exclude = [],
+    limit = 8,
+  }: { exclude?: readonly string[]; limit?: number } = {},
+): Suggestion<E>[] {
+  return exercises
+    .filter((e) => !exclude.includes(e.id))
+    .map((e) => {
+      const s = stat(e.id);
+      if (!s) return null;
+      const reasons: string[] = [];
+      if (s.dueToday) reasons.push('Due today');
+      if (s.status14 === 'needs_attention') {
+        reasons.push(`${s.days14}/${s.expected14} in the last 14 days`);
+      }
+      if (s.status28 === 'needs_attention') {
+        reasons.push(`${s.days28}/${s.expected28} in the last 28 days`);
+      }
+      return reasons.length > 0 ? { exercise: e, reasons } : null;
+    })
+    .filter((x): x is Suggestion<E> => x !== null)
+    .sort((a, b) => b.exercise.priority - a.exercise.priority)
+    .slice(0, limit);
 }
