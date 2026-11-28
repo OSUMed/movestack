@@ -64,8 +64,8 @@ needed to close it. Nothing here changes the doc; it is a list to review.
   canvas. Row dimming before the day starts is kept.
 - The old Today progress bar is removed; "n of m done" is now the section
   meta.
-- The doc refers to a README and files 01 to 07; only one markdown file
-  exists. Tokens were taken from its appendix.
+- Source of truth: `docs/design/quiet-joy/` (README, 01 to 07, tokens.json). The
+  app copy of the tokens is checked against it by a test.
 
 ## Not yet verified
 

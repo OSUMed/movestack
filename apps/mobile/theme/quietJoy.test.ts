@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrast } from './contrast';
 import { isDarkPalette, tokens, type QuietPalette } from './quietJoy';
@@ -63,5 +65,17 @@ describe('type scale', () => {
       'Inter-600',
       'Lora-400',
     ]);
+  });
+});
+
+describe('design source', () => {
+  it('the app tokens are exactly docs/design/quiet-joy/tokens.json', () => {
+    const source = JSON.parse(
+      readFileSync(
+        join(__dirname, '../../../docs/design/quiet-joy/tokens.json'),
+        'utf8',
+      ),
+    );
+    expect(tokens).toEqual(source);
   });
 });
