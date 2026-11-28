@@ -3,7 +3,7 @@ import { apiClient } from '@/lib/apiClient';
 import type { Collection } from '@/lib/types';
 import { useAuthStore } from '@/stores/authStore';
 
-const AFFECTED = ['collections', 'exercises'];
+const AFFECTED = ['collections', 'exercises', 'practice', 'plan', 'analytics'];
 
 function useInvalidate() {
   const client = useQueryClient();
@@ -37,6 +37,7 @@ export function useCollection(id: string | undefined) {
 export interface CollectionInput {
   name: string;
   description?: string | null;
+  sleeping?: boolean;
 }
 
 export function useCreateCollection() {

@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import {
   Pressable,
@@ -6,6 +7,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { openAnchoredMenu } from '@/components/quiet/ContextMenu';
 import { MenuButton } from '@/components/quiet/MenuButton';
 import { Motif, type MotifKind } from '@/components/quiet/Motif';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
@@ -55,6 +57,7 @@ export function DayHeader({
   /** Show the menu button beside settings (Today). */
   showMenu?: boolean;
 }) {
+  const router = useRouter();
   const styles = useQuietStyles(makeStyles);
   const { q, gutter } = useQuiet();
   const { width, fontScale } = useWindowDimensions();
@@ -72,13 +75,53 @@ export function DayHeader({
       )}
       {onSettings && (
         <Pressable
-          onPress={onSettings}
+          onPress={(e) =>
+            void openAnchoredMenu(e.currentTarget, 'Account and settings', [
+              [
+                {
+                  label: 'Settings',
+                  icon: {
+                    ios: 'gearshape',
+                    android: 'settings',
+                    web: 'settings',
+                  },
+                  onPress: onSettings,
+                },
+                {
+                  label: 'Account',
+                  icon: {
+                    ios: 'person.crop.circle',
+                    android: 'person',
+                    web: 'person',
+                  },
+                  onPress: () =>
+                    router.push({
+                      pathname: '/settings',
+                      params: { section: 'account' },
+                    }),
+                },
+                {
+                  label: 'Appearance and themes',
+                  icon: {
+                    ios: 'paintpalette',
+                    android: 'palette',
+                    web: 'palette',
+                  },
+                  onPress: () =>
+                    router.push({
+                      pathname: '/settings',
+                      params: { section: 'appearance' },
+                    }),
+                },
+              ],
+            ])
+          }
           accessibilityRole="button"
-          accessibilityLabel="Settings"
+          accessibilityLabel="Account and settings"
           style={styles.settings}
         >
           <SymbolView
-            name={{ ios: 'gearshape', android: 'settings', web: 'settings' }}
+            name={{ ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' }}
             size={22}
             weight="regular"
             tintColor={q.secondary}
@@ -118,6 +161,8 @@ const makeStyles = (q: QuietPalette) =>
       position: 'absolute',
       top: -(layout.hitTarget - 16) / 2,
       right: -11,
+      borderRadius: 999,
+      backgroundColor: q.surface,
       width: layout.hitTarget,
       height: layout.hitTarget,
       alignItems: 'center',

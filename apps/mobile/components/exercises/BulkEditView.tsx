@@ -197,10 +197,20 @@ export function BulkEditView() {
 
   return (
     <View style={styles.screen}>
+      <View
+        style={{
+          paddingHorizontal: gutter,
+          backgroundColor: q.background,
+          borderBottomWidth: 1,
+          borderBottomColor: q.divider,
+        }}
+      >
+        {header}
+      </View>
       <FlatList
         data={visible}
         keyExtractor={(e) => e.id}
-        ListHeaderComponent={header}
+
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
@@ -240,13 +250,16 @@ export function BulkEditView() {
                 />
               </View>
               <View style={styles.controls}>
-                <Stepper
-                  label={`Priority for ${item.name}`}
-                  value={priority}
-                  min={1}
-                  max={5}
-                  onChange={(v) => edit(item.id, { priority: v })}
-                />
+                <View>
+                  <Text style={styles.meta}>Priority</Text>
+                  <Stepper
+                    label={`Priority for ${item.name}`}
+                    value={priority}
+                    min={1}
+                    max={5}
+                    onChange={(v) => edit(item.id, { priority: v })}
+                  />
+                </View>
                 <Pressable
                   onPress={(e) =>
                     pickOne(
