@@ -77,6 +77,9 @@ export function TodayRow({
       ? `Done · ${todayLogs.length} today`
       : notes;
   const canAct = mode === 'active' && !busy;
+  // Before the day is started nothing on the row responds: no completing,
+  // no details, no removing. Starting the day is what wakes the list.
+  const locked = mode === 'dormant';
 
   // When the day closes, each done row's check answers the night ring with a
   // small bump and an outward ring, at its own moment. It is a pulse on a
@@ -107,10 +110,17 @@ export function TodayRow({
       <View style={styles.line}>
         <Pressable
           onPress={() => setOpen((v) => !v)}
+          disabled={locked}
           accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
+          accessibilityState={{ expanded: open, disabled: locked }}
           accessibilityLabel={name}
-          accessibilityHint={open ? 'Hides details' : 'Shows details'}
+          accessibilityHint={
+            locked
+              ? 'Start your day to use this'
+              : open
+                ? 'Hides details'
+                : 'Shows details'
+          }
           style={styles.text}
         >
           <Text style={styles.title}>{name}</Text>
@@ -158,7 +168,7 @@ export function TodayRow({
         </Pressable>
       </View>
 
-      {open && (
+      {open && !locked && (
         <View style={styles.details}>
           {notes ? <Text style={styles.notes}>{notes}</Text> : null}
           <View style={styles.actions}>

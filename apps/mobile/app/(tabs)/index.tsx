@@ -391,6 +391,7 @@ export default function TodayScreen() {
                 <QuietButton
                   label="Add exercises"
                   variant="text"
+                  disabled={status === 'not_started'}
                   onPress={() => setAdding(true)}
                 />
               </View>
