@@ -24,7 +24,7 @@ describe('eveningSummary', () => {
       ex('Cat-cow', 2, 0, 0),
     ]);
     expect(s.insight).toBe('Shoulder CARs reached its weekly goal.');
-    expect(s.goalReachedToday).toBe(true);
+    expect(s.milestone).toBe(true);
   });
 
   it('counts several targets reached today', () => {
@@ -38,23 +38,29 @@ describe('eveningSummary', () => {
 
   it('calls out a fully completed week plan only on the day it completes', () => {
     expect(eveningSummary([ex('A', 3, 3, 1), ex('B', 2, 2, 1)]).insight).toBe(
-      'Every weekly goal is complete.',
+      'Your weekly practice is complete.',
     );
     // Everything was already met yesterday: nothing new to celebrate.
     const again = eveningSummary([ex('A', 3, 4, 1), ex('B', 2, 2, 0)]);
-    expect(again.goalReachedToday).toBe(false);
+    expect(again.milestone).toBe(false);
     expect(again.insight).not.toMatch(/goal is complete|reached/);
   });
 
   it('does not re-celebrate a target that was already met before today', () => {
     const s = eveningSummary([ex('A', 5, 6, 1)]);
-    expect(s.goalReachedToday).toBe(false);
+    expect(s.milestone).toBe(false);
     expect(s.insight).toBe('You moved on 1 exercise today.');
   });
 
   it('states progress toward an open goal for the furthest-along exercise', () => {
-    const s = eveningSummary([ex('Deadbugs', 3, 2, 1), ex('Cat-cow', 4, 1, 1)]);
-    expect(s.insight).toBe('Deadbugs: 2 of 3 this week.');
+    const s = eveningSummary([ex('Deadbugs', 4, 2, 1), ex('Cat-cow', 5, 1, 1)]);
+    expect(s.insight).toBe('Deadbugs is halfway to its weekly goal.');
+    expect(eveningSummary([ex('Deadbugs', 5, 2, 1)]).insight).toBe(
+      'Deadbugs: 2 of 5 this week.',
+    );
+    expect(eveningSummary([ex('Deadbugs', 3, 2, 1)]).insight).toBe(
+      'Deadbugs is one practice from its weekly goal.',
+    );
   });
 
   it('says halfway only when it is exactly halfway', () => {
@@ -82,7 +88,7 @@ describe('eveningSummary', () => {
     expect(s.headline).toBe('Rest well.');
     expect(s.detail).toBe('Tomorrow is a fresh start.');
     expect(s.insight).toBeNull();
-    expect(s.goalReachedToday).toBe(false);
+    expect(s.milestone).toBe(false);
     expect(eveningSummary([]).insight).toBeNull();
   });
 

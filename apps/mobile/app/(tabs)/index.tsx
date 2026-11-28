@@ -31,8 +31,8 @@ import {
   LAYOUT_HOLD_MS,
   REFLECTION_MS,
 } from '@/components/day/dayTiming';
-import { WeekReflection } from '@/components/day/WeekReflection';
 import { makeDayStyles } from '@/components/day/dayStyles';
+import { WeeklyJourney } from '@/components/journey/WeeklyJourney';
 import { AddExercisesModal } from '@/components/practice/AddExercisesModal';
 import { TodayRow, type RowMode } from '@/components/practice/TodayRow';
 import { QuietButton } from '@/components/quiet/Button';
@@ -45,7 +45,7 @@ import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { layout, space } from '@/theme/quietJoy';
 import { dayCopy, greetingFor, motifFor, practiceMeta } from '@/lib/dayCopy';
 import { eveningSummary } from '@/lib/eveningSummary';
-import { buildWeek, weeklyGoal, type WeekExercise } from '@/lib/weekReflection';
+import { weeklyGoal, type WeekExercise } from '@/lib/weekReflection';
 import { haptics } from '@/lib/haptics';
 import { uuidv4 } from '@/lib/uuid';
 import { useCelebrationStore } from '@/stores/celebrationStore';
@@ -291,6 +291,7 @@ export default function TodayScreen() {
   });
 
   const total = rows?.length ?? 0;
+  const goal = weeklyGoal(weekStats);
   const header = (
     <View>
       <DayHeader
@@ -316,13 +317,12 @@ export default function TodayScreen() {
 
       {shown === 'completed' && p.stats.data && (
         <View style={styles.section}>
-          <WeekReflection
-            reflection={{
-              days: buildWeek(state.behavioralDate, weekStats),
-              goal: weeklyGoal(weekStats),
-              insight: summary.insight,
-              goalReachedToday: summary.goalReachedToday,
-            }}
+          <WeeklyJourney
+            total={goal?.total ?? 0}
+            progress={goal?.after ?? 0}
+            previous={goal?.before ?? 0}
+            insight={summary.insight}
+            milestone={summary.milestone}
             animate={justEnded}
             delay={REFLECTION_MS}
           />

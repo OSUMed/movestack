@@ -7,8 +7,9 @@ export interface EveningSummary {
   detail: string;
   /** One honest observation about this week, or null on a rest day. */
   insight: string | null;
-  /** A weekly target was reached today: worth a small extra moment. */
-  goalReachedToday: boolean;
+  /** The sentence marks something newly achieved today (a weekly goal or
+   * the whole plan), so it earns a small sparkle. */
+  milestone: boolean;
 }
 
 const ORDINALS = [
@@ -46,7 +47,7 @@ export function eveningSummary(stats: readonly WeekExercise[]): EveningSummary {
       headline: 'Rest well.',
       detail: 'Tomorrow is a fresh start.',
       insight: null,
-      goalReachedToday: false,
+      milestone: false,
     };
   }
 
@@ -62,7 +63,7 @@ export function eveningSummary(stats: readonly WeekExercise[]): EveningSummary {
   let insight: string;
   if (allMetNow && !allMetBefore && planned.length > 1) {
     // 1. A milestone today: the whole week's plan is complete.
-    insight = 'Every weekly goal is complete.';
+    insight = 'Your weekly practice is complete.';
   } else if (reached.length === 1) {
     // 2. A weekly exercise goal reached.
     insight = `${named(reached[0])} reached its weekly goal.`;
@@ -76,10 +77,13 @@ export function eveningSummary(stats: readonly WeekExercise[]): EveningSummary {
         (a, b) => b.weekCount / b.targetPerWeek - a.weekCount / a.targetPerWeek,
       )[0];
     if (open) {
+      const left = open.targetPerWeek - open.weekCount;
       insight =
         open.weekCount * 2 === open.targetPerWeek
           ? `${named(open)} is halfway to its weekly goal.`
-          : `${named(open)}: ${open.weekCount} of ${open.targetPerWeek} this week.`;
+          : left === 1
+            ? `${named(open)} is one practice from its weekly goal.`
+            : `${named(open)}: ${open.weekCount} of ${open.targetPerWeek} this week.`;
     } else if (practiceDays >= 2 && practiceDays <= ORDINALS.length) {
       // 4. Consistency across days.
       insight = `That's your ${ORDINALS[practiceDays - 1]} practice day this week.`;
@@ -93,6 +97,6 @@ export function eveningSummary(stats: readonly WeekExercise[]): EveningSummary {
     headline: 'Rest well.',
     detail: "That's enough for today.",
     insight,
-    goalReachedToday: reached.length > 0,
+    milestone: reached.length > 0,
   };
 }

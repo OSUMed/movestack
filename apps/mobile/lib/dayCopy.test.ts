@@ -18,7 +18,7 @@ const base: DayCopyInput = {
     headline: 'Rest well.',
     detail: 'Tomorrow is a fresh start.',
     insight: null,
-    goalReachedToday: false,
+    milestone: false,
   },
 };
 
