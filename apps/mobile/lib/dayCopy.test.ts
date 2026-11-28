@@ -9,8 +9,10 @@ const base: DayCopyInput = {
   revealed: false,
   greeting: 'Good morning',
   summary: {
-    headline: 'Tomorrow is a fresh start',
-    detail: 'Rest is part of the process.',
+    headline: 'Rest well.',
+    detail: 'Taking time to rest is part of the process.',
+    insight: null,
+    goalReachedToday: false,
   },
 };
 
@@ -66,11 +68,11 @@ describe('dayCopy', () => {
     ).toBe('Add an exercise whenever you like.');
   });
 
-  it('closes with the weekly note once the day is over', () => {
+  it('closes with a short, warm message once the day is over', () => {
     const copy = dayCopy({ ...base, status: 'completed' });
     expect(copy).toEqual({
-      title: 'Tomorrow is a fresh start',
-      subtitle: 'Rest is part of the process.',
+      title: 'Rest well.',
+      subtitle: 'Taking time to rest is part of the process.',
     });
   });
 });

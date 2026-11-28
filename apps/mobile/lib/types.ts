@@ -36,6 +36,8 @@ export interface PracticeStats {
   days14: number;
   days28: number;
   weekCount: number;
+  /** Local dates practiced since the week began; absent on older APIs. */
+  weekDays?: string[];
   dueToday: boolean;
   expected14: number | null;
   expected28: number | null;

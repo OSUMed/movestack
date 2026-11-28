@@ -12,3 +12,6 @@ export const CELEBRATION_MS = 1500;
 /** The night slider lingers through its slower celebration before the
  * completed-day state takes over. */
 export const CLOSING_MS = 2800;
+/** After the night slider commits, the tally ring and card stamps play first;
+ * the week reflection waits for them, then arrives as the quiet payoff. */
+export const REFLECTION_MS = 2000;

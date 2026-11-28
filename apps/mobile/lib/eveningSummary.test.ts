@@ -1,61 +1,99 @@
 import { describe, expect, it } from 'vitest';
 import { eveningSummary } from './eveningSummary';
+import type { WeekExercise } from './weekReflection';
 
-const week = (targetPerWeek: number, weekCount: number, today: number) => ({
-  targetPerWeek,
+const ex = (
+  name: string,
+  target: number,
+  weekCount: number,
+  today: number,
+  weekDays?: string[],
+): WeekExercise => ({
+  name,
+  targetPerWeek: target,
   weekCount,
   todayLogs: Array.from({ length: today }, () => ({})),
+  weekDays,
 });
 
 describe('eveningSummary', () => {
-  it('celebrates a weekly target reached today', () => {
-    // 4 of 5 before today, 5 of 5 after one completion today.
-    const result = eveningSummary([week(5, 5, 1)]);
-    expect(result.headline).toBe("Look how far you've come");
-    expect(result.detail).toBe('1 weekly target reached today.');
+  it('names an exercise whose weekly target was reached today', () => {
+    // 2 of 3 before today, 3 of 3 after one log today.
+    const s = eveningSummary([
+      ex('Shoulder CARs', 3, 3, 1),
+      ex('Cat-cow', 2, 0, 0),
+    ]);
+    expect(s.insight).toBe('Shoulder CARs reached its weekly target.');
+    expect(s.goalReachedToday).toBe(true);
   });
 
-  it('counts several targets reached today, pluralized', () => {
-    const result = eveningSummary([
-      week(3, 3, 1),
-      week(2, 2, 1),
-      week(5, 1, 1),
+  it('counts several targets reached today', () => {
+    const s = eveningSummary([
+      ex('A', 3, 3, 1),
+      ex('B', 2, 2, 1),
+      ex('C', 5, 1, 1),
     ]);
-    expect(result.detail).toBe('2 weekly targets reached today.');
+    expect(s.insight).toBe('2 weekly targets reached today.');
+  });
+
+  it('calls out a fully completed week plan only on the day it completes', () => {
+    expect(eveningSummary([ex('A', 3, 3, 1), ex('B', 2, 2, 1)]).insight).toBe(
+      'Every weekly target is complete.',
+    );
+    // Everything was already met yesterday: nothing new to celebrate.
+    const again = eveningSummary([ex('A', 3, 4, 1), ex('B', 2, 2, 0)]);
+    expect(again.goalReachedToday).toBe(false);
+    expect(again.insight).not.toMatch(/target is complete|reached/);
   });
 
   it('does not re-celebrate a target that was already met before today', () => {
-    // 5 of 5 already by yesterday; today's extra log adds nothing new.
-    const result = eveningSummary([week(5, 6, 1)]);
-    expect(result.headline).toBe('Every little movement counts');
+    const s = eveningSummary([ex('A', 5, 6, 1)]);
+    expect(s.goalReachedToday).toBe(false);
+    expect(s.insight).toBe('You moved on 1 exercise today.');
   });
 
-  it('reports incremental progress without inventing a milestone', () => {
-    const result = eveningSummary([week(5, 2, 1), week(3, 1, 1)]);
-    expect(result.headline).toBe('Every little movement counts');
-    expect(result.detail).toBe('You moved on 2 exercises today.');
+  it('states progress toward an open goal for the furthest-along exercise', () => {
+    const s = eveningSummary([ex('Deadbugs', 3, 2, 1), ex('Cat-cow', 4, 1, 1)]);
+    expect(s.insight).toBe('Deadbugs: 2 of 3 this week.');
   });
 
-  it('mentions targets met earlier in the week, once, without claiming them today', () => {
-    const result = eveningSummary([week(5, 2, 1), week(2, 2, 0)]);
-    expect(result.detail).toBe(
-      'You moved on 1 exercise today. 1 weekly target met this week.',
+  it('says halfway only when it is exactly halfway', () => {
+    expect(eveningSummary([ex('Cat-cow', 2, 1, 1)]).insight).toBe(
+      'Cat-cow is halfway to its weekly target.',
+    );
+    expect(eveningSummary([ex('Cat-cow', 3, 1, 1)]).insight).toBe(
+      'Cat-cow: 1 of 3 this week.',
     );
   });
 
-  it('is kind on a day with no activity', () => {
-    const result = eveningSummary([week(5, 1, 0), week(3, 0, 0)]);
-    expect(result.headline).toBe('Tomorrow is a fresh start');
-    expect(result.detail).toBe('Rest is part of the process.');
+  it('uses consistency across days when no goal is in play', () => {
+    const days = ['2026-11-23', '2026-11-25', '2026-11-27'];
+    const s = eveningSummary([ex('Free move', 0, 3, 1, days)]);
+    expect(s.insight).toBe("That's your third practice day this week.");
   });
 
-  it('ignores exercises with no weekly target', () => {
-    expect(eveningSummary([week(0, 4, 1)]).headline).toBe(
-      'Every little movement counts',
-    );
+  it('falls back to a warm acknowledgment', () => {
+    const s = eveningSummary([ex('A', 0, 1, 1), ex('B', 0, 1, 1)]);
+    expect(s.insight).toBe('You moved on 2 exercises today.');
   });
 
-  it('handles an empty library', () => {
-    expect(eveningSummary([]).headline).toBe('Tomorrow is a fresh start');
+  it('keeps a rest day warm and neutral, with no insight to measure it by', () => {
+    const s = eveningSummary([ex('A', 3, 1, 0)]);
+    expect(s.headline).toBe('Rest well.');
+    expect(s.detail).toBe('Taking time to rest is part of the process.');
+    expect(s.insight).toBeNull();
+    expect(s.goalReachedToday).toBe(false);
+    expect(eveningSummary([]).insight).toBeNull();
+  });
+
+  it('never uses guilt or failure language', () => {
+    const all = [
+      eveningSummary([]),
+      eveningSummary([ex('A', 3, 1, 0)]),
+      eveningSummary([ex('A', 3, 2, 1)]),
+    ]
+      .map((s) => `${s.headline} ${s.detail} ${s.insight ?? ''}`)
+      .join(' ');
+    expect(all).not.toMatch(/miss|behind|streak|fail|only|unfinished|should/i);
   });
 });

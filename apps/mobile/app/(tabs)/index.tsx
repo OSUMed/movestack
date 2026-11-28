@@ -20,7 +20,13 @@ import type { Origin } from '@/components/day/celebrationMath';
 import { DaySlider } from '@/components/day/DaySlider';
 import { Dismissable } from '@/components/day/Dismissable';
 import { EndHint } from '@/components/day/EndHint';
-import { AWAKE, CELEBRATION_MS, CLOSING_MS } from '@/components/day/dayTiming';
+import {
+  AWAKE,
+  CELEBRATION_MS,
+  CLOSING_MS,
+  REFLECTION_MS,
+} from '@/components/day/dayTiming';
+import { WeekReflection } from '@/components/day/WeekReflection';
 import { makeDayStyles } from '@/components/day/dayStyles';
 import { AddExercisesModal } from '@/components/practice/AddExercisesModal';
 import { TodayProgress } from '@/components/practice/TodayProgress';
@@ -32,6 +38,7 @@ import { useEndReveal } from '@/hooks/useEndReveal';
 import { useTheme, useThemedStyles } from '@/hooks/useTheme';
 import { dayCopy, greetingFor } from '@/lib/dayCopy';
 import { eveningSummary } from '@/lib/eveningSummary';
+import { buildWeek, weeklyGoal, type WeekExercise } from '@/lib/weekReflection';
 import { haptics } from '@/lib/haptics';
 import { uuidv4 } from '@/lib/uuid';
 import { useCelebrationStore } from '@/stores/celebrationStore';
@@ -116,6 +123,22 @@ export default function TodayScreen() {
       : status === 'completed'
         ? 'rest'
         : 'dormant';
+  // This week, per exercise, for the closing reflection.
+  const weekStats = useMemo<WeekExercise[]>(() => {
+    const names = new Map(
+      (rows ?? []).map((i) => [i.exerciseId, i.exercise.name]),
+    );
+    return (p.stats.data ?? []).map((s) => ({
+      ...s,
+      id: s.exerciseId,
+      name: names.get(s.exerciseId),
+    }));
+  }, [p.stats.data, rows]);
+  const summary = useMemo(() => eveningSummary(weekStats), [weekStats]);
+  // The reflection plays only for the closing we just saved; a day restored
+  // from the server shows it already settled.
+  const justEnded =
+    stampedEndedAt !== null && state?.endedAt === stampedEndedAt;
   const showSlider = status === 'not_started' || celebrating;
   const endReveal = useEndReveal(status === 'active');
   const showEndSlider = endReveal.revealed || closing;
@@ -238,7 +261,7 @@ export default function TodayScreen() {
     revealed: revealKey > 0,
     greeting,
     // The closing note comes from what was actually recorded this week.
-    summary: eveningSummary(p.stats.data ?? []),
+    summary,
   });
 
   const header = (
@@ -258,6 +281,19 @@ export default function TodayScreen() {
           onComplete={startDay}
         />
       </Dismissable>
+
+      {status === 'completed' && state && p.stats.data && (
+        <WeekReflection
+          reflection={{
+            days: buildWeek(state.behavioralDate, weekStats),
+            goal: weeklyGoal(weekStats),
+            insight: summary.insight,
+            goalReachedToday: summary.goalReachedToday,
+          }}
+          animate={justEnded}
+          delay={REFLECTION_MS}
+        />
+      )}
 
       {status === 'completed' && (
         <Pressable

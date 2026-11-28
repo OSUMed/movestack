@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  FlatList,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import {
   useAnimatedReaction,
   useReducedMotion,
@@ -10,9 +17,15 @@ import { AwakeRow, DayGlow } from '@/components/day/Awakening';
 import { TALLY_START_MS, TALLY_STEP_MS } from '@/components/day/Celebration';
 import type { Origin } from '@/components/day/celebrationMath';
 import { DaySlider } from '@/components/day/DaySlider';
+import { WeekReflection } from '@/components/day/WeekReflection';
 import { Dismissable } from '@/components/day/Dismissable';
 import { EndHint } from '@/components/day/EndHint';
-import { AWAKE, CELEBRATION_MS, CLOSING_MS } from '@/components/day/dayTiming';
+import {
+  AWAKE,
+  CELEBRATION_MS,
+  CLOSING_MS,
+  REFLECTION_MS,
+} from '@/components/day/dayTiming';
 import { makeDayStyles } from '@/components/day/dayStyles';
 import { TodayProgress } from '@/components/practice/TodayProgress';
 import { TodayRow, type RowMode } from '@/components/practice/TodayRow';
@@ -20,6 +33,13 @@ import { useEndReveal } from '@/hooks/useEndReveal';
 import { useTheme, useThemedStyles } from '@/hooks/useTheme';
 import { dayCopy, greetingFor } from '@/lib/dayCopy';
 import { eveningSummary } from '@/lib/eveningSummary';
+import {
+  addDays,
+  buildWeek,
+  weekdayIndex,
+  weeklyGoal,
+  type WeekExercise,
+} from '@/lib/weekReflection';
 import { haptics } from '@/lib/haptics';
 import type { DayStatus, Exercise, TodayItem } from '@/lib/types';
 import { uuidv4 } from '@/lib/uuid';
@@ -54,6 +74,31 @@ const SAMPLES = [
 ] as const;
 
 const NOW = new Date().toISOString();
+
+/** The evenings Practice can show, as the sample exercises done "today". */
+const SCENARIOS = [
+  { id: 'goal', label: 'Goal reached', done: [0] },
+  { id: 'progress', label: 'Progress', done: [1] },
+  { id: 'full', label: 'Full day', done: [0, 1, 2, 3] },
+  { id: 'partial', label: 'Partial day', done: [1, 3] },
+  { id: 'rest', label: 'Rest day', done: [] },
+] as const;
+type ScenarioId = (typeof SCENARIOS)[number]['id'];
+
+const localDate = () => {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
+
+/** Earlier days this week the sample exercise was practiced: from Monday,
+ * one per earlier completion, never reaching into today or the future. */
+function earlierDays(today: string, count: number) {
+  const start = addDays(today, -weekdayIndex(today));
+  return Array.from({ length: Math.min(count, weekdayIndex(today)) }, (_, i) =>
+    addDays(start, i),
+  );
+}
 
 function sampleRows(): TodayItem[] {
   return SAMPLES.map((sample, index) => {
@@ -98,6 +143,7 @@ export default function PracticeScreen() {
   const celebrate = useCelebrationStore((s) => s.celebrate);
 
   const [tab, setTab] = useState<'morning' | 'evening'>('morning');
+  const [scenario, setScenario] = useState<ScenarioId>('goal');
   const [status, setStatus] = useState<DayStatus>('not_started');
   const [rows, setRows] = useState<TodayItem[]>(sampleRows);
   const [logs, setLogs] = useState<Record<string, Log[]>>({});
@@ -159,12 +205,23 @@ export default function PracticeScreen() {
 
   // This week's numbers for the closing note: the samples' earlier
   // completions plus whatever was done in this practice day.
-  const weekStats = rows.map((item, index) => ({
-    targetPerWeek: item.exercise.targetPerWeek,
-    weekCount:
-      SAMPLES[index % SAMPLES.length].earlier + logsFor(item.exerciseId).length,
-    todayLogs: logsFor(item.exerciseId),
-  }));
+  const today = localDate();
+  const weekStats: WeekExercise[] = rows.map((item, index) => {
+    const sample = SAMPLES[index % SAMPLES.length];
+    const todayLogs = logsFor(item.exerciseId);
+    return {
+      id: item.exerciseId,
+      name: item.exercise.name,
+      targetPerWeek: item.exercise.targetPerWeek ?? 0,
+      weekCount: sample.earlier + todayLogs.length,
+      todayLogs,
+      weekDays: [
+        ...earlierDays(today, sample.earlier),
+        ...(todayLogs.length > 0 ? [today] : []),
+      ],
+    };
+  });
+  const summary = eveningSummary(weekStats);
 
   function tapStamps(flags: boolean[]) {
     stampTimers.current.forEach(clearTimeout);
@@ -228,11 +285,12 @@ export default function PracticeScreen() {
     nightGesture.set(0);
   }
 
-  // Jump straight to either ritual: a fresh morning, or an evening with two
-  // exercises already done so the closing tally has something to show.
-  function pick(next: 'morning' | 'evening') {
+  // Jump straight to either ritual: a fresh morning, or an evening in one of
+  // the scenarios, with the matching exercises already done.
+  function pick(next: 'morning' | 'evening', id: ScenarioId = scenario) {
     startOver();
     setTab(next);
+    setScenario(id);
     if (next === 'evening') {
       const fresh = sampleRows();
       const at = new Date().toISOString();
@@ -240,8 +298,8 @@ export default function PracticeScreen() {
       setRevealKey(1);
       setLogs(
         Object.fromEntries(
-          fresh
-            .slice(0, 2)
+          SCENARIOS.find((sc) => sc.id === id)!
+            .done.map((i) => fresh[i])
             .map((item, i) => [
               item.exerciseId,
               [{ id: `practice-log-${i}`, performedAt: at }],
@@ -258,7 +316,7 @@ export default function PracticeScreen() {
     firstUpName: firstUp?.exercise.name,
     revealed: revealKey > 0,
     greeting,
-    summary: eveningSummary(weekStats),
+    summary,
   });
 
   const header = (
@@ -297,6 +355,36 @@ export default function PracticeScreen() {
         ))}
       </View>
 
+      {tab === 'evening' && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={practiceStyles.chips}
+        >
+          {SCENARIOS.map((sc) => (
+            <Pressable
+              key={sc.id}
+              onPress={() => pick('evening', sc.id)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: scenario === sc.id }}
+              style={[
+                practiceStyles.chip,
+                scenario === sc.id && practiceStyles.chipOn,
+              ]}
+            >
+              <Text
+                style={[
+                  practiceStyles.chipText,
+                  scenario === sc.id && practiceStyles.chipTextOn,
+                ]}
+              >
+                {sc.label}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
+
       <View>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.subtitle}>{subtitle}</Text>
@@ -312,6 +400,19 @@ export default function PracticeScreen() {
           onComplete={startDay}
         />
       </Dismissable>
+
+      {status === 'completed' && (
+        <WeekReflection
+          reflection={{
+            days: buildWeek(today, weekStats),
+            goal: weeklyGoal(weekStats),
+            insight: summary.insight,
+            goalReachedToday: summary.goalReachedToday,
+          }}
+          animate={stamped}
+          delay={REFLECTION_MS}
+        />
+      )}
 
       {status === 'completed' && (
         <Pressable
@@ -429,6 +530,17 @@ const makePracticeStyles = (c: ThemeTokens) =>
     tabOn: { backgroundColor: c.card },
     tabText: { fontSize: 14, fontWeight: '500', color: c.mutedForeground },
     tabTextOn: { color: c.foreground, fontWeight: '600' },
+    chips: { gap: 8 },
+    chip: {
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: c.input,
+    },
+    chipOn: { backgroundColor: c.card, borderColor: c.primary },
+    chipText: { fontSize: 13, color: c.mutedForeground },
+    chipTextOn: { color: c.foreground, fontWeight: '600' },
     bannerText: { flex: 1, fontSize: 13, color: c.mutedForeground },
     startOver: { fontSize: 14, fontWeight: '600', color: c.foreground },
   });
