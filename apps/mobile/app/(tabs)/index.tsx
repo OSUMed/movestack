@@ -19,6 +19,7 @@ import { TALLY_START_MS, TALLY_STEP_MS } from '@/components/day/Celebration';
 import type { Origin } from '@/components/day/celebrationMath';
 import { DaySlider } from '@/components/day/DaySlider';
 import { Dismissable } from '@/components/day/Dismissable';
+import { EndHint } from '@/components/day/EndHint';
 import { AWAKE, CELEBRATION_MS, CLOSING_MS } from '@/components/day/dayTiming';
 import { makeDayStyles } from '@/components/day/dayStyles';
 import { AddExercisesModal } from '@/components/practice/AddExercisesModal';
@@ -27,6 +28,7 @@ import { TodayRow, type RowMode } from '@/components/practice/TodayRow';
 import { Button } from '@/components/ui/Button';
 import { useDay } from '@/hooks/useDay';
 import { usePractice } from '@/hooks/usePractice';
+import { useEndReveal } from '@/hooks/useEndReveal';
 import { useTheme, useThemedStyles } from '@/hooks/useTheme';
 import { dayCopy, greetingFor } from '@/lib/dayCopy';
 import { eveningSummary } from '@/lib/eveningSummary';
@@ -115,7 +117,8 @@ export default function TodayScreen() {
         ? 'rest'
         : 'dormant';
   const showSlider = status === 'not_started' || celebrating;
-  const showEndSlider = status === 'active' || closing;
+  const endReveal = useEndReveal(status === 'active');
+  const showEndSlider = endReveal.revealed || closing;
 
   async function startDay(origin: Origin, impact: Promise<void>) {
     setCelebrating(true);
@@ -156,6 +159,7 @@ export default function TodayScreen() {
   }
 
   async function endDay(origin: Origin, impact: Promise<void>) {
+    endReveal.hide();
     setClosing(true);
     try {
       const closed = await end.mutateAsync(state!.behavioralDate);
@@ -299,23 +303,30 @@ export default function TodayScreen() {
     <View style={styles.screen}>
       <DayGlow awaken={awaken} />
       <FlatList
+        alwaysBounceVertical
+        onScrollEndDrag={endReveal.onScrollEndDrag}
         data={rows ?? []}
         keyExtractor={(item) => `${item.id}-${revealKey}`}
         contentContainerStyle={styles.list}
         ListHeaderComponent={header}
         ListFooterComponent={
-          <Dismissable visible={showEndSlider}>
-            <View style={{ paddingTop: 24 }}>
-              <DaySlider
-                tone="evening"
-                label="Slide to end your day"
-                doneLabel="Rest well"
-                fallbackLabel="End my day"
-                progress={nightGesture}
-                onComplete={endDay}
-              />
-            </View>
-          </Dismissable>
+          <>
+            <Dismissable visible={status === 'active' && !showEndSlider}>
+              <EndHint onPress={endReveal.reveal} />
+            </Dismissable>
+            <Dismissable visible={showEndSlider}>
+              <View style={{ paddingTop: 24 }}>
+                <DaySlider
+                  tone="evening"
+                  label="Slide to end your day"
+                  doneLabel="Rest well"
+                  fallbackLabel="End my day"
+                  progress={nightGesture}
+                  onComplete={endDay}
+                />
+              </View>
+            </Dismissable>
+          </>
         }
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         refreshControl={
