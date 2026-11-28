@@ -17,7 +17,10 @@ if (!DATABASE_URL || !OWNER_ID) {
   throw new Error('EXPORT_DATABASE_URL and EXPORT_OWNER_ID must be set');
 }
 
-const outPath = join(dirname(fileURLToPath(import.meta.url)), 'exercise-practice-review.json');
+const outPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'exercise-practice-review.json',
+);
 const pool = new pg.Pool({ connectionString: DATABASE_URL });
 
 try {
@@ -47,9 +50,10 @@ try {
   );
 
   const totalInDatabase = (
-    await pool.query('SELECT count(*)::int AS count FROM exercises WHERE owner_id = $1', [
-      OWNER_ID,
-    ])
+    await pool.query(
+      'SELECT count(*)::int AS count FROM exercises WHERE owner_id = $1',
+      [OWNER_ID],
+    )
   ).rows[0].count;
 
   const output = {
