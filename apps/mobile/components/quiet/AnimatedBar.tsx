@@ -38,7 +38,7 @@ export function AnimatedBar({
     <View
       style={[
         styles.track,
-        { height, borderRadius: height / 2, backgroundColor: q.accentSoft },
+        { height, borderRadius: height / 2, backgroundColor: q.progressTrack },
       ]}
       importantForAccessibility="no-hide-descendants"
     >

@@ -1,3 +1,4 @@
+import quietTokens from './quietJoy.tokens.json';
 // Imported straight from apps/web so both apps share one set of theme files.
 import autumnCafe from '../../web/src/themes/definitions/autumn-cafe.json';
 import coastalNight from '../../web/src/themes/definitions/coastal-night.json';
@@ -19,6 +20,27 @@ export const THEMES: ThemeDefinition[] = [
   goldenGrove,
   starlight,
   autumnCafe,
+  ...Object.entries(quietTokens.editions).map(([id, edition]) => {
+    const p = edition.light.palette;
+    return {
+      id,
+      name: edition.name,
+      description: edition.description,
+      motif: edition.motif,
+      colors: {
+        base: p.background,
+        structure: p.text,
+        primary: p.accent,
+        achievement: p.motif,
+        warm: p.expressiveAccent,
+      },
+      progressComplete: {
+        gradientStart: p.accent,
+        gradientEnd: p.motif,
+        glow: p.motif,
+      },
+    };
+  }),
 ].map(validateTheme);
 
 const THEMES_BY_ID = new Map(THEMES.map((t) => [t.id, t]));

@@ -66,7 +66,7 @@ const makeStyles = (q: QuietPalette) =>
       borderRadius: radius.small,
       paddingHorizontal: space[2],
     },
-    segmentOn: { backgroundColor: q.strongAccent },
+    segmentOn: { backgroundColor: q.accentSoft },
     label: { ...type('label'), color: q.secondary },
-    labelOn: { color: q.onAccent },
+    labelOn: { color: q.strongAccent },
   });

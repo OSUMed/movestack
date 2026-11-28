@@ -1,6 +1,15 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { QuietButton } from '@/components/quiet/Button';
+import { useCelebrationStore } from '@/stores/celebrationStore';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import {
   resolveStyle,
+  editionCelebration,
   shapesFor,
   type PieceShape,
   type Season,
@@ -9,9 +18,10 @@ import {
 } from '@/components/day/celebrationMath';
 import { paletteFor } from '@/components/day/celebrationPalette';
 import { Glyph, isGlyph } from '@/components/day/Glyph';
-import { useTheme, useThemedStyles } from '@/hooks/useTheme';
+import { useTheme } from '@/hooks/useTheme';
+import { useQuietStyles } from '@/hooks/useQuiet';
 import { useThemeStore } from '@/stores/themeStore';
-import type { ThemeTokens } from '@/theme/tokens';
+import type { QuietPalette } from '@/theme/quietJoy';
 
 const SEASON_LABEL: Record<Season, string> = {
   autumn: 'Autumn',
@@ -20,7 +30,7 @@ const SEASON_LABEL: Record<Season, string> = {
   summer: 'Summer',
 };
 
-const STYLE_LABEL: Record<StyleId, string> = {
+const STYLE_LABEL: Partial<Record<StyleId, string>> = {
   confetti: 'classic confetti',
   autumn: 'autumn leaves',
   winter: 'winter snow',
@@ -74,16 +84,51 @@ const OPTIONS: { choice: StyleChoice; title: string; blurb: string }[] = [
  * "Seasonal" follows the calendar; the rest are fixed, so every look can be
  * tried on its own. */
 export function CelebrationStyles() {
-  const styles = useThemedStyles(makeStyles);
+  const styles = useQuietStyles(makeStyles);
   const choice = useThemeStore((s) => s.celebrationStyle);
   const setChoice = useThemeStore((s) => s.setCelebrationStyle);
   const themeId = useThemeStore((s) => s.themeId);
   const now = new Date();
   const seasonNow = resolveStyle('seasonal', themeId, now) as Season;
   const themeStyle = resolveStyle('theme', themeId, now);
+  const celebrate = useCelebrationStore((s) => s.celebrate);
+  const { width, height } = useWindowDimensions();
 
   return (
     <View style={styles.list}>
+      {editionCelebration(themeId) && (
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'space-between',
+            gap: 8,
+          }}
+        >
+          <QuietButton
+            label="Preview Start Day"
+            variant="text"
+            onPress={() =>
+              celebrate({
+                tone: 'morning',
+                origin: { x: width / 2, y: height / 2 },
+                preview: true,
+              })
+            }
+          />
+          <QuietButton
+            label="Preview End Day"
+            variant="text"
+            onPress={() =>
+              celebrate({
+                tone: 'evening',
+                origin: { x: width / 2, y: height / 2 },
+                preview: true,
+              })
+            }
+          />
+        </View>
+      )}
       {OPTIONS.map((option) => {
         const selected = option.choice === choice;
         const previewStyle = resolveStyle(option.choice, themeId, now);
@@ -91,7 +136,7 @@ export function CelebrationStyles() {
           option.choice === 'seasonal'
             ? `Follows the calendar. Right now: ${SEASON_LABEL[seasonNow]}.`
             : option.choice === 'theme'
-              ? `Picks the look that suits your theme. Right now: ${STYLE_LABEL[themeStyle]}.`
+              ? `Picks the look that suits your theme. Right now: ${editionCelebration(themeStyle)?.label ?? STYLE_LABEL[themeStyle]}.`
               : option.blurb;
         return (
           <Pressable
@@ -124,13 +169,16 @@ function Shapes({ style }: { style: StyleId }) {
   const { colors, dark } = useTheme();
   const palette = paletteFor(style, colors, dark);
   const shapes = [...new Set(shapesFor(style))].slice(0, 4);
+  const samples = editionCelebration(style)
+    ? Array<PieceShape>(4).fill(shapes[0])
+    : shapes;
   return (
     <>
-      {shapes.map((shape, i) => (
+      {samples.map((shape, i) => (
         <Mini
-          key={shape}
+          key={i}
           shape={shape}
-          color={palette[i % palette.length]}
+          color={palette[i]}
           accent={palette[(i + 2) % palette.length]}
         />
       ))}
@@ -177,20 +225,20 @@ const miniStyles = StyleSheet.create({
   dot: { width: 10, height: 10, borderRadius: 5 },
 });
 
-const makeStyles = (c: ThemeTokens) =>
+const makeStyles = (c: QuietPalette) =>
   StyleSheet.create({
     list: { gap: 10 },
     row: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      backgroundColor: c.card,
+      backgroundColor: c.elevated,
       borderRadius: 14,
       borderWidth: 2,
-      borderColor: c.border,
+      borderColor: c.divider,
       padding: 12,
     },
-    rowSelected: { borderColor: c.primary },
+    rowSelected: { borderColor: c.strongAccent },
     preview: {
       width: 96,
       height: 36,
@@ -199,25 +247,25 @@ const makeStyles = (c: ThemeTokens) =>
       justifyContent: 'space-between',
       paddingHorizontal: 6,
       borderRadius: 10,
-      backgroundColor: c.muted,
+      backgroundColor: c.surface,
     },
     text: { flex: 1, gap: 2 },
-    title: { fontSize: 15, fontWeight: '600', color: c.foreground },
-    blurb: { fontSize: 13, lineHeight: 18, color: c.mutedForeground },
+    title: { fontSize: 15, fontWeight: '600', color: c.text },
+    blurb: { fontSize: 13, lineHeight: 18, color: c.secondary },
     radio: {
       width: 22,
       height: 22,
       borderRadius: 11,
       borderWidth: 2,
-      borderColor: c.input,
+      borderColor: c.secondary,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    radioSelected: { borderColor: c.primary },
+    radioSelected: { borderColor: c.strongAccent },
     radioDot: {
       width: 10,
       height: 10,
       borderRadius: 5,
-      backgroundColor: c.primary,
+      backgroundColor: c.strongAccent,
     },
   });

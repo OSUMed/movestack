@@ -1,4 +1,4 @@
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { Motif } from '@/components/quiet/Motif';
 import type { QuietPalette } from '@/theme/quietJoy';
 
@@ -15,12 +15,51 @@ export function Sparkle({ size, color }: { size: number; color: string }) {
   );
 }
 
-/**
- * The end of the trail: the same small sun that ends the greeting's day,
- * in the theme's own ornament color. One shape for every theme, so the
- * journey always reads as "toward a new day" and the six themes carry the
- * same visual weight; their personality is in the colors and the sparks.
- */
-export function Destination({ size, q }: { size: number; q: QuietPalette }) {
-  return <Motif kind="sun" color={q.motif} size={size} />;
+const ornaments = {
+  'warm-forest': 'M16 2L23 12H20L26 21H21L28 26H18V30H14V26H4L11 21H6L12 12H9Z',
+  'autumn-cafe':
+    'M5 25Q3 15 13 10L25 4Q30 16 22 23Q15 30 9 26L5 30L3 28L19 13Z',
+  'coastal-night':
+    'M10 29L13 13H19L22 29Z M11 11V7H21V11Z M9 6L16 2L23 6Z M2 8H8V10H2Z M24 8H30V10H24Z',
+  'golden-grove':
+    'M14 29V21Q6 22 4 16Q1 10 7 8Q6 2 13 3Q18 0 22 5Q29 4 29 11Q34 18 26 21Q22 23 18 21V29Z',
+  'mint-lilac':
+    'M16 2L21 10L28 7L27 16L30 22L21 23L16 30L11 23L2 22L5 16L4 7L11 10Z M16 8L11 16L16 24L21 16Z',
+  starlight: STAR_PATH,
+} as const;
+
+/** Keeps the original artwork slot, anchor, and arrival animation. */
+export function Destination({
+  size,
+  q,
+  themeId,
+}: {
+  size: number;
+  q: QuietPalette;
+  themeId: string;
+}) {
+  if (!Object.hasOwn(ornaments, themeId))
+    return <Motif kind="sun" color={q.motif} size={size} />;
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      accessible={false}
+      pointerEvents="none"
+    >
+      <Circle cx={16} cy={16} r={16} fill={q.background} opacity={0.85} />
+      <Path
+        d={ornaments[themeId as keyof typeof ornaments]}
+        fill={q.motif}
+        fillRule="evenodd"
+      />
+      {themeId === 'golden-grove' && (
+        <>
+          <Circle cx={11} cy={12} r={2} fill={q.background} />
+          <Circle cx={22} cy={11} r={2} fill={q.background} />
+        </>
+      )}
+    </Svg>
+  );
 }

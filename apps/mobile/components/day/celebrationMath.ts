@@ -1,3 +1,4 @@
+import quietTokens from '@/theme/quietJoy.tokens.json';
 // Pure helpers for the day celebrations: easing, the falling-piece physics,
 // the styles, and the generators that scatter pieces. No React Native
 // imports, so they are unit-testable. The functions the animation calls
@@ -51,10 +52,18 @@ export function easeOutSoft(p: number) {
 
 export type Season = 'autumn' | 'winter' | 'spring' | 'summer';
 /** What actually falls on a given day. */
-export type StyleId = 'confetti' | Season | 'ocean' | 'night';
+export type BaseStyle = 'confetti' | Season | 'ocean' | 'night';
+type EditionStyle = keyof typeof quietTokens.editions;
+export type StyleId = BaseStyle | EditionStyle;
+
+export function editionCelebration(style: string) {
+  return Object.hasOwn(quietTokens.editions, style)
+    ? quietTokens.editions[style as EditionStyle].celebration
+    : undefined;
+}
 /** What the user picks: a fixed style, the one that suits their MoveStack
  * theme, or the one that suits the calendar. */
-export type StyleChoice = 'theme' | 'seasonal' | StyleId;
+export type StyleChoice = 'theme' | 'seasonal' | BaseStyle;
 
 /** Northern-hemisphere seasons by calendar month. */
 export function seasonFor(date: Date): Season {
@@ -77,7 +86,9 @@ const THEME_STYLES: Record<string, StyleId> = {
 };
 
 export function styleForTheme(themeId: string): StyleId {
-  return THEME_STYLES[themeId] ?? 'confetti';
+  return editionCelebration(themeId)
+    ? (themeId as EditionStyle)
+    : (THEME_STYLES[themeId] ?? 'confetti');
 }
 
 export function resolveStyle(
@@ -86,7 +97,7 @@ export function resolveStyle(
   now: Date,
 ): StyleId {
   if (choice === 'seasonal') return seasonFor(now);
-  if (choice !== 'theme' && choice in STYLES) return choice;
+  if (choice !== 'theme' && Object.hasOwn(STYLES, choice)) return choice;
   // Anything else, including a value saved by an older version, follows the
   // theme.
   return styleForTheme(themeId);
@@ -105,6 +116,10 @@ export type PieceShape =
   | 'blossom'
   | 'bubble'
   | 'star'
+  | 'brush-leaf'
+  | 'bamboo-leaf'
+  | 'alpine-crystal'
+  | 'rose-petal'
   // Gesture energy layer.
   | 'spark'
   | 'mote'
@@ -135,7 +150,7 @@ interface StyleSpec {
   scale: number;
 }
 
-const STYLES: Record<StyleId, StyleSpec> = {
+const STYLES: Record<BaseStyle, StyleSpec> = {
   confetti: {
     morning: [
       ['rect', 0.32],
@@ -286,15 +301,29 @@ const STYLES: Record<StyleId, StyleSpec> = {
   },
 };
 
+function styleSpec(style: StyleId): StyleSpec {
+  const edition = editionCelebration(style);
+  if (!edition) return STYLES[style as BaseStyle];
+  const base = STYLES[edition.motion as BaseStyle];
+  return {
+    ...base,
+    morning: [[edition.shape as PieceShape, 1]],
+    energy: {
+      ...base.energy,
+      shapes: [[edition.energyShape as PieceShape, 1]],
+    },
+  };
+}
+
 /** The celebration layer's shapes for a style (the morning cascade; the
  * evening is all gesture energy). */
 export function shapesFor(style: StyleId): PieceShape[] {
-  return STYLES[style].morning.map(([shape]) => shape);
+  return styleSpec(style).morning.map(([shape]) => shape);
 }
 
 /** The gesture-energy layer's shapes for a style. */
 export function energyShapesFor(style: StyleId): PieceShape[] {
-  return STYLES[style].energy.shapes.map(([shape]) => shape);
+  return styleSpec(style).energy.shapes.map(([shape]) => shape);
 }
 
 /** Every palette has this many colors, so any piece's color index is valid
@@ -403,14 +432,18 @@ function dimensions(shape: PieceShape, scale: number, rng: Rng) {
       const d = s(6, 4);
       return { w: d, h: d };
     }
+    case 'rose-petal':
     case 'petal':
       return { w: s(6, 4), h: s(11, 7) };
+    case 'brush-leaf':
+    case 'bamboo-leaf':
     case 'leaf':
       return { w: s(11, 6), h: s(15, 8) };
     case 'maple': {
       const d = s(13, 8);
       return { w: d, h: d };
     }
+    case 'alpine-crystal':
     case 'snowflake': {
       const d = s(10, 8);
       return { w: d, h: d };
@@ -439,6 +472,7 @@ function dimensions(shape: PieceShape, scale: number, rng: Rng) {
  * snowflakes turn slowly, stars slower still than paper, bubbles barely. */
 const SPIN_SCALE: Partial<Record<PieceShape, number>> = {
   snowflake: 0.3,
+  'alpine-crystal': 0.3,
   star: 0.6,
   bubble: 0.15,
 };
@@ -497,7 +531,7 @@ export function morningConfetti(
   rng: Rng = Math.random,
 ): ConfettiPiece[] {
   const { width, height, origin } = field;
-  const spec = STYLES[field.style];
+  const spec = styleSpec(field.style);
   const pieces: ConfettiPiece[] = [];
 
   for (let i = 0; i < CASCADE_MORNING; i++) {
@@ -571,7 +605,7 @@ export function eveningConfetti(
   rng: Rng = Math.random,
 ): ConfettiPiece[] {
   const { origin } = field;
-  const spec = STYLES[field.style];
+  const spec = styleSpec(field.style);
   const pieces: ConfettiPiece[] = [];
 
   // Inward: with no fall (vt = 0), a piece launched inward at radius * drag

@@ -2,20 +2,22 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrast } from './contrast';
-import {
-  functionalPalette,
-  isDarkPalette,
-  tokens,
-  type QuietPalette,
-} from './quietJoy';
+import { quietPalette, isDarkPalette, tokens } from './quietJoy';
 
-const themes = Object.entries(tokens.themes) as [string, QuietPalette][];
+import { THEMES } from '../../web/src/themes/registry';
+import { buildTokens } from './tokens';
+
+const themes = Object.entries(tokens.themes);
 
 // [foreground, background, minimum ratio, why]. 4.5 for text, 3 for large
 // text and essential graphics (WCAG 2.2 AA).
 // Note: secondary and muted text are NOT guaranteed on accentSoft (4.1-4.9:1);
 // the design puts only primary text there, and so must the components.
-const PAIRS: [keyof QuietPalette, keyof QuietPalette, number][] = [
+const PAIRS: [
+  keyof (typeof tokens.themes)['Warm Forest'],
+  keyof (typeof tokens.themes)['Warm Forest'],
+  number,
+][] = [
   ['text', 'background', 4.5],
   ['secondary', 'background', 4.5],
   ['muted', 'background', 4.5],
@@ -59,72 +61,61 @@ describe('Quiet Joy palettes', () => {
   });
 });
 
-describe('Quiet Joy v1.1 functional palette', () => {
-  const functional = themes.map(
-    ([name, p]) => [name, functionalPalette(p, isDarkPalette(p))] as const,
+describe('Quiet Joy v1.3 resolution', () => {
+  const allThemes = [
+    ...THEMES,
+    ...Object.keys(tokens.editions).map((id) => ({
+      ...THEMES[0],
+      id,
+      name: tokens.editions[id as keyof typeof tokens.editions].name,
+    })),
+  ];
+  const variants = allThemes.flatMap((theme) =>
+    [false, true].map((dark) => ({
+      theme,
+      dark,
+      name: `${theme.name} ${dark ? 'dark' : 'light'}`,
+    })),
   );
-
-  it('keeps each theme’s accent, strongAccent, accentSoft and motif exactly', () => {
-    for (const [name, p] of themes) {
-      const f = functionalPalette(p, isDarkPalette(p));
-      for (const role of [
-        'accent',
-        'strongAccent',
-        'accentSoft',
-        'motif',
-        'success',
-        'danger',
-        'focus',
-      ] as const) {
-        expect(f[role], `${name}: ${role}`).toBe(p[role]);
-      }
-    }
-  });
-
-  it('shares one neutral foundation per appearance, not six', () => {
-    const light = functional.filter(([, f]) => !isDarkPalette(f));
-    const dark = functional.filter(([, f]) => isDarkPalette(f));
-    expect(light.length).toBeGreaterThan(0);
-    expect(dark.length).toBeGreaterThan(0);
-    for (const group of [light, dark]) {
-      for (const role of [
-        'background',
-        'surface',
-        'elevated',
-        'text',
-        'secondary',
-        'muted',
-        'divider',
-        'onAccent',
-      ] as const) {
-        const values = new Set(group.map(([, f]) => f[role]));
-        expect(values.size, role).toBe(1);
-      }
-    }
-  });
-
-  it.each(functional)('%s: functional text pairs meet WCAG AA', (name, f) => {
-    for (const [fg, bg, min] of PAIRS) {
-      expect(
-        contrast(f[fg], f[bg]),
-        `${name}: ${fg} on ${bg}`,
-      ).toBeGreaterThanOrEqual(min);
-    }
-  });
-
-  // `accent` (unlike strongAccent) is decorative-only per docs/design/quiet-joy
-  // 02-themes.md, and measurably so here: on the new neutral surfaces it
-  // misses the 3:1 bar for meaningful graphics (e.g. a progress-bar fill) in
-  // Mint & Lilac and Golden Grove. Components must keep using strongAccent
-  // for anything that carries meaning; this test documents why.
-  it('confirms accent is not safe as a meaningful-graphic color on functional surfaces', () => {
-    const tooLow = functional.filter(
-      ([, f]) => contrast(f.accent, f.surface) < 3,
-    );
-    expect(tooLow.map(([name]) => name)).toEqual(
-      expect.arrayContaining(['Mint & Lilac', 'Golden Grove']),
-    );
-  });
+  it.each(variants)(
+    '$name resolves neutral workspaces and accessible control pairs',
+    ({ theme, dark }) => {
+      const derived = buildTokens(theme, dark);
+      const { palette: p, navigation: n } = quietPalette(
+        theme.id,
+        dark,
+        derived,
+      );
+      const today = quietPalette(
+        theme.id,
+        dark,
+        derived,
+        'expressive',
+        true,
+      ).palette;
+      expect(isDarkPalette(p)).toBe(dark);
+      expect(today.background).not.toBe(p.background);
+      expect(p.progressTrack).toBe(dark ? '#36373C' : '#E2E4E1');
+      for (const [fg, bg, min, label] of [
+        [p.text, p.background, 4.5, 'canvas text'],
+        [p.secondary, p.surface, 4.5, 'surface text'],
+        [p.muted, p.surface, 4.5, 'muted text'],
+        [p.text, p.elevated, 4.5, 'menu text'],
+        [p.text, p.accentSoft, 4.5, 'selected calendar date'],
+        [p.onAccent, p.strongAccent, 4.5, 'primary and completion foreground'],
+        [p.strongAccent, p.accentSoft, 4.5, 'selection and secondary action'],
+        [p.strongAccent, p.background, 4.5, 'canvas action'],
+        [p.strongAccent, p.surface, 4.5, 'unlogged action'],
+        [p.strongAccent, p.progressTrack, 3, 'progress fill'],
+        [n.active, n.surface, 4.5, 'active tab'],
+        [n.inactive, n.surface, 4.5, 'inactive tab'],
+        [today.text, today.background, 4.5, 'Today primary'],
+        [today.secondary, today.background, 4.5, 'Today secondary'],
+        [today.strongAccent, today.background, 4.5, 'Today action'],
+      ] as const)
+        expect(contrast(fg, bg), label).toBeGreaterThanOrEqual(min);
+    },
+  );
 });
 
 describe('type scale', () => {

@@ -24,7 +24,7 @@ const OWN_HEADER = new Set([
  * a tab route, so the menu can always reach it.
  */
 export default function TabLayout() {
-  const { q } = useQuiet();
+  const { q, navigation } = useQuiet();
   const insets = useSafeAreaInsets();
   const shortcuts = useNavStore((s) => s.shortcuts);
 
@@ -40,13 +40,13 @@ export default function TabLayout() {
             ? { display: 'none' }
             : {
                 height: layout.tabHeight + insets.bottom,
-                backgroundColor: q.surface,
-                borderTopColor: q.divider,
+                backgroundColor: navigation.surface,
+                borderTopColor: navigation.divider,
                 borderTopWidth: stroke.divider,
               },
         tabBarItemStyle: { gap: 4 },
-        tabBarActiveTintColor: q.strongAccent,
-        tabBarInactiveTintColor: q.secondary,
+        tabBarActiveTintColor: navigation.active,
+        tabBarInactiveTintColor: navigation.inactive,
         tabBarLabel: ({ focused, color, children }) => (
           <Text
             style={[

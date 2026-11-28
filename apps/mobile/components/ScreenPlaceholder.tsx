@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { useThemedStyles } from '@/hooks/useTheme';
-import type { ThemeTokens } from '@/theme/tokens';
+import { useQuietStyles } from '@/hooks/useQuiet';
+import type { QuietPalette } from '@/theme/quietJoy';
 
 interface ScreenPlaceholderProps {
   title: string;
@@ -12,7 +12,7 @@ export function ScreenPlaceholder({
   title,
   description,
 }: ScreenPlaceholderProps) {
-  const styles = useThemedStyles(makeStyles);
+  const styles = useQuietStyles(makeStyles);
 
   return (
     <View style={styles.container}>
@@ -24,7 +24,7 @@ export function ScreenPlaceholder({
   );
 }
 
-const makeStyles = (c: ThemeTokens) =>
+const makeStyles = (c: QuietPalette) =>
   StyleSheet.create({
     container: {
       flex: 1,
@@ -34,13 +34,13 @@ const makeStyles = (c: ThemeTokens) =>
       padding: 24,
     },
     card: {
-      backgroundColor: c.card,
+      backgroundColor: c.elevated,
       borderRadius: 20,
       padding: 24,
       width: '100%',
       maxWidth: 360,
       borderWidth: 1,
-      borderColor: c.border,
+      borderColor: c.divider,
       shadowColor: '#000',
       shadowOpacity: 0.06,
       shadowRadius: 16,
@@ -50,8 +50,8 @@ const makeStyles = (c: ThemeTokens) =>
     title: {
       fontSize: 20,
       fontWeight: '700',
-      color: c.foreground,
+      color: c.text,
       marginBottom: 8,
     },
-    description: { fontSize: 15, lineHeight: 22, color: c.mutedForeground },
+    description: { fontSize: 15, lineHeight: 22, color: c.secondary },
   });

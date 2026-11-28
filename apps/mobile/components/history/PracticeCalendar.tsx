@@ -125,8 +125,8 @@ export function PracticeCalendar() {
                   borderRadius: 8,
                   backgroundColor:
                     selected === date ? q.accentSoft : q.background,
-                  borderWidth: date === today ? 2 : 0,
-                  borderColor: q.focus,
+                  borderWidth: date === today || selected === date ? 2 : 0,
+                  borderColor: selected === date ? q.strongAccent : q.secondary,
                 }}
               >
                 <Text
