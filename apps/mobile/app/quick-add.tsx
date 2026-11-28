@@ -21,6 +21,7 @@ import { Stepper } from '@/components/quiet/Stepper';
 import { useCollections, useCreateCollection } from '@/hooks/useCollections';
 import { useQuickAddExercise } from '@/hooks/useExercises';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { ContextMenuHost } from '@/components/quiet/ContextMenu';
 import { pickOne } from '@/lib/actions';
 import { haptics } from '@/lib/haptics';
 import { CADENCE_OPTIONS, cadenceToInput, type Cadence } from '@/lib/library';
@@ -352,6 +353,8 @@ export default function QuickAddScreen() {
         onCreate={(n) => void create(n)}
         onClose={() => setPicking(false)}
       />
+      {/* Pickers can't use the root Modal over this native modal screen. */}
+      <ContextMenuHost inline />
     </KeyboardAvoidingView>
   );
 }

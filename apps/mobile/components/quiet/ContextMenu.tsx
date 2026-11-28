@@ -1,6 +1,7 @@
 import { SymbolView } from 'expo-symbols';
 import {
   useEffect,
+  useId,
   useRef,
   useState,
   type ComponentRef,
@@ -147,7 +148,10 @@ type TriggerProps = Omit<
   children: ReactNode | ((s: PressableStateCallbackType) => ReactNode);
 };
 
-const RESTING: PressableStateCallbackType = { pressed: false };
+const RESTING = {
+  pressed: false,
+  hovered: false,
+} as PressableStateCallbackType;
 
 /**
  * A row that opens a context menu on long press: a selection haptic, the
@@ -204,15 +208,45 @@ export function ContextMenuTrigger({
 }
 
 /**
- * Renders the one open menu. A transparent Modal, so it sits above every
- * screen, including native modal screens like the exercise editor.
- * Mounted once in the root layout.
+ * Renders the one open menu. At the root it uses a transparent Modal, so it
+ * sits above headers and the tab bar. A native modal screen (the exercise
+ * editor, quick add) can't have an RN Modal presented over it, so such a
+ * screen mounts its own `<ContextMenuHost inline />`, which takes over
+ * while it is mounted.
  */
-export function ContextMenuHost() {
-  const menu = useContextMenuStore((s) => s.menu);
+export function ContextMenuHost({ inline = false }: { inline?: boolean }) {
+  const id = useId();
+  const active = useContextMenuStore((s) =>
+    inline
+      ? s.inlineHosts[s.inlineHosts.length - 1] === id
+      : s.inlineHosts.length === 0,
+  );
+  const menu = useContextMenuStore((s) => (active ? s.menu : null));
   const after = useRef<(() => void) | null>(null);
+  const frame = useRef<MenuAnchor>(null);
+  const [origin, setOrigin] = useState<{
+    key: number;
+    x: number;
+    y: number;
+  } | null>(null);
 
-  // A chosen action runs after the Modal is gone, so one that presents a
+  useEffect(() => {
+    if (!inline) return;
+    const { registerHost, unregisterHost } = useContextMenuStore.getState();
+    registerHost(id);
+    return () => unregisterHost(id);
+  }, [inline, id]);
+
+  // Anchors are in window coordinates; an inline host draws in its own.
+  useEffect(() => {
+    if (!inline || !menu) return;
+    const key = menu.id;
+    void measure(frame.current).then((r) =>
+      setOrigin({ key, x: r?.x ?? 0, y: r?.y ?? 0 }),
+    );
+  }, [inline, menu]);
+
+  // A chosen action runs after the menu is gone, so one that presents a
   // screen never collides with the menu's own dismissal.
   const runAfter = () => {
     const run = after.current;
@@ -223,10 +257,25 @@ export function ContextMenuHost() {
     const s = useContextMenuStore.getState();
     after.current = s.pending;
     s.clear();
-    // iOS reports the dismissal (onDismiss); elsewhere run on the next tick.
-    setTimeout(runAfter, Platform.OS === 'ios' ? 500 : 0);
+    if (inline) runAfter();
+    // iOS reports the Modal's dismissal (onDismiss); otherwise a tick later.
+    else setTimeout(runAfter, Platform.OS === 'ios' ? 500 : 0);
   }
 
+  if (inline) {
+    return (
+      <View ref={frame} style={styles.inline} pointerEvents="box-none">
+        {menu && origin?.key === menu.id && (
+          <MenuLayer
+            key={menu.id}
+            menu={menu}
+            origin={origin}
+            onGone={finish}
+          />
+        )}
+      </View>
+    );
+  }
   return (
     <Modal
       visible={!!menu}
@@ -238,16 +287,26 @@ export function ContextMenuHost() {
       onRequestClose={() => useContextMenuStore.getState().close()}
       onDismiss={runAfter}
     >
-      {menu && <MenuLayer key={menu.id} menu={menu} onGone={finish} />}
+      {menu && (
+        <MenuLayer
+          key={menu.id}
+          menu={menu}
+          origin={{ x: 0, y: 0 }}
+          onGone={finish}
+        />
+      )}
     </Modal>
   );
 }
 
 function MenuLayer({
   menu,
+  origin,
   onGone,
 }: {
   menu: ContextMenu;
+  /** Where this layer sits in the window. */
+  origin: { x: number; y: number };
   onGone: () => void;
 }) {
   const styles = useQuietStyles(makeStyles);
@@ -260,7 +319,10 @@ function MenuLayer({
   const progress = useSharedValue(0);
 
   const height = menuHeight(menu.groups.map((g) => g.length));
-  const place = placeMenu(menu.anchor, height, screen, insets);
+  const place = placeMenu(menu.anchor, height, screen, {
+    top: Math.max(insets.top, origin.y),
+    bottom: insets.bottom,
+  });
   const lift = place.rowShift;
 
   useEffect(() => {
@@ -328,8 +390,8 @@ function MenuLayer({
           style={[
             styles.lift,
             {
-              left: menu.anchor.x - LIFT_PAD,
-              top: menu.anchor.y,
+              left: menu.anchor.x - LIFT_PAD - origin.x,
+              top: menu.anchor.y - origin.y,
               width: menu.anchor.width + LIFT_PAD * 2,
               height: menu.anchor.height,
               backgroundColor: q.background,
@@ -357,8 +419,8 @@ function MenuLayer({
         style={[
           styles.menu,
           {
-            left: place.x,
-            top: place.y,
+            left: place.x - origin.x,
+            top: place.y - origin.y,
             width: place.width,
             transformOrigin:
               place.placement === 'below' ? 'top left' : 'bottom left',
@@ -429,7 +491,10 @@ function MenuLayer({
   );
 }
 
-const styles = StyleSheet.create({ hidden: { opacity: 0 } });
+const styles = StyleSheet.create({
+  hidden: { opacity: 0 },
+  inline: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+});
 
 const makeStyles = (q: QuietPalette) =>
   StyleSheet.create({

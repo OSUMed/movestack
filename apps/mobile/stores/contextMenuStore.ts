@@ -36,6 +36,11 @@ interface ContextMenuState {
   /** Runs once the menu has fully gone, so a chosen action that presents
    * a screen never races the menu's own dismissal. */
   pending: (() => void) | null;
+  /** Inline hosts inside native modal screens, newest last. The newest
+   * renders the menu; with none, the root host does. */
+  inlineHosts: string[];
+  registerHost: (id: string) => void;
+  unregisterHost: (id: string) => void;
   open: (menu: Omit<ContextMenu, 'id'>) => number;
   close: (then?: () => void) => void;
   clear: () => void;
@@ -48,6 +53,10 @@ export const useContextMenuStore = create<ContextMenuState>((set, get) => ({
   menu: null,
   closing: false,
   pending: null,
+  inlineHosts: [],
+  registerHost: (id) => set((s) => ({ inlineHosts: [...s.inlineHosts, id] })),
+  unregisterHost: (id) =>
+    set((s) => ({ inlineHosts: s.inlineHosts.filter((h) => h !== id) })),
   open: (menu) => {
     const id = ++counter;
     const groups = menu.groups.filter((g) => g.length > 0);

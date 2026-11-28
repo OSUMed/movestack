@@ -25,6 +25,7 @@ import {
   useUpdateExercise,
 } from '@/hooks/useExercises';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { ContextMenuHost } from '@/components/quiet/ContextMenu';
 import { confirmDestructive, pickOne } from '@/lib/actions';
 import { DIFFICULTIES, csv, isVideoUrl } from '@/lib/exerciseOptions';
 import { haptics } from '@/lib/haptics';
@@ -62,11 +63,15 @@ export default function ExerciseEditScreen() {
       .find((e) => e.id === id)
       ?.collectionExercises?.map((c) => c.collection.id) ?? [];
   return (
-    <EditForm
-      exercise={exercise}
-      savedCollections={memberships}
-      openCollections={focus === 'collections'}
-    />
+    <>
+      <EditForm
+        exercise={exercise}
+        savedCollections={memberships}
+        openCollections={focus === 'collections'}
+      />
+      {/* Pickers can't use the root Modal over this native modal screen. */}
+      <ContextMenuHost inline />
+    </>
   );
 }
 
