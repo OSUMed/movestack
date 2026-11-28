@@ -1,3 +1,5 @@
+import { useRouter } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,9 +16,11 @@ import {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { AwakeRow, DayGlow } from '@/components/day/Awakening';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AwakeRow } from '@/components/day/Awakening';
 import { TALLY_START_MS, TALLY_STEP_MS } from '@/components/day/Celebration';
 import type { Origin } from '@/components/day/celebrationMath';
+import { DayHeader } from '@/components/day/DayHeader';
 import { DaySlider } from '@/components/day/DaySlider';
 import { Dismissable } from '@/components/day/Dismissable';
 import { EndHint } from '@/components/day/EndHint';
@@ -29,14 +33,16 @@ import {
 import { WeekReflection } from '@/components/day/WeekReflection';
 import { makeDayStyles } from '@/components/day/dayStyles';
 import { AddExercisesModal } from '@/components/practice/AddExercisesModal';
-import { TodayProgress } from '@/components/practice/TodayProgress';
 import { TodayRow, type RowMode } from '@/components/practice/TodayRow';
-import { Button } from '@/components/ui/Button';
+import { QuietButton } from '@/components/quiet/Button';
+import { SectionHeader } from '@/components/quiet/SectionHeader';
 import { useDay } from '@/hooks/useDay';
 import { usePractice } from '@/hooks/usePractice';
 import { useEndReveal } from '@/hooks/useEndReveal';
-import { useTheme, useThemedStyles } from '@/hooks/useTheme';
-import { dayCopy, greetingFor } from '@/lib/dayCopy';
+import { useIsFocused } from '@/hooks/useIsFocused';
+import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { layout, space } from '@/theme/quietJoy';
+import { dayCopy, greetingFor, motifFor, practiceMeta } from '@/lib/dayCopy';
 import { eveningSummary } from '@/lib/eveningSummary';
 import { buildWeek, weeklyGoal, type WeekExercise } from '@/lib/weekReflection';
 import { haptics } from '@/lib/haptics';
@@ -46,8 +52,11 @@ import { useCelebrationStore } from '@/stores/celebrationStore';
 /** The real day: start it once, end it once, and it is done. Practice (in
  * Settings) is where the sliders can be tried again and again. */
 export default function TodayScreen() {
-  const styles = useThemedStyles(makeDayStyles);
-  const { colors } = useTheme();
+  const styles = useQuietStyles(makeDayStyles);
+  const { q, dark, gutter } = useQuiet();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const focused = useIsFocused();
   const reducedMotion = useReducedMotion();
   const celebrate = useCelebrationStore((s) => s.celebrate);
   const { day, start, end, reopen } = useDay();
@@ -234,7 +243,7 @@ export default function TodayScreen() {
   if (day.isPending || (state && p.today.isPending)) {
     return (
       <View style={[styles.screen, styles.center]}>
-        <ActivityIndicator color={colors.primary} />
+        <ActivityIndicator color={q.strongAccent} />
         <Text style={styles.muted}>
           {day.failureCount + p.today.failureCount === 0
             ? 'Loading your day...'
@@ -248,7 +257,7 @@ export default function TodayScreen() {
     return (
       <View style={[styles.screen, styles.center]}>
         <Text style={styles.muted}>Could not load your day.</Text>
-        <Button label="Try again" variant="outline" onPress={refresh} />
+        <QuietButton label="Try again" variant="secondary" onPress={refresh} />
       </View>
     );
   }
@@ -264,66 +273,70 @@ export default function TodayScreen() {
     summary,
   });
 
+  const total = rows?.length ?? 0;
   const header = (
-    <View style={styles.header}>
-      <View>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.subtitle}>{subtitle}</Text>
-      </View>
+    <View>
+      <DayHeader
+        date={state.behavioralDate}
+        title={title}
+        subtitle={subtitle}
+        motif={motifFor(state.status, greeting)}
+        onSettings={() => router.push('/settings')}
+      />
 
-      <Dismissable visible={showSlider} gap={16}>
-        <DaySlider
-          tone="morning"
-          label="Slide to start your day"
-          doneLabel="Day started"
-          fallbackLabel="Start my day"
-          progress={awaken}
-          onComplete={startDay}
-        />
+      <Dismissable visible={showSlider}>
+        <View style={styles.sliderBlock}>
+          <DaySlider
+            tone="morning"
+            label="Start day"
+            doneLabel="Day started"
+            fallbackLabel="Start day"
+            progress={awaken}
+            onComplete={startDay}
+          />
+        </View>
       </Dismissable>
 
-      {status === 'completed' && state && p.stats.data && (
-        <WeekReflection
-          reflection={{
-            days: buildWeek(state.behavioralDate, weekStats),
-            goal: weeklyGoal(weekStats),
-            insight: summary.insight,
-            goalReachedToday: summary.goalReachedToday,
-          }}
-          animate={justEnded}
-          delay={REFLECTION_MS}
-        />
-      )}
-
-      {status === 'completed' && (
-        <Pressable
-          onPress={() =>
-            reopen.mutate(state.behavioralDate, {
-              onError: () => Alert.alert('Could not reopen the day'),
-            })
-          }
-          disabled={reopen.isPending}
-          accessibilityRole="button"
-          style={styles.reopen}
-        >
-          <Text style={styles.reopenText}>Reopen today</Text>
-        </Pressable>
-      )}
-
-      {status !== 'completed' && (
-        <View style={styles.toolbar}>
-          {rows && rows.length > 0 && (
-            <View style={styles.progress}>
-              <TodayProgress completed={completedCount} total={rows.length} />
-            </View>
-          )}
-          <Button
-            label="Add Exercises"
-            variant="outline"
-            onPress={() => setAdding(true)}
+      {status === 'completed' && p.stats.data && (
+        <View style={styles.section}>
+          <WeekReflection
+            reflection={{
+              days: buildWeek(state.behavioralDate, weekStats),
+              goal: weeklyGoal(weekStats),
+              insight: summary.insight,
+              goalReachedToday: summary.goalReachedToday,
+            }}
+            animate={justEnded}
+            delay={REFLECTION_MS}
           />
         </View>
       )}
+
+      {status === 'completed' && (
+        <View style={styles.reopen}>
+          <QuietButton
+            label="Reopen today"
+            variant="text"
+            disabled={reopen.isPending}
+            onPress={() =>
+              reopen.mutate(state.behavioralDate, {
+                onError: () => Alert.alert('Could not reopen the day'),
+              })
+            }
+          />
+        </View>
+      )}
+
+      <View style={styles.section}>
+        <SectionHeader
+          title="Your practice"
+          meta={
+            status === 'active' && total > 0
+              ? `${completedCount} of ${total} done`
+              : practiceMeta(total)
+          }
+        />
+      </View>
 
       {(p.today.isError || p.stats.isError) && (
         <Pressable onPress={refresh}>
@@ -337,26 +350,43 @@ export default function TodayScreen() {
 
   return (
     <View style={styles.screen}>
-      <DayGlow awaken={awaken} />
+      {focused && <StatusBar style={dark ? 'light' : 'dark'} />}
       <FlatList
         alwaysBounceVertical
         onScrollEndDrag={endReveal.onScrollEndDrag}
         data={rows ?? []}
         keyExtractor={(item) => `${item.id}-${revealKey}`}
-        contentContainerStyle={styles.list}
+        contentInsetAdjustmentBehavior="never"
+        contentContainerStyle={{
+          paddingTop: insets.top + layout.headerTop,
+          paddingHorizontal: gutter,
+          paddingBottom: space[6],
+          width: '100%',
+          maxWidth: layout.maxContentWidth + gutter * 2,
+          alignSelf: 'center',
+        }}
         ListHeaderComponent={header}
         ListFooterComponent={
           <>
+            {status !== 'completed' && (
+              <View style={styles.reopen}>
+                <QuietButton
+                  label="Add exercises"
+                  variant="text"
+                  onPress={() => setAdding(true)}
+                />
+              </View>
+            )}
             <Dismissable visible={status === 'active' && !showEndSlider}>
               <EndHint onPress={endReveal.reveal} />
             </Dismissable>
             <Dismissable visible={showEndSlider}>
-              <View style={{ paddingTop: 24 }}>
+              <View style={{ paddingTop: space[3] }}>
                 <DaySlider
                   tone="evening"
-                  label="Slide to end your day"
+                  label="End day"
                   doneLabel="Rest well"
-                  fallbackLabel="End my day"
+                  fallbackLabel="End day"
                   progress={nightGesture}
                   onComplete={endDay}
                 />
@@ -369,14 +399,14 @@ export default function TodayScreen() {
           <RefreshControl
             refreshing={day.isRefetching || p.today.isRefetching}
             onRefresh={refresh}
-            tintColor={colors.primary}
+            tintColor={q.strongAccent}
           />
         }
         ListEmptyComponent={
           p.today.isError ? undefined : (
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>Nothing scheduled for today</Text>
-              <Text style={styles.muted}>
+              <Text style={styles.emptyBody}>
                 {status === 'completed'
                   ? 'Rest is part of the process.'
                   : 'Add an exercise to start your practice.'}

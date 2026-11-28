@@ -1,11 +1,18 @@
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { ZoomIn, useReducedMotion } from 'react-native-reanimated';
-import { Button } from '@/components/ui/Button';
-import { useTheme, useThemedStyles } from '@/hooks/useTheme';
+import { QuietButton } from '@/components/quiet/Button';
+import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import type { PracticeStats, TodayItem } from '@/lib/types';
-import type { ThemeTokens } from '@/theme/tokens';
+import {
+  component,
+  layout,
+  space,
+  type,
+  type QuietPalette,
+} from '@/theme/quietJoy';
 
 /** How the row behaves for the current day's lifecycle:
  * dormant - before starting: readable, no completion yet.
@@ -20,16 +27,21 @@ interface TodayRowProps {
   /** Gently marks the suggested first exercise after starting the day. */
   highlight: boolean;
   busy: boolean;
-  /** When the day has just been closed: delay (ms) before this card's
-   * check stamp lands, in step with the night ring. Null = no stamp. */
+  /** When the day has just been closed: delay (ms) before this row's check
+   * lands, in step with the night ring. Null = no stamp. */
   stampDelay: number | null;
   onComplete: () => void;
   onUndo: (logId: string) => void;
   onRemove: () => void;
 }
 
-/** One scheduled exercise on Today - native counterpart to the web's
- * TodayRow, minus drag reordering and the Focus basket for now. */
+/**
+ * One scheduled exercise on Today: a flat row on the canvas, title and a
+ * line of meta, and a 26dp circle (inside a 44dp touch target) that is an
+ * empty ring until the exercise is done. Tapping the row opens its details
+ * inline: the full notes, doing it again, undoing, removing, or opening the
+ * exercise.
+ */
 export function TodayRow({
   item,
   todayLogs,
@@ -41,123 +53,170 @@ export function TodayRow({
   onUndo,
   onRemove,
 }: TodayRowProps) {
-  const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
+  const styles = useQuietStyles(makeStyles);
+  const { q } = useQuiet();
   const reducedMotion = useReducedMotion();
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const completed = todayLogs.length > 0;
   // The API returns today's logs newest first.
   const latestLogId = todayLogs[0]?.id;
+  const { name, notes } = item.exercise;
+
+  const meta = highlight
+    ? 'Start here'
+    : completed
+      ? `Done · ${todayLogs.length} today`
+      : notes;
+  const canAct = mode === 'active' && !busy;
+
+  function onCircle() {
+    if (!canAct) return;
+    if (completed && latestLogId) onUndo(latestLogId);
+    else if (!completed) onComplete();
+  }
 
   return (
-    <View
-      style={[
-        styles.card,
-        completed && styles.cardCompleted,
-        highlight && styles.cardHighlight,
-      ]}
-    >
-      {completed && stampDelay !== null && (
-        // Mounting plays the entrance, so it lands once, when the day closes,
-        // and never replays on reload.
-        <Animated.View
-          entering={
-            reducedMotion
-              ? undefined
-              : ZoomIn.delay(stampDelay).springify().damping(11)
-          }
-          style={styles.stamp}
-          accessibilityLabel="Completed"
+    <View>
+      <View style={styles.line}>
+        <Pressable
+          onPress={() => setOpen((v) => !v)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          accessibilityLabel={name}
+          accessibilityHint={open ? 'Hides details' : 'Shows details'}
+          style={styles.text}
         >
-          <SymbolView
-            name={{
-              ios: 'checkmark.circle.fill',
-              android: 'check_circle',
-              web: 'check_circle',
-            }}
-            size={22}
-            tintColor={colors.achievement}
-          />
-        </Animated.View>
-      )}
-      {highlight && <Text style={styles.startHere}>Start here</Text>}
-      <Pressable
-        onPress={() => router.push(`/exercises/${item.exerciseId}`)}
-        accessibilityRole="link"
-      >
-        <Text style={styles.name}>{item.exercise.name}</Text>
-      </Pressable>
-      {item.exercise.notes && (
-        <Text style={styles.notes} numberOfLines={2}>
-          {item.exercise.notes}
-        </Text>
-      )}
-      {completed && (
-        <Text style={styles.done}>Completed · {todayLogs.length} today</Text>
-      )}
-      {mode !== 'rest' && (
-        <View style={styles.actions}>
-          {mode === 'active' && (
-            <Button
-              label={completed ? 'Do again' : 'Complete'}
-              variant={completed ? 'outline' : 'primary'}
-              disabled={busy}
-              onPress={onComplete}
-            />
+          <Text style={styles.title}>{name}</Text>
+          {meta ? (
+            <Text
+              style={[styles.meta, highlight && { color: q.strongAccent }]}
+              numberOfLines={open ? undefined : 1}
+            >
+              {meta}
+            </Text>
+          ) : null}
+        </Pressable>
+
+        <Pressable
+          onPress={onCircle}
+          disabled={!canAct}
+          accessibilityRole={mode === 'active' ? 'checkbox' : 'image'}
+          accessibilityLabel={
+            completed
+              ? `${name}, done. Undo latest completion`
+              : mode === 'active'
+                ? `Mark ${name} done`
+                : `${name}, not done`
+          }
+          accessibilityState={{ checked: completed, disabled: !canAct }}
+          style={styles.hit}
+        >
+          <View style={styles.ring} />
+          {completed && (
+            // Mounting plays the entrance, so on a closing it lands once, in
+            // step with the night ring, and never replays on reload.
+            <Animated.View
+              entering={
+                stampDelay !== null && !reducedMotion
+                  ? ZoomIn.delay(stampDelay).springify().damping(11)
+                  : undefined
+              }
+              style={styles.fill}
+            >
+              <SymbolView
+                name={{ ios: 'checkmark', android: 'check', web: 'check' }}
+                size={component.exercise.checkIcon}
+                weight="semibold"
+                tintColor={q.onAccent}
+              />
+            </Animated.View>
           )}
-          {mode === 'active' && latestLogId && (
-            <Button
-              label="Undo latest"
-              variant="ghost"
-              disabled={busy}
-              onPress={() => onUndo(latestLogId)}
+        </Pressable>
+      </View>
+
+      {open && (
+        <View style={styles.details}>
+          {notes ? <Text style={styles.notes}>{notes}</Text> : null}
+          <View style={styles.actions}>
+            {mode === 'active' && (
+              <QuietButton
+                label={completed ? 'Do again' : 'Mark done'}
+                variant="secondary"
+                disabled={busy}
+                onPress={onComplete}
+              />
+            )}
+            {mode === 'active' && latestLogId && (
+              <QuietButton
+                label="Undo latest"
+                variant="text"
+                disabled={busy}
+                onPress={() => onUndo(latestLogId)}
+              />
+            )}
+            <QuietButton
+              label="View exercise"
+              variant="text"
+              onPress={() => router.push(`/exercises/${item.exerciseId}`)}
             />
-          )}
-          <Button
-            label="Remove"
-            variant="ghost"
-            disabled={busy}
-            onPress={onRemove}
-          />
+            {mode !== 'rest' && (
+              <QuietButton
+                label="Remove"
+                variant="text"
+                disabled={busy}
+                onPress={onRemove}
+              />
+            )}
+          </View>
         </View>
       )}
     </View>
   );
 }
 
-const makeStyles = (c: ThemeTokens) =>
-  StyleSheet.create({
-    card: {
-      backgroundColor: c.card,
-      borderRadius: 14,
-      borderWidth: 1,
-      borderColor: c.border,
-      padding: 14,
-      gap: 6,
+const makeStyles = (q: QuietPalette) => {
+  const d = component.exercise.checkDiameter;
+  return StyleSheet.create({
+    line: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      minHeight: layout.rowMinHeight,
+      paddingVertical: layout.rowVerticalPadding,
+      columnGap: space[3],
     },
-    stamp: { position: 'absolute', top: 12, right: 12 },
-    cardCompleted: { borderColor: c.primary },
-    cardHighlight: { borderColor: c.primary, borderWidth: 2 },
-    startHere: {
-      alignSelf: 'flex-start',
-      fontSize: 12,
-      fontWeight: '700',
-      letterSpacing: 0.4,
-      color: c.primaryForeground,
-      backgroundColor: c.primary,
-      borderRadius: 999,
-      overflow: 'hidden',
-      paddingHorizontal: 8,
-      paddingVertical: 2,
+    text: { flex: 1, gap: layout.rowGap },
+    title: { ...type('title'), color: q.text },
+    meta: { ...type('meta'), color: q.secondary },
+    hit: {
+      width: layout.hitTarget,
+      height: layout.hitTarget,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    name: { fontSize: 17, fontWeight: '600', color: c.foreground },
-    notes: { fontSize: 14, lineHeight: 20, color: c.mutedForeground },
-    done: { fontSize: 14, fontWeight: '600', color: c.foreground },
+    ring: {
+      position: 'absolute',
+      width: d,
+      height: d,
+      borderRadius: d / 2,
+      borderWidth: component.exercise.checkStroke,
+      borderColor: q.secondary,
+    },
+    fill: {
+      width: d,
+      height: d,
+      borderRadius: d / 2,
+      backgroundColor: q.strongAccent,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    details: { paddingBottom: space[4], gap: space[3] },
+    notes: { ...type('body'), color: q.text },
     actions: {
       flexDirection: 'row',
       flexWrap: 'wrap',
       alignItems: 'center',
-      gap: 8,
-      marginTop: 6,
+      gap: space[2],
     },
   });
+};

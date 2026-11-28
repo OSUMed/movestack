@@ -27,11 +27,8 @@ export interface DayCopyInput {
 export function dayCopy(i: DayCopyInput): { title: string; subtitle: string } {
   if (i.sliderShowing) {
     return {
-      title: i.greeting,
-      subtitle:
-        i.count > 0
-          ? `${i.count} exercise${i.count === 1 ? '' : 's'} ready when you are.`
-          : 'Your day is ready when you are.',
+      title: `${i.greeting}.`,
+      subtitle: 'A little better, a little freer.',
     };
   }
   if (i.status === 'active') {
@@ -45,4 +42,20 @@ export function dayCopy(i: DayCopyInput): { title: string; subtitle: string } {
     };
   }
   return { title: i.summary.headline, subtitle: i.summary.detail };
+}
+
+/** The meta beside the "Your practice" heading: how many are scheduled. */
+export function practiceMeta(count: number): string | undefined {
+  return count > 0 ? `${count} exercise${count === 1 ? '' : 's'}` : undefined;
+}
+
+/** The greeting's ornament: a crescent once the day is over or it is evening,
+ * a sun otherwise. */
+export function motifFor(
+  status: DayStatus,
+  greeting: string,
+): 'sun' | 'crescent' {
+  return status === 'completed' || greeting === 'Good evening'
+    ? 'crescent'
+    : 'sun';
 }

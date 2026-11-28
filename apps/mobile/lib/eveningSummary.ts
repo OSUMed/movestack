@@ -44,7 +44,7 @@ export function eveningSummary(stats: readonly WeekExercise[]): EveningSummary {
   if (practiced.length === 0) {
     return {
       headline: 'Rest well.',
-      detail: 'Taking time to rest is part of the process.',
+      detail: 'Tomorrow is a fresh start.',
       insight: null,
       goalReachedToday: false,
     };
@@ -62,12 +62,12 @@ export function eveningSummary(stats: readonly WeekExercise[]): EveningSummary {
   let insight: string;
   if (allMetNow && !allMetBefore && planned.length > 1) {
     // 1. A milestone today: the whole week's plan is complete.
-    insight = 'Every weekly target is complete.';
+    insight = 'Every weekly goal is complete.';
   } else if (reached.length === 1) {
     // 2. A weekly exercise goal reached.
-    insight = `${named(reached[0])} reached its weekly target.`;
+    insight = `${named(reached[0])} reached its weekly goal.`;
   } else if (reached.length > 1) {
-    insight = `${plural(reached.length, 'weekly target', 'weekly targets')} reached today.`;
+    insight = `${plural(reached.length, 'weekly goal', 'weekly goals')} reached today.`;
   } else {
     // 3. Progress toward a goal that is still open: the exercise furthest along.
     const open = practiced
@@ -78,7 +78,7 @@ export function eveningSummary(stats: readonly WeekExercise[]): EveningSummary {
     if (open) {
       insight =
         open.weekCount * 2 === open.targetPerWeek
-          ? `${named(open)} is halfway to its weekly target.`
+          ? `${named(open)} is halfway to its weekly goal.`
           : `${named(open)}: ${open.weekCount} of ${open.targetPerWeek} this week.`;
     } else if (practiceDays >= 2 && practiceDays <= ORDINALS.length) {
       // 4. Consistency across days.

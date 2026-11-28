@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { dayCopy, greetingFor, type DayCopyInput } from './dayCopy';
+import {
+  dayCopy,
+  greetingFor,
+  motifFor,
+  practiceMeta,
+  type DayCopyInput,
+} from './dayCopy';
 
 const base: DayCopyInput = {
   status: 'active',
@@ -10,7 +16,7 @@ const base: DayCopyInput = {
   greeting: 'Good morning',
   summary: {
     headline: 'Rest well.',
-    detail: 'Taking time to rest is part of the process.',
+    detail: 'Tomorrow is a fresh start.',
     insight: null,
     goalReachedToday: false,
   },
@@ -28,25 +34,25 @@ describe('greetingFor', () => {
 });
 
 describe('dayCopy', () => {
-  it('greets you, and counts the exercises, while the start slider shows', () => {
+  it('greets you warmly while the start slider shows', () => {
     const copy = dayCopy({
       ...base,
       status: 'not_started',
       sliderShowing: true,
     });
-    expect(copy.title).toBe('Good morning');
-    expect(copy.subtitle).toBe('3 exercises ready when you are.');
-    expect(dayCopy({ ...base, sliderShowing: true, count: 1 }).subtitle).toBe(
-      '1 exercise ready when you are.',
-    );
-    expect(dayCopy({ ...base, sliderShowing: true, count: 0 }).subtitle).toBe(
-      'Your day is ready when you are.',
-    );
+    expect(copy.title).toBe('Good morning.');
+    expect(copy.subtitle).toBe('A little better, a little freer.');
+  });
+
+  it('counts the scheduled exercises beside the practice heading', () => {
+    expect(practiceMeta(3)).toBe('3 exercises');
+    expect(practiceMeta(1)).toBe('1 exercise');
+    expect(practiceMeta(0)).toBeUndefined();
   });
 
   it('keeps the greeting through the start celebration, even once active', () => {
     expect(dayCopy({ ...base, sliderShowing: true }).title).toBe(
-      'Good morning',
+      'Good morning.',
     );
   });
 
@@ -72,7 +78,16 @@ describe('dayCopy', () => {
     const copy = dayCopy({ ...base, status: 'completed' });
     expect(copy).toEqual({
       title: 'Rest well.',
-      subtitle: 'Taking time to rest is part of the process.',
+      subtitle: 'Tomorrow is a fresh start.',
     });
+  });
+});
+
+describe('motifFor', () => {
+  it('shows a crescent in the evening or once the day is over, a sun otherwise', () => {
+    expect(motifFor('not_started', 'Good morning')).toBe('sun');
+    expect(motifFor('active', 'Good afternoon')).toBe('sun');
+    expect(motifFor('not_started', 'Good evening')).toBe('crescent');
+    expect(motifFor('completed', 'Good morning')).toBe('crescent');
   });
 });

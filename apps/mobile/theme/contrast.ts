@@ -17,3 +17,10 @@ export function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
+
+/** Whichever candidate reads best on `bg`. */
+export function readableOn(bg: string, ...candidates: string[]): string {
+  return candidates.reduce((best, c) =>
+    contrast(c, bg) > contrast(best, bg) ? c : best,
+  );
+}

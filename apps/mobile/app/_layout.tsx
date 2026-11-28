@@ -3,6 +3,7 @@ import {
   QueryClientProvider,
   focusManager,
 } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ActivityIndicator, AppState, View } from 'react-native';
@@ -13,6 +14,7 @@ import { CelebrationHost } from '@/components/day/Celebration';
 import { useTheme } from '@/hooks/useTheme';
 import { supabase } from '@/lib/supabaseClient';
 import { useAuthStore } from '@/stores/authStore';
+import { FONT_FILES } from '@/theme/fonts';
 import { useThemeStore } from '@/stores/themeStore';
 
 export {
@@ -47,6 +49,10 @@ export default function RootLayout() {
   const setSession = useAuthStore((s) => s.setSession);
   const setLoading = useAuthStore((s) => s.setLoading);
   const { colors, dark } = useTheme();
+  // Lora and Inter ship inside the app; wait for them so no screen flashes
+  // in a system font first. A load error falls through to system fonts
+  // rather than blocking the app.
+  const [fontsLoaded, fontError] = useFonts(FONT_FILES);
 
   // The saved theme loads from AsyncStorage asynchronously; wait for it so
   // the app doesn't flash the default theme first.
@@ -99,7 +105,7 @@ export default function RootLayout() {
     };
   }, [colors, dark]);
 
-  if (loading || !themeReady) {
+  if (loading || !themeReady || !(fontsLoaded || fontError)) {
     return (
       <View
         style={{

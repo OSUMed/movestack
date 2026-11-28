@@ -1,0 +1,78 @@
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import {
+  component,
+  layout,
+  motion,
+  radius,
+  type,
+  type QuietPalette,
+} from '@/theme/quietJoy';
+
+type Variant = 'primary' | 'secondary' | 'text';
+
+/** Quiet Joy buttons: primary (strongAccent), secondary (accentSoft) and a
+ * plain text action. All at least 44dp to touch; the filled two are 48 high. */
+export function QuietButton({
+  label,
+  onPress,
+  variant = 'primary',
+  disabled,
+  accessibilityLabel,
+}: {
+  label: string;
+  onPress: () => void;
+  variant?: Variant;
+  disabled?: boolean;
+  accessibilityLabel?: string;
+}) {
+  const styles = useQuietStyles(makeStyles);
+  const { q } = useQuiet();
+  const reduced = useReducedMotion();
+  const labelColor =
+    variant === 'primary'
+      ? q.onAccent
+      : variant === 'secondary'
+        ? q.text
+        : q.strongAccent;
+
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled: !!disabled }}
+      style={({ pressed }) => [
+        styles.base,
+        variant !== 'text' && styles.filled,
+        variant === 'primary' && styles.primary,
+        variant === 'secondary' && styles.secondary,
+        variant === 'text' && styles.text,
+        disabled && styles.disabled,
+        pressed && !reduced && { transform: [{ scale: motion.pressScale }] },
+      ]}
+    >
+      <Text
+        style={[type('button'), { color: disabled ? q.muted : labelColor }]}
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+const makeStyles = (q: QuietPalette) =>
+  StyleSheet.create({
+    base: { alignItems: 'center', justifyContent: 'center' },
+    filled: {
+      minHeight: component.button.height,
+      borderRadius: radius.field,
+      paddingHorizontal: component.button.paddingX,
+    },
+    primary: { backgroundColor: q.strongAccent },
+    secondary: { backgroundColor: q.accentSoft },
+    text: { minHeight: layout.hitTarget, justifyContent: 'center' },
+    disabled: { backgroundColor: q.surface },
+  });

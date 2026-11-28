@@ -8,8 +8,9 @@
 // values, useDerivedValue is useTransform, withSpring is useSpring, and the
 // pan gesture's velocity stands in for useVelocity.
 
-export const HANDLE = 56;
-export const PAD = 4;
+// Quiet Joy geometry: a 66 track (radius 33) holding a 54 thumb inset by 6.
+export const HANDLE = 54;
+export const PAD = 6;
 
 // ---------------------------------------------------------------------------
 // Position: where the thumb is. It follows the finger directly, with no

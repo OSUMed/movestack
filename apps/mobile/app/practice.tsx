@@ -13,9 +13,10 @@ import {
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
-import { AwakeRow, DayGlow } from '@/components/day/Awakening';
+import { AwakeRow } from '@/components/day/Awakening';
 import { TALLY_START_MS, TALLY_STEP_MS } from '@/components/day/Celebration';
 import type { Origin } from '@/components/day/celebrationMath';
+import { DayHeader } from '@/components/day/DayHeader';
 import { DaySlider } from '@/components/day/DaySlider';
 import { WeekReflection } from '@/components/day/WeekReflection';
 import { Dismissable } from '@/components/day/Dismissable';
@@ -27,11 +28,12 @@ import {
   REFLECTION_MS,
 } from '@/components/day/dayTiming';
 import { makeDayStyles } from '@/components/day/dayStyles';
-import { TodayProgress } from '@/components/practice/TodayProgress';
 import { TodayRow, type RowMode } from '@/components/practice/TodayRow';
+import { QuietButton } from '@/components/quiet/Button';
+import { SectionHeader } from '@/components/quiet/SectionHeader';
 import { useEndReveal } from '@/hooks/useEndReveal';
-import { useTheme, useThemedStyles } from '@/hooks/useTheme';
-import { dayCopy, greetingFor } from '@/lib/dayCopy';
+import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { dayCopy, greetingFor, motifFor, practiceMeta } from '@/lib/dayCopy';
 import { eveningSummary } from '@/lib/eveningSummary';
 import {
   addDays,
@@ -44,7 +46,13 @@ import { haptics } from '@/lib/haptics';
 import type { DayStatus, Exercise, TodayItem } from '@/lib/types';
 import { uuidv4 } from '@/lib/uuid';
 import { useCelebrationStore } from '@/stores/celebrationStore';
-import type { ThemeTokens } from '@/theme/tokens';
+import {
+  layout,
+  radius,
+  space,
+  type,
+  type QuietPalette,
+} from '@/theme/quietJoy';
 
 type Log = { id: string; performedAt: string };
 
@@ -136,9 +144,9 @@ const wait = (ms: number) =>
  * many times as you like, with your chosen theme and celebration style.
  */
 export default function PracticeScreen() {
-  const styles = useThemedStyles(makeDayStyles);
-  const practiceStyles = useThemedStyles(makePracticeStyles);
-  const { colors } = useTheme();
+  const styles = useQuietStyles(makeDayStyles);
+  const practiceStyles = useQuietStyles(makePracticeStyles);
+  const { gutter } = useQuiet();
   const reducedMotion = useReducedMotion();
   const celebrate = useCelebrationStore((s) => s.celebrate);
 
@@ -320,18 +328,16 @@ export default function PracticeScreen() {
   });
 
   const header = (
-    <View style={styles.header}>
+    <View>
       <View style={practiceStyles.banner}>
         <Text style={practiceStyles.bannerText}>
           Practice. Nothing here is saved.
         </Text>
-        <Pressable
+        <QuietButton
+          label="Start over"
+          variant="text"
           onPress={() => pick(tab)}
-          accessibilityRole="button"
-          hitSlop={8}
-        >
-          <Text style={practiceStyles.startOver}>Start over</Text>
-        </Pressable>
+        />
       </View>
 
       <View style={practiceStyles.tabs}>
@@ -385,64 +391,85 @@ export default function PracticeScreen() {
         </ScrollView>
       )}
 
-      <View>
-        <Text style={styles.title}>{title}</Text>
-        <Text style={styles.subtitle}>{subtitle}</Text>
+      <View style={practiceStyles.heading}>
+        <DayHeader
+          date={today}
+          title={title}
+          subtitle={subtitle}
+          motif={motifFor(status, greeting)}
+        />
       </View>
 
-      <Dismissable visible={showSlider} gap={16}>
-        <DaySlider
-          tone="morning"
-          label="Slide to start your day"
-          doneLabel="Day started"
-          fallbackLabel="Start my day"
-          progress={awaken}
-          onComplete={startDay}
-        />
+      <Dismissable visible={showSlider}>
+        <View style={styles.sliderBlock}>
+          <DaySlider
+            tone="morning"
+            label="Start day"
+            doneLabel="Day started"
+            fallbackLabel="Start day"
+            progress={awaken}
+            onComplete={startDay}
+          />
+        </View>
       </Dismissable>
 
       {status === 'completed' && (
-        <WeekReflection
-          reflection={{
-            days: buildWeek(today, weekStats),
-            goal: weeklyGoal(weekStats),
-            insight: summary.insight,
-            goalReachedToday: summary.goalReachedToday,
-          }}
-          animate={stamped}
-          delay={REFLECTION_MS}
-        />
+        <View style={styles.section}>
+          <WeekReflection
+            reflection={{
+              days: buildWeek(today, weekStats),
+              goal: weeklyGoal(weekStats),
+              insight: summary.insight,
+              goalReachedToday: summary.goalReachedToday,
+            }}
+            animate={stamped}
+            delay={REFLECTION_MS}
+          />
+        </View>
       )}
 
       {status === 'completed' && (
-        <Pressable
-          onPress={() => {
-            setStatus('active');
-            setStamped(false);
-          }}
-          accessibilityRole="button"
-          style={styles.reopen}
-        >
-          <Text style={styles.reopenText}>Reopen today</Text>
-        </Pressable>
+        <View style={styles.reopen}>
+          <QuietButton
+            label="Reopen today"
+            variant="text"
+            onPress={() => {
+              setStatus('active');
+              setStamped(false);
+            }}
+          />
+        </View>
       )}
 
-      {status !== 'completed' && rows.length > 0 && (
-        <TodayProgress completed={completedCount} total={rows.length} />
-      )}
+      <View style={styles.section}>
+        <SectionHeader
+          title="Your practice"
+          meta={
+            status === 'active' && rows.length > 0
+              ? `${completedCount} of ${rows.length} done`
+              : practiceMeta(rows.length)
+          }
+        />
+      </View>
     </View>
   );
 
   return (
     <View style={styles.screen}>
-      <DayGlow awaken={awaken} />
       <FlatList
         alwaysBounceVertical
         onScrollEndDrag={endReveal.onScrollEndDrag}
         data={rows}
         contentInsetAdjustmentBehavior="automatic"
         keyExtractor={(item) => `${item.id}-${revealKey}`}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={{
+          paddingTop: space[5],
+          paddingHorizontal: gutter,
+          paddingBottom: space[6],
+          width: '100%',
+          maxWidth: layout.maxContentWidth + gutter * 2,
+          alignSelf: 'center',
+        }}
         ListHeaderComponent={header}
         ListFooterComponent={
           <>
@@ -450,12 +477,12 @@ export default function PracticeScreen() {
               <EndHint onPress={endReveal.reveal} />
             </Dismissable>
             <Dismissable visible={showEndSlider}>
-              <View style={{ paddingTop: 24 }}>
+              <View style={{ paddingTop: space[3] }}>
                 <DaySlider
                   tone="evening"
-                  label="Slide to end your day"
+                  label="End day"
                   doneLabel="Rest well"
-                  fallbackLabel="End my day"
+                  fallbackLabel="End day"
                   progress={nightGesture}
                   onComplete={endDay}
                 />
@@ -467,11 +494,11 @@ export default function PracticeScreen() {
         ListEmptyComponent={
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>Nothing scheduled</Text>
-            <Pressable onPress={startOver}>
-              <Text style={[styles.muted, { color: colors.foreground }]}>
-                Start over to bring the sample exercises back.
-              </Text>
-            </Pressable>
+            <QuietButton
+              label="Start over"
+              variant="text"
+              onPress={startOver}
+            />
           </View>
         }
         renderItem={({ item, index }) => (
@@ -505,42 +532,42 @@ export default function PracticeScreen() {
   );
 }
 
-const makePracticeStyles = (c: ThemeTokens) =>
+const makePracticeStyles = (q: QuietPalette) =>
   StyleSheet.create({
     banner: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      gap: 12,
-      borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: c.input,
-      borderRadius: 12,
-      paddingHorizontal: 12,
-      paddingVertical: 8,
+      columnGap: space[3],
     },
+    bannerText: { flex: 1, ...type('meta'), color: q.secondary },
+    heading: { marginTop: space[4] },
     tabs: {
       flexDirection: 'row',
-      backgroundColor: c.muted,
-      borderRadius: 12,
-      padding: 4,
-      gap: 4,
+      backgroundColor: q.surface,
+      borderRadius: radius.field,
+      padding: space[1],
+      gap: space[1],
     },
-    tab: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 9 },
-    tabOn: { backgroundColor: c.card },
-    tabText: { fontSize: 14, fontWeight: '500', color: c.mutedForeground },
-    tabTextOn: { color: c.foreground, fontWeight: '600' },
-    chips: { gap: 8 },
+    tab: {
+      flex: 1,
+      minHeight: layout.hitTarget,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderRadius: radius.small,
+    },
+    tabOn: { backgroundColor: q.strongAccent },
+    tabText: { ...type('label'), color: q.secondary },
+    tabTextOn: { color: q.onAccent },
+    chips: { gap: space[2], paddingTop: space[3] },
     chip: {
-      paddingHorizontal: 14,
-      paddingVertical: 8,
-      borderRadius: 999,
-      borderWidth: 1,
-      borderColor: c.input,
+      minHeight: layout.hitTarget,
+      justifyContent: 'center',
+      paddingHorizontal: space[4],
+      borderRadius: radius.field,
+      backgroundColor: q.surface,
     },
-    chipOn: { backgroundColor: c.card, borderColor: c.primary },
-    chipText: { fontSize: 13, color: c.mutedForeground },
-    chipTextOn: { color: c.foreground, fontWeight: '600' },
-    bannerText: { flex: 1, fontSize: 13, color: c.mutedForeground },
-    startOver: { fontSize: 14, fontWeight: '600', color: c.foreground },
+    chipOn: { backgroundColor: q.strongAccent },
+    chipText: { ...type('label'), color: q.secondary },
+    chipTextOn: { color: q.onAccent },
   });

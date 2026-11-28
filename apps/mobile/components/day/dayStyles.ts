@@ -1,42 +1,33 @@
 import { StyleSheet } from 'react-native';
-import type { ThemeTokens } from '@/theme/tokens';
+import {
+  layout,
+  space,
+  stroke,
+  type,
+  type QuietPalette,
+} from '@/theme/quietJoy';
 
 /** The look of the day screen. Today and Practice both use it, so Practice
- * is guaranteed to look like Today. */
-export const makeDayStyles = (c: ThemeTokens) =>
+ * is guaranteed to look like Today. Flat canvas: no gradients, shadows or
+ * cards; rows are separated by a 1dp divider and nothing else. */
+export const makeDayStyles = (q: QuietPalette) =>
   StyleSheet.create({
-    screen: { flex: 1, backgroundColor: c.background, overflow: 'hidden' },
+    screen: { flex: 1, backgroundColor: q.background },
     center: {
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 12,
-      padding: 32,
+      gap: space[3],
+      padding: space[8],
     },
-    list: { padding: 16, paddingBottom: 48 },
-    header: { gap: 16, marginBottom: 16 },
-    title: { fontSize: 26, fontWeight: '700', color: c.foreground },
-    subtitle: {
-      fontSize: 15,
-      lineHeight: 21,
-      color: c.mutedForeground,
-      marginTop: 2,
-    },
-    toolbar: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
-    progress: { flex: 1 },
-    footer: { marginTop: 24 },
-    reopen: { alignSelf: 'flex-start', paddingVertical: 6 },
-    reopenText: { fontSize: 15, fontWeight: '600', color: c.mutedForeground },
-    separator: { height: 10 },
-    muted: { fontSize: 15, color: c.mutedForeground, textAlign: 'center' },
-    error: { fontSize: 14, color: c.destructive },
-    empty: {
-      alignItems: 'center',
-      gap: 6,
-      borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: c.input,
-      borderRadius: 14,
-      padding: 32,
-    },
-    emptyTitle: { fontSize: 17, fontWeight: '600', color: c.foreground },
+    // Header to slider is 32; the slider to the next section is 36 (this
+    // block's 4 plus the section's own 32), and both fold away together.
+    sliderBlock: { paddingTop: layout.headerToSlider, paddingBottom: space[1] },
+    section: { marginTop: layout.sectionGap },
+    separator: { height: stroke.divider, backgroundColor: q.divider },
+    muted: { ...type('body'), color: q.secondary, textAlign: 'center' },
+    error: { ...type('body'), color: q.danger, marginBottom: space[3] },
+    empty: { paddingVertical: space[6], gap: space[2] },
+    emptyTitle: { ...type('milestone'), color: q.text },
+    emptyBody: { ...type('body'), color: q.secondary },
+    reopen: { alignSelf: 'flex-start', marginTop: space[2] },
   });

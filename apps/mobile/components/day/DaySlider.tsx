@@ -30,10 +30,10 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
-import { useTheme, useThemedStyles } from '@/hooks/useTheme';
+import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { haptics } from '@/lib/haptics';
-import { mix } from '@/theme/color';
-import type { ThemeTokens } from '@/theme/tokens';
+import { readableOn } from '@/theme/contrast';
+import { layout, radius, type, type QuietPalette } from '@/theme/quietJoy';
 import { clamp01, type Origin, type Tone } from './celebrationMath';
 import {
   CHECK_DELAY_MS,
@@ -110,8 +110,8 @@ export function DaySlider({
   progress,
   onComplete,
 }: DaySliderProps) {
-  const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
+  const styles = useQuietStyles(makeStyles);
+  const { q } = useQuiet();
   const reducedMotion = useReducedMotion();
   const motion = reducedMotion ? 0 : 1;
   const [phase, setPhase] = useState<'idle' | 'saving' | 'done'>('idle');
@@ -150,11 +150,12 @@ export function DaySlider({
     );
   }, [reducedMotion, shimmer]);
 
-  const fill = tone === 'morning' ? colors.primary : colors.focus.bgFrom;
-  // The fill gains richness as the gesture advances: pale at the start,
-  // fully the theme's color at the end.
-  const softFill = mix(fill, colors.muted, 60);
-  const iconTint = tone === 'morning' ? colors.foreground : fill;
+  // The track is accentSoft and the thumb strongAccent; the region the thumb
+  // has covered warms toward accent as the gesture advances.
+  const fill = q.accent;
+  const softFill = q.accentSoft;
+  const iconTint = q.onAccent;
+  const doneColor = readableOn(q.accent, q.text, q.onAccent);
 
   // How far along the track, 0-1, read straight from the thumb.
   const ratio = useDerivedValue(() => {
@@ -406,11 +407,7 @@ export function DaySlider({
           <Animated.View style={[styles.fill, fillStyle]} />
           {busy ? (
             <Text
-              style={[
-                styles.label,
-                styles.doneLabel,
-                tone === 'evening' && { color: colors.chromeForeground },
-              ]}
+              style={[styles.label, styles.doneLabel, { color: doneColor }]}
             >
               {doneLabel}
             </Text>
@@ -419,7 +416,7 @@ export function DaySlider({
               {/* Same width as the chevrons, so the words sit dead center. */}
               <View style={{ width: CUES_WIDTH + CUES_GAP }} />
               <Text style={styles.label}>{label}</Text>
-              <Cues shimmer={shimmer} color={colors.mutedForeground} />
+              <Cues shimmer={shimmer} color={q.strongAccent} />
             </Animated.View>
           )}
           <Animated.View style={[styles.handle, handleStyle]}>
@@ -504,21 +501,19 @@ function Cue({
     };
   });
   return (
-    <Animated.Text style={[{ color, fontSize: 15, fontWeight: '700' }, style]}>
+    <Animated.Text style={[{ ...type('label'), color }, style]}>
       ›
     </Animated.Text>
   );
 }
 
-const makeStyles = (c: ThemeTokens) =>
+const makeStyles = (q: QuietPalette) =>
   StyleSheet.create({
-    wrapper: { gap: 10 },
+    wrapper: { gap: 8 },
     track: {
       height: HANDLE + PAD * 2,
-      borderRadius: (HANDLE + PAD * 2) / 2,
-      backgroundColor: c.muted,
-      borderWidth: 1,
-      borderColor: c.border,
+      borderRadius: radius.slider,
+      backgroundColor: q.accentSoft,
       justifyContent: 'center',
       overflow: 'hidden',
     },
@@ -527,7 +522,7 @@ const makeStyles = (c: ThemeTokens) =>
       left: 0,
       top: 0,
       bottom: 0,
-      borderRadius: (HANDLE + PAD * 2) / 2,
+      borderRadius: radius.slider,
     },
     labelRow: {
       flexDirection: 'row',
@@ -537,16 +532,8 @@ const makeStyles = (c: ThemeTokens) =>
       // while never running under the handle.
       paddingHorizontal: HANDLE + PAD * 2,
     },
-    label: {
-      fontSize: 16,
-      fontWeight: '600',
-      color: c.mutedForeground,
-      textAlign: 'center',
-    },
-    doneLabel: {
-      color: c.primaryForeground,
-      paddingHorizontal: HANDLE + PAD * 2,
-    },
+    label: { ...type('label'), color: q.text, textAlign: 'center' },
+    doneLabel: { paddingHorizontal: HANDLE + PAD * 2 },
     handle: {
       position: 'absolute',
       left: PAD,
@@ -554,14 +541,9 @@ const makeStyles = (c: ThemeTokens) =>
       width: HANDLE,
       height: HANDLE,
       borderRadius: HANDLE / 2,
-      backgroundColor: c.card,
+      backgroundColor: q.strongAccent,
       alignItems: 'center',
       justifyContent: 'center',
-      shadowColor: '#000',
-      shadowOpacity: 0.14,
-      shadowRadius: 8,
-      shadowOffset: { width: 0, height: 3 },
-      elevation: 4,
     },
     checkWrap: {
       position: 'absolute',
@@ -574,8 +556,9 @@ const makeStyles = (c: ThemeTokens) =>
     },
     fallback: {
       alignSelf: 'center',
-      paddingVertical: 8,
+      minHeight: layout.hitTarget,
+      justifyContent: 'center',
       paddingHorizontal: 16,
     },
-    fallbackText: { fontSize: 15, fontWeight: '600', color: c.foreground },
+    fallbackText: { ...type('button'), color: q.strongAccent },
   });

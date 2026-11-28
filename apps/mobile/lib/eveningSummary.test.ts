@@ -23,7 +23,7 @@ describe('eveningSummary', () => {
       ex('Shoulder CARs', 3, 3, 1),
       ex('Cat-cow', 2, 0, 0),
     ]);
-    expect(s.insight).toBe('Shoulder CARs reached its weekly target.');
+    expect(s.insight).toBe('Shoulder CARs reached its weekly goal.');
     expect(s.goalReachedToday).toBe(true);
   });
 
@@ -33,17 +33,17 @@ describe('eveningSummary', () => {
       ex('B', 2, 2, 1),
       ex('C', 5, 1, 1),
     ]);
-    expect(s.insight).toBe('2 weekly targets reached today.');
+    expect(s.insight).toBe('2 weekly goals reached today.');
   });
 
   it('calls out a fully completed week plan only on the day it completes', () => {
     expect(eveningSummary([ex('A', 3, 3, 1), ex('B', 2, 2, 1)]).insight).toBe(
-      'Every weekly target is complete.',
+      'Every weekly goal is complete.',
     );
     // Everything was already met yesterday: nothing new to celebrate.
     const again = eveningSummary([ex('A', 3, 4, 1), ex('B', 2, 2, 0)]);
     expect(again.goalReachedToday).toBe(false);
-    expect(again.insight).not.toMatch(/target is complete|reached/);
+    expect(again.insight).not.toMatch(/goal is complete|reached/);
   });
 
   it('does not re-celebrate a target that was already met before today', () => {
@@ -59,7 +59,7 @@ describe('eveningSummary', () => {
 
   it('says halfway only when it is exactly halfway', () => {
     expect(eveningSummary([ex('Cat-cow', 2, 1, 1)]).insight).toBe(
-      'Cat-cow is halfway to its weekly target.',
+      'Cat-cow is halfway to its weekly goal.',
     );
     expect(eveningSummary([ex('Cat-cow', 3, 1, 1)]).insight).toBe(
       'Cat-cow: 1 of 3 this week.',
@@ -80,7 +80,7 @@ describe('eveningSummary', () => {
   it('keeps a rest day warm and neutral, with no insight to measure it by', () => {
     const s = eveningSummary([ex('A', 3, 1, 0)]);
     expect(s.headline).toBe('Rest well.');
-    expect(s.detail).toBe('Taking time to rest is part of the process.');
+    expect(s.detail).toBe('Tomorrow is a fresh start.');
     expect(s.insight).toBeNull();
     expect(s.goalReachedToday).toBe(false);
     expect(eveningSummary([]).insight).toBeNull();

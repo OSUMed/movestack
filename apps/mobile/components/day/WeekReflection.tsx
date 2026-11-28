@@ -1,3 +1,4 @@
+import { SymbolView } from 'expo-symbols';
 import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
@@ -10,12 +11,19 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { useTheme, useThemedStyles } from '@/hooks/useTheme';
+import { SectionHeader } from '@/components/quiet/SectionHeader';
+import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { haptics } from '@/lib/haptics';
 import type { WeekDay, WeekGoal } from '@/lib/weekReflection';
-import type { ThemeTokens } from '@/theme/tokens';
+import {
+  component,
+  space,
+  stroke,
+  type,
+  type QuietPalette,
+} from '@/theme/quietJoy';
 
-const DOT = 28;
+const MARKER = component.weekly.marker;
 const BAR = 8;
 
 /** Offsets, in ms after the reflection appears: each beat waits for the
@@ -34,11 +42,12 @@ export interface Reflection {
 }
 
 /**
- * The quiet payoff at the end of the day: this week as seven dots, today's
- * dot landing in place, and the week's planned practices filling by exactly
- * what today added, then one sentence about it. With `animate` off (a day
- * restored from the server, or reduced motion) it simply shows the settled
- * result, so reopening the app never replays the ceremony.
+ * The quiet payoff at the end of the day, laid out as the design doc has it:
+ * a "This week" section, seven day markers, the week's planned practices as
+ * a progress bar, then one milestone sentence with its supporting line. The
+ * bar holds what was there before today and today's share slides in beside
+ * it. With `animate` off (a day restored from the server, or reduced motion)
+ * it shows the settled result, so reopening the app never replays it.
  */
 export function WeekReflection({
   reflection,
@@ -49,18 +58,19 @@ export function WeekReflection({
   animate: boolean;
   delay: number;
 }) {
-  const styles = useThemedStyles(makeStyles);
+  const styles = useQuietStyles(makeStyles);
   const reduced = useReducedMotion();
   const play = animate && !reduced;
   const { days, goal, insight, goalReachedToday } = reflection;
   const gained = goal ? goal.after - goal.before : 0;
+  const body = goal ? `${goal.after} of ${goal.total} weekly practices.` : null;
 
-  const practicedLetters = days
-    .filter((d) => d.state === 'done' || d.state === 'today')
-    .map((d) => d.letter);
+  const practiced = days.filter(
+    (d) => d.state === 'done' || d.state === 'today',
+  ).length;
   const summary = [
-    `This week you practiced on ${practicedLetters.length} ${practicedLetters.length === 1 ? 'day' : 'days'}.`,
-    goal ? `${goal.after} of ${goal.total} weekly practices.` : null,
+    `This week you practiced on ${practiced} ${practiced === 1 ? 'day' : 'days'}.`,
+    body,
     insight,
   ]
     .filter(Boolean)
@@ -69,16 +79,19 @@ export function WeekReflection({
   return (
     <Animated.View
       entering={play ? FadeInDown.delay(delay).duration(420) : undefined}
-      style={styles.card}
       accessible
       accessibilityLabel={summary}
     >
+      <SectionHeader
+        title="This week"
+        meta={gained > 0 ? `+${gained} today` : undefined}
+      />
       <View
         style={styles.strip}
         importantForAccessibility="no-hide-descendants"
       >
         {days.map((day, index) => (
-          <Dot
+          <Marker
             key={day.date}
             day={day}
             index={index}
@@ -99,22 +112,23 @@ export function WeekReflection({
       )}
 
       {insight && (
-        <Animated.Text
+        <Animated.View
           entering={
             play ? FadeIn.delay(delay + INSIGHT_AT).duration(600) : undefined
           }
-          style={styles.insight}
+          style={styles.milestone}
         >
-          {insight}
-        </Animated.Text>
+          <Text style={styles.milestoneText}>{insight}</Text>
+          {body && <Text style={styles.body}>{body}</Text>}
+        </Animated.View>
       )}
     </Animated.View>
   );
 }
 
-/** One day of the week: a settled dot, or, for the days with practice, a
- * dot that pops into place. Today's pops last and brightest, with a ring. */
-function Dot({
+/** One day: a square marker with the weekday below. Days with practice pop
+ * into place; today's pops last, with a ring that blooms outward. */
+function Marker({
   day,
   index,
   play,
@@ -125,17 +139,17 @@ function Dot({
   play: boolean;
   delay: number;
 }) {
-  const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
+  const styles = useQuietStyles(makeStyles);
+  const { q } = useQuiet();
   const practiced = day.state === 'done' || day.state === 'today';
   const isNew = day.state === 'today';
   const pop = useSharedValue(play && practiced ? 0 : 1);
-  const ring = useSharedValue(0);
+  const bloom = useSharedValue(0);
 
   useEffect(() => {
     if (!play || !practiced) return;
     const at = delay + (isNew ? TODAY_AT : DOTS_AT + index * DOT_STEP);
-    // Today's dot lands with a lively spring; earlier days settle softly.
+    // Today's marker lands with a lively spring; earlier days settle softly.
     pop.set(
       withDelay(
         at,
@@ -143,60 +157,66 @@ function Dot({
       ),
     );
     if (!isNew) return;
-    ring.set(withDelay(at + 80, withTiming(1, { duration: 750 })));
+    bloom.set(withDelay(at + 80, withTiming(1, { duration: 750 })));
     const timer = setTimeout(haptics.tick, at + 60);
     return () => clearTimeout(timer);
-  }, [play, practiced, isNew, index, delay, pop, ring]);
+  }, [play, practiced, isNew, index, delay, pop, bloom]);
 
-  const dotStyle = useAnimatedStyle(() => ({
+  const markerStyle = useAnimatedStyle(() => ({
     opacity: Math.min(1, pop.get() * 1.4),
     transform: [{ scale: 0.4 + 0.6 * pop.get() }],
   }));
-  const ringStyle = useAnimatedStyle(() => ({
-    opacity: 0.55 * (1 - ring.get()),
-    transform: [{ scale: 1 + 1.1 * ring.get() }],
+  const bloomStyle = useAnimatedStyle(() => ({
+    opacity: 0.55 * (1 - bloom.get()),
+    transform: [{ scale: 1 + 0.9 * bloom.get() }],
   }));
 
-  const fill = isNew
-    ? colors.achievement
-    : practiced
-      ? colors.primary
-      : 'transparent';
-
   return (
-    <View style={styles.dayColumn}>
-      <View style={styles.dotSlot}>
+    <View style={styles.column}>
+      <View style={styles.slot}>
         {isNew && (
           <Animated.View
-            style={[
-              styles.ring,
-              { borderColor: colors.achievement },
-              ringStyle,
-            ]}
+            style={[styles.bloom, { borderColor: q.focus }, bloomStyle]}
           />
+        )}
+        {day.isToday && (
+          <View style={[styles.todayRing, { borderColor: q.focus }]} />
         )}
         <Animated.View
           style={[
-            styles.dot,
-            { backgroundColor: fill },
-            !practiced && {
-              borderWidth: 1.5,
-              borderColor: day.state === 'ahead' ? colors.border : colors.input,
-              borderStyle: day.state === 'ahead' ? 'dashed' : 'solid',
-            },
-            dotStyle,
+            styles.marker,
+            practiced
+              ? { backgroundColor: q.strongAccent }
+              : day.state === 'ahead'
+                ? { borderWidth: stroke.control, borderColor: q.divider }
+                : { backgroundColor: q.accentSoft },
+            markerStyle,
           ]}
-        />
+        >
+          {practiced && (
+            <SymbolView
+              name={{ ios: 'checkmark', android: 'check', web: 'check' }}
+              size={component.exercise.checkIcon}
+              weight="semibold"
+              tintColor={q.onAccent}
+            />
+          )}
+        </Animated.View>
       </View>
-      <Text style={[styles.letter, day.isToday && styles.letterToday]}>
+      <Text
+        style={[
+          styles.letter,
+          day.isToday && { color: q.text, fontFamily: 'Inter_600SemiBold' },
+        ]}
+      >
         {day.letter}
       </Text>
     </View>
   );
 }
 
-/** The week's planned practices: the bar holds what was there before today,
- * and today's share slides in beside it in the warm accent. */
+/** The week's planned practices as a progress bar: what stood before today in
+ * strongAccent, and today's share sliding in beside it. */
 function Goal({
   goal,
   gained,
@@ -210,8 +230,8 @@ function Goal({
   play: boolean;
   delay: number;
 }) {
-  const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
+  const styles = useQuietStyles(makeStyles);
+  const { q } = useQuiet();
   const beforeRatio = goal.before / goal.total;
   const gainRatio = gained / goal.total;
   const slide = useSharedValue(play ? 0 : 1);
@@ -223,8 +243,8 @@ function Goal({
     const at = delay + BAR_AT;
     slide.set(withDelay(at, withSpring(1, { damping: 13, stiffness: 120 })));
     if (!reached) return;
-    // A target met today gets one more beat: a ring blooming from the end
-    // of the bar, once the bar has arrived.
+    // A goal met today gets one more beat: a ring blooming from the end of
+    // the bar, once the bar has arrived.
     pulse.set(withDelay(at + 520, withTiming(1, { duration: 800 })));
     const timer = setTimeout(haptics.softSnap, at + 520);
     return () => clearTimeout(timer);
@@ -242,24 +262,13 @@ function Goal({
   }));
 
   return (
-    <View>
-      <View style={styles.goalLabels}>
-        <Text style={styles.goalText}>
-          {goal.after} of {goal.total} weekly practices
-        </Text>
-        {gained > 0 && (
-          <Animated.Text
-            entering={
-              play
-                ? FadeIn.delay(delay + BAR_AT + 150).duration(400)
-                : undefined
-            }
-            style={[styles.goalText, { color: colors.achievement }]}
-          >
-            +{gained} today
-          </Animated.Text>
-        )}
-      </View>
+    <View
+      style={styles.barWrap}
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: goal.total, now: goal.after }}
+      accessibilityLabel="Weekly practices"
+    >
       <View
         style={styles.track}
         onLayout={(e) => trackWidth.set(e.nativeEvent.layout.width)}
@@ -267,19 +276,13 @@ function Goal({
         <View
           style={[
             styles.fill,
-            {
-              width: `${beforeRatio * 100}%`,
-              backgroundColor: colors.primary,
-            },
+            { width: `${beforeRatio * 100}%`, backgroundColor: q.strongAccent },
           ]}
         />
         <Animated.View
           style={[
             styles.fill,
-            {
-              left: `${beforeRatio * 100}%`,
-              backgroundColor: colors.achievement,
-            },
+            { left: `${beforeRatio * 100}%`, backgroundColor: q.accent },
             gainStyle,
           ]}
         />
@@ -287,61 +290,65 @@ function Goal({
       {reached && play && (
         <Animated.View
           pointerEvents="none"
-          style={[styles.bloom, { borderColor: colors.achievement }, bloom]}
+          style={[styles.bar, { borderColor: q.focus }, bloom]}
         />
       )}
     </View>
   );
 }
 
-const makeStyles = (c: ThemeTokens) =>
+const makeStyles = (q: QuietPalette) =>
   StyleSheet.create({
-    card: { gap: 18, paddingVertical: 8 },
-    strip: { flexDirection: 'row', justifyContent: 'space-between' },
-    dayColumn: { alignItems: 'center', gap: 6, flex: 1 },
-    dotSlot: {
-      width: DOT,
-      height: DOT,
+    strip: { flexDirection: 'row', columnGap: component.weekly.gap },
+    column: { flex: 1, alignItems: 'center', gap: space[1] },
+    slot: {
+      width: MARKER,
+      height: MARKER,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    dot: { width: DOT, height: DOT, borderRadius: DOT / 2 },
-    ring: {
+    marker: {
+      width: MARKER,
+      height: MARKER,
+      borderRadius: component.weekly.markerRadius,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    // Today: a 2dp focus outline, drawn outside the marker so it shows on
+    // a filled one too.
+    todayRing: {
       position: 'absolute',
-      width: DOT,
-      height: DOT,
-      borderRadius: DOT / 2,
-      borderWidth: 2,
+      width: MARKER + 8,
+      height: MARKER + 8,
+      borderRadius: component.weekly.markerRadius + 4,
+      borderWidth: stroke.focus,
     },
-    letter: { fontSize: 12, color: c.mutedForeground },
-    letterToday: { color: c.foreground, fontWeight: '700' },
-    goalLabels: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      marginBottom: 8,
+    bloom: {
+      position: 'absolute',
+      width: MARKER,
+      height: MARKER,
+      borderRadius: component.weekly.markerRadius,
+      borderWidth: stroke.focus,
     },
-    goalText: { fontSize: 13, color: c.mutedForeground },
+    letter: { ...type('meta'), color: q.secondary },
+    barWrap: { marginTop: space[4] },
     track: {
       height: BAR,
       borderRadius: BAR / 2,
-      backgroundColor: c.muted,
+      backgroundColor: q.accentSoft,
       overflow: 'hidden',
     },
     fill: { position: 'absolute', top: 0, bottom: 0, left: 0 },
-    bloom: {
+    bar: {
       position: 'absolute',
-      bottom: -3,
+      top: -3,
       left: 0,
       width: 14,
       height: 14,
       borderRadius: 7,
-      borderWidth: 2,
+      borderWidth: stroke.focus,
     },
-    insight: {
-      fontSize: 16,
-      lineHeight: 23,
-      color: c.foreground,
-      textAlign: 'center',
-      paddingHorizontal: 8,
-    },
+    milestone: { marginTop: space[6], gap: space[2] },
+    milestoneText: { ...type('milestone'), color: q.text },
+    body: { ...type('body'), color: q.secondary },
   });
