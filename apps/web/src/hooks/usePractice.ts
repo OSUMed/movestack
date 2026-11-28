@@ -7,13 +7,9 @@ export interface PracticeLog {
   exerciseId: string;
   performedAt: string;
 }
-export type Frequency =
-  | 'daily'
-  | 'every_other_day'
-  | 'three_per_week'
-  | 'two_per_week'
-  | 'weekly'
-  | 'as_needed';
+import type { Frequency } from '@/lib/frequency';
+export type { Frequency } from '@/lib/frequency';
+export { FREQUENCY_LABELS } from '@/lib/frequency';
 export type PracticeStatus =
   'on_track' | 'needs_attention' | 'no_target' | 'not_started';
 
@@ -41,14 +37,6 @@ export interface PracticeStats {
   todayLogs: Pick<PracticeLog, 'id' | 'performedAt'>[];
 }
 
-export const FREQUENCY_LABELS: Record<Frequency, string> = {
-  daily: 'Daily',
-  every_other_day: 'Every other day',
-  three_per_week: '3x/week',
-  two_per_week: '2x/week',
-  weekly: 'Once/week',
-  as_needed: 'As needed',
-};
 export interface TodayItem {
   id: string;
   exerciseId: string;

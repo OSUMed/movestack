@@ -19,17 +19,16 @@ import { CollectionPicker } from '@/components/exercises/CollectionPicker';
 import { useExercises } from '@/hooks/useExercises';
 import { apiClient } from '@/services/apiClient';
 import { toast } from 'sonner';
+import {
+  buildBulkUpdate,
+  isSleeping as sleepingIn,
+  originalCollectionIds as savedCollectionIds,
+  pruneDraft as prune,
+  type Draft,
+  type NewCollectionDraft,
+} from '@/lib/bulkEdit';
 import { useQueryClient } from '@tanstack/react-query';
 
-interface DraftEntry {
-  priority?: number;
-  frequency?: string | null;
-  /** The exercise's complete desired collection membership once touched -
-   * a mix of real collection ids and tempIds from `newCollections`. */
-  collectionIds?: string[];
-  /** true = sleep (archive), false = wake. Undefined = unchanged. */
-  archived?: boolean;
-}
 const STATUS_TABS = ['active', 'sleeping', 'all'] as const;
 type StatusTab = (typeof STATUS_TABS)[number];
 const STATUS_TAB_LABELS: Record<StatusTab, string> = {
@@ -37,17 +36,6 @@ const STATUS_TAB_LABELS: Record<StatusTab, string> = {
   sleeping: 'Sleeping',
   all: 'All',
 };
-type Draft = Record<string, DraftEntry>;
-interface NewCollectionDraft {
-  tempId: string;
-  name: string;
-}
-
-function sameIdSet(a: string[], b: string[]) {
-  if (a.length !== b.length) return false;
-  const setB = new Set(b);
-  return a.every((x) => setB.has(x));
-}
 
 /** Tactile +/- stepper for priority, with a spring "pop" when the value changes. */
 function PriorityStepper({
@@ -153,8 +141,7 @@ export default function EditExercisesPage() {
   );
 
   function isSleeping(exercise: { id: string; archivedAt: string | null }) {
-    const d = draft[exercise.id];
-    return d?.archived !== undefined ? d.archived : exercise.archivedAt != null;
+    return sleepingIn({ ...exercise, priority: 0, frequency: null }, draft);
   }
 
   const filtered = useMemo(
@@ -180,8 +167,7 @@ export default function EditExercisesPage() {
   const changedCount = Object.keys(draft).length;
 
   function originalCollectionIds(exerciseId: string) {
-    const ex = exercises?.find((e) => e.id === exerciseId);
-    return (ex?.collectionExercises ?? []).map((ce) => ce.collection.id);
+    return savedCollectionIds(exercises?.find((e) => e.id === exerciseId));
   }
 
   function currentCollectionIds(exerciseId: string) {
@@ -193,37 +179,9 @@ export default function EditExercisesPage() {
    * again, and prunes any newly-created collection no longer referenced by
    * any exercise's current draft. */
   function pruneDraft(nextDraft: Draft) {
-    const result: Draft = {};
-    for (const [id, entry] of Object.entries(nextDraft)) {
-      const original = exercises?.find((e) => e.id === id);
-      if (!original) continue;
-      const priorityChanged =
-        entry.priority !== undefined && entry.priority !== original.priority;
-      const frequencyChanged =
-        entry.frequency !== undefined && entry.frequency !== original.frequency;
-      const collectionsChanged =
-        entry.collectionIds !== undefined &&
-        !sameIdSet(entry.collectionIds, originalCollectionIds(id));
-      const archivedChanged =
-        entry.archived !== undefined &&
-        entry.archived !== (original.archivedAt != null);
-      if (
-        priorityChanged ||
-        frequencyChanged ||
-        collectionsChanged ||
-        archivedChanged
-      ) {
-        result[id] = entry;
-      }
-    }
-    setNewCollections((prevNew) => {
-      const referenced = new Set<string>();
-      for (const entry of Object.values(result)) {
-        entry.collectionIds?.forEach((cid) => referenced.add(cid));
-      }
-      return prevNew.filter((c) => referenced.has(c.tempId));
-    });
-    return result;
+    const pruned = prune(nextDraft, exercises ?? [], newCollections);
+    setNewCollections(pruned.newCollections);
+    return pruned.draft;
   }
 
   const updateField = (
@@ -297,56 +255,11 @@ export default function EditExercisesPage() {
       return;
     }
 
-    const updates = changedIds
-      .map((id) => {
-        const ex = exercises?.find((e) => e.id === id);
-        if (!ex) return null;
-        const d = draft[id];
-        const payload: {
-          id: string;
-          priority?: number;
-          frequency?: string | null;
-          collectionIds?: string[];
-          archived?: boolean;
-        } = { id };
-        if (d.priority !== undefined && d.priority !== ex.priority) {
-          payload.priority = d.priority;
-        }
-        if (d.frequency !== undefined && d.frequency !== ex.frequency) {
-          payload.frequency = d.frequency === '' ? null : d.frequency;
-        }
-        if (
-          d.collectionIds !== undefined &&
-          !sameIdSet(d.collectionIds, originalCollectionIds(id))
-        ) {
-          payload.collectionIds = d.collectionIds;
-        }
-        if (
-          d.archived !== undefined &&
-          d.archived !== (ex.archivedAt != null)
-        ) {
-          payload.archived = d.archived;
-        }
-        return payload;
-      })
-      .filter((u) => u !== null);
-
-    const referencedTempIds = new Set(
-      updates.flatMap((u) => u.collectionIds ?? []),
-    );
-    const newCollectionsToSend = newCollections.filter((c) =>
-      referencedTempIds.has(c.tempId),
-    );
+    const body = buildBulkUpdate(draft, exercises ?? [], newCollections);
 
     setIsSaving(true);
     try {
-      await apiClient.patch('/exercises/bulk/update', {
-        newCollections: newCollectionsToSend.map((c) => ({
-          tempId: c.tempId,
-          name: c.name,
-        })),
-        updates,
-      });
+      await apiClient.patch('/exercises/bulk/update', body);
       setJustSaved(true);
       setDraft({});
       setNewCollections([]);

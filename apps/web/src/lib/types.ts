@@ -114,3 +114,15 @@ export interface PlanItem {
   workout?: Workout;
   missing?: true;
 }
+
+/** The fields an exercise is created or updated with. */
+export interface ExerciseInput {
+  priority?: number;
+  targetPerWeek?: number;
+  frequency?: string | null;
+  name: string;
+  description?: string | null;
+  notes?: string | null;
+  visibility?: Visibility;
+  metadata?: ExerciseMetadata;
+}

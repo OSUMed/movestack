@@ -26,7 +26,10 @@ if (!DATABASE_URL || !OWNER_ID) {
   throw new Error('EXPORT_DATABASE_URL and EXPORT_OWNER_ID must be set');
 }
 
-const inPath = join(dirname(fileURLToPath(import.meta.url)), 'exercise-practice-review.json');
+const inPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'exercise-practice-review.json',
+);
 const { exercises } = JSON.parse(readFileSync(inPath, 'utf8'));
 
 // Validate everything before touching the database.
@@ -34,14 +37,24 @@ const errors = [];
 for (const ex of exercises) {
   if (!ex.id) errors.push(`Missing id for "${ex.name}"`);
   if (!Number.isInteger(ex.priority) || ex.priority < 1 || ex.priority > 5) {
-    errors.push(`"${ex.name}": priority must be an integer 1-5, got ${JSON.stringify(ex.priority)}`);
+    errors.push(
+      `"${ex.name}": priority must be an integer 1-5, got ${JSON.stringify(ex.priority)}`,
+    );
   }
-  if (!Number.isInteger(ex.targetPerWeek) || ex.targetPerWeek < 0 || ex.targetPerWeek > 7) {
-    errors.push(`"${ex.name}": targetPerWeek must be an integer 0-7, got ${JSON.stringify(ex.targetPerWeek)}`);
+  if (
+    !Number.isInteger(ex.targetPerWeek) ||
+    ex.targetPerWeek < 0 ||
+    ex.targetPerWeek > 7
+  ) {
+    errors.push(
+      `"${ex.name}": targetPerWeek must be an integer 0-7, got ${JSON.stringify(ex.targetPerWeek)}`,
+    );
   }
 }
 if (errors.length > 0) {
-  console.error(`${errors.length} problem(s) found - fixing nothing until these are corrected:\n`);
+  console.error(
+    `${errors.length} problem(s) found - fixing nothing until these are corrected:\n`,
+  );
   for (const e of errors) console.error(' - ' + e);
   process.exit(1);
 }
@@ -58,11 +71,14 @@ try {
   for (const ex of exercises) {
     const before = byId.get(ex.id);
     if (!before) {
-      console.warn(`Skipping "${ex.name}" (${ex.id}): no matching exercise for this owner.`);
+      console.warn(
+        `Skipping "${ex.name}" (${ex.id}): no matching exercise for this owner.`,
+      );
       continue;
     }
     const changed =
-      before.priority !== ex.priority || before.targetPerWeek !== ex.targetPerWeek;
+      before.priority !== ex.priority ||
+      before.targetPerWeek !== ex.targetPerWeek;
     if (changed) changes.push({ before, after: ex });
   }
 
@@ -79,7 +95,9 @@ try {
   }
 
   if (!APPLY) {
-    console.log('\nDry run only - no changes written. Re-run with --apply to write these.');
+    console.log(
+      '\nDry run only - no changes written. Re-run with --apply to write these.',
+    );
   } else if (changes.length > 0) {
     for (const { after } of changes) {
       await pool.query(

@@ -32,6 +32,12 @@ import {
 } from '@/hooks/useAnalytics';
 import { useExercises } from '@/hooks/useExercises';
 import { cn } from '@/lib/utils';
+import {
+  filterAnalytics,
+  nextSort,
+  sortAnalytics,
+  type AnalyticsSortKey,
+} from '@/lib/analyticsTable';
 
 const TRACKED_COLLECTIONS = ['Foundations', 'Hip Mobility', 'Core & Stability'];
 const PERIODS: AnalyticsDays[] = [7, 14, 28];
@@ -161,14 +167,7 @@ function CollectionCard({
   );
 }
 
-type SortKey =
-  | 'shortfall'
-  | 'name'
-  | 'current'
-  | 'delta'
-  | 'pace'
-  | 'frequency'
-  | 'priority';
+type SortKey = AnalyticsSortKey;
 
 function SortHeader({
   k,
@@ -203,12 +202,6 @@ function SortHeader({
     </button>
   );
 }
-
-const PACE_RANK: Record<AnalyticsPace, number> = {
-  behind: 0,
-  no_target: 1,
-  good: 2,
-};
 
 export default function AnalyticsPage() {
   const [days, setDays] = useState<AnalyticsDays>(14);
@@ -255,72 +248,36 @@ export default function AnalyticsPage() {
   }
   const collectionsExist = (data?.collections.length ?? 0) > 0;
 
-  const rows = useMemo(() => {
-    let list = data?.exercises ?? [];
-    if (search.trim()) {
-      const q = search.trim().toLowerCase();
-      list = list.filter((e) => e.name.toLowerCase().includes(q));
-    }
-    if (collectionFilter !== 'all') {
-      list = list.filter((e) =>
-        (collectionsById.get(e.exerciseId) ?? []).some(
-          (c) => c.id === collectionFilter,
+  const rows = useMemo(
+    () =>
+      sortAnalytics(
+        filterAnalytics(
+          data?.exercises ?? [],
+          {
+            search,
+            collectionId: collectionFilter === 'all' ? null : collectionFilter,
+            pace: paceFilter,
+          },
+          (id) => collectionsById.get(id) ?? [],
         ),
-      );
-    }
-    if (paceFilter !== 'all') {
-      list = list.filter((e) => e.pace === paceFilter);
-    }
-    const sorted = [...list].sort((a, b) => {
-      let cmp = 0;
-      switch (sortKey) {
-        case 'name':
-          cmp = a.name.localeCompare(b.name);
-          break;
-        case 'current':
-          cmp = a.current - b.current;
-          break;
-        case 'delta':
-          cmp = a.delta - b.delta;
-          break;
-        case 'pace':
-          cmp = PACE_RANK[a.pace] - PACE_RANK[b.pace];
-          break;
-        case 'frequency':
-          cmp = a.frequency.localeCompare(b.frequency);
-          break;
-        case 'priority':
-          cmp = a.priority - b.priority;
-          break;
-        case 'shortfall':
-        default: {
-          const shortfallA = a.expected - a.current;
-          const shortfallB = b.expected - b.current;
-          cmp = shortfallB - shortfallA;
-          if (cmp === 0) cmp = a.priority - b.priority;
-          break;
-        }
-      }
-      return sortAsc ? cmp : -cmp;
-    });
-    return sorted;
-  }, [
-    data,
-    search,
-    collectionFilter,
-    paceFilter,
-    sortKey,
-    sortAsc,
-    collectionsById,
-  ]);
+        sortKey,
+        sortAsc,
+      ),
+    [
+      data,
+      search,
+      collectionFilter,
+      paceFilter,
+      sortKey,
+      sortAsc,
+      collectionsById,
+    ],
+  );
 
   function toggleSort(key: SortKey) {
-    if (key === sortKey) {
-      setSortAsc((v) => !v);
-    } else {
-      setSortKey(key);
-      setSortAsc(key === 'name');
-    }
+    const next = nextSort({ key: sortKey, asc: sortAsc }, key);
+    setSortKey(next.key);
+    setSortAsc(next.asc);
   }
 
   return (

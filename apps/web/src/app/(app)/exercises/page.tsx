@@ -36,48 +36,33 @@ import { ExerciseAdherenceBar } from '@/components/practice/MoveStackProgress';
 import { celebrateCompletion, originFromEvent } from '@/lib/celebrate';
 import { useExercises } from '@/hooks/useExercises';
 import { useOnboardingStatus, useStarterGuide } from '@/hooks/useOnboarding';
+import { usePractice, type PracticeStatus } from '@/hooks/usePractice';
 import {
-  FREQUENCY_LABELS,
-  usePractice,
-  type PracticeStats,
-  type PracticeStatus,
-} from '@/hooks/usePractice';
+  STATUS_FILTERS,
+  STATUS_FILTER_LABELS,
+  SORTS,
+  UNCATEGORIZED,
+  adherence14 as adherenceOf,
+  collectionsIn,
+  filterExercises,
+  groupByCollection,
+  secondaryLine,
+  sortExercises as sortBy,
+  statsLookup,
+  type SortKey,
+  type StatusFilter,
+} from '@/lib/exerciseLibrary';
 import type { Exercise } from '@/lib/types';
 import { ignoreShortcut } from '@/lib/keyboard-shortcuts';
 import { cn } from '@/lib/utils';
 import { useFocusStore } from '@/stores/focusStore';
 
-const STATUS_FILTERS = ['all', 'due', 'attention14', 'attention28'] as const;
-const STATUS_FILTER_LABELS: Record<(typeof STATUS_FILTERS)[number], string> = {
-  all: 'All exercises',
-  due: 'Due today',
-  attention14: 'Needs attention - 14 days',
-  attention28: 'Needs attention - 28 days',
-};
 const STATUS_DOT: Record<PracticeStatus, string> = {
   on_track: 'bg-primary',
   needs_attention: 'bg-warm-accent',
   no_target: 'bg-muted-foreground/40',
   not_started: 'bg-muted-foreground/40',
 };
-const UNCATEGORIZED = '__uncategorized__';
-
-/** "Daily · 9/14 in 14 days · On Track" - or just the frequency if nothing's tracked yet. */
-function secondaryLine(stats: PracticeStats | undefined): string {
-  if (!stats) return '';
-  const parts: string[] = [];
-  if (stats.frequency && FREQUENCY_LABELS[stats.frequency]) {
-    parts.push(FREQUENCY_LABELS[stats.frequency]);
-  }
-  if (stats.expected14 != null && stats.days14 != null) {
-    parts.push(`${stats.days14}/${stats.expected14} in 14 days`);
-  }
-  if (stats.status14 === 'needs_attention') parts.push('Needs attention');
-  else if (stats.status14 === 'on_track') parts.push('On track');
-  else if (stats.status14 === 'not_started') parts.push('Not started');
-  return parts.join(' · ');
-}
-
 function StarterGuideBanner() {
   const { data: onboarding } = useOnboardingStatus();
   const { data: guide } = useStarterGuide();
@@ -125,13 +110,12 @@ function ExercisesPageContent() {
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const anchor = useRef<string | null>(null);
-  const [sort, setSort] = useState('priority');
+  const [sort, setSort] = useState<SortKey>('priority');
   const [search, setSearch] = useState('');
   const [selectedCollection, setSelectedCollection] = useState<string | null>(
     null,
   );
-  const [statusFilter, setStatusFilter] =
-    useState<(typeof STATUS_FILTERS)[number]>('all');
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
   const { data, isLoading, isError } = useExercises(search || undefined);
 
   // Deep links from the Starter Guide / product tour: `?collection=<id>`
@@ -149,119 +133,37 @@ function ExercisesPageContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const collections = useMemo(() => {
-    const collMap = new Map<string, string>();
-    (data ?? []).forEach((e) => {
-      e.collectionExercises?.forEach(({ collection }) => {
-        collMap.set(collection.id, collection.name);
-      });
-    });
-    return Array.from(collMap.entries())
-      .map(([id, name]) => ({ id, name }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [data]);
+  const collections = useMemo(() => collectionsIn(data), [data]);
 
   // null until the user manually expands/collapses a group - until then the
   // first group (alphabetically) is expanded by default.
   const [expanded, setExpanded] = useState<Set<string> | null>(null);
 
-  const sortExercises = useMemo(() => {
-    const stat = (id: string) =>
-      practice.stats.data?.find((s) => s.exerciseId === id);
-    return (list: Exercise[]) =>
-      [...list].sort((a, b) => {
-        const sa = stat(a.id),
-          sb = stat(b.id);
-        if (sort === 'name') return a.name.localeCompare(b.name);
-        if (sort === 'recent' || sort === 'least') {
-          const delta =
-            Date.parse(sa?.latest ?? '1970-01-01') -
-            Date.parse(sb?.latest ?? '1970-01-01');
-          return sort === 'recent' ? -delta : delta;
-        }
-        if (sort === 'behind14') {
-          // How far under the 14-day target each exercise is - a plain
-          // deficit, not a weighted score. No target (null) sorts last.
-          const deficit = (s?: PracticeStats) =>
-            s?.expected14 == null ? -Infinity : s.expected14 - s.days14;
-          const delta = deficit(sb) - deficit(sa);
-          if (delta !== 0) return delta;
-        }
-        if (sort === 'target') {
-          const belowA =
-              a.targetPerWeek > 0 && (sa?.weekCount ?? 0) < a.targetPerWeek,
-            belowB =
-              b.targetPerWeek > 0 && (sb?.weekCount ?? 0) < b.targetPerWeek;
-          if (belowA !== belowB) return Number(belowB) - Number(belowA);
-        }
-        return b.priority - a.priority || a.name.localeCompare(b.name);
-      });
-  }, [sort, practice.stats.data]);
+  const stat = useMemo(
+    () => statsLookup(practice.stats.data),
+    [practice.stats.data],
+  );
+  const sortExercises = useMemo(
+    () => (list: Exercise[]) => sortBy(list, sort, stat),
+    [sort, stat],
+  );
 
   // Search and difficulty/status filters only - not sorted yet, and not yet
   // split into collection groups. The server already applies `search`.
   const filteredBase = useMemo(
     () =>
-      (data ?? [])
-        .filter(
-          (ex) =>
-            !selectedCollection ||
-            ex.collectionExercises?.some(
-              (ce) => ce.collection.id === selectedCollection,
-            ),
-        )
-        .filter((ex) => {
-          if (statusFilter === 'all') return true;
-          const s = practice.stats.data?.find(
-            (stat) => stat.exerciseId === ex.id,
-          );
-          if (!s) return false;
-          if (statusFilter === 'due') return s.dueToday;
-          if (statusFilter === 'attention14')
-            return s.status14 === 'needs_attention';
-          return s.status28 === 'needs_attention';
-        }),
-    [data, selectedCollection, statusFilter, practice.stats.data],
+      filterExercises(
+        data ?? [],
+        { collectionId: selectedCollection, status: statusFilter },
+        stat,
+      ),
+    [data, selectedCollection, statusFilter, stat],
   );
 
-  interface Group {
-    key: string;
-    name: string;
-    exercises: Exercise[];
-  }
-
-  const groups = useMemo<Group[]>(() => {
-    const byCollection = new Map<string, Group>();
-    const uncategorized: Exercise[] = [];
-    for (const ex of filteredBase) {
-      const memberships = ex.collectionExercises ?? [];
-      if (memberships.length === 0) {
-        uncategorized.push(ex);
-        continue;
-      }
-      for (const { collection } of memberships) {
-        const g = byCollection.get(collection.id) ?? {
-          key: collection.id,
-          name: collection.name,
-          exercises: [],
-        };
-        g.exercises.push(ex);
-        byCollection.set(collection.id, g);
-      }
-    }
-    const sorted = [...byCollection.values()].sort((a, b) =>
-      a.name.localeCompare(b.name),
-    );
-    for (const g of sorted) g.exercises = sortExercises(g.exercises);
-    if (uncategorized.length > 0) {
-      sorted.push({
-        key: UNCATEGORIZED,
-        name: 'Uncategorized',
-        exercises: sortExercises(uncategorized),
-      });
-    }
-    return sorted;
-  }, [filteredBase, sortExercises]);
+  const groups = useMemo(
+    () => groupByCollection(filteredBase, sortExercises),
+    [filteredBase, sortExercises],
+  );
 
   // The user's own expand/collapse choices, independent of search. Falls
   // back to "first group only" until they touch a group themselves.
@@ -415,10 +317,7 @@ function ExercisesPageContent() {
       (s) => s.exerciseId === exercise.id,
     );
     const inFocusBasket = basketIds.includes(exercise.id);
-    const adherence14 =
-      stats?.expected14 != null && stats.expected14 > 0
-        ? (stats.days14 / stats.expected14) * 100
-        : null;
+    const adherence14 = adherenceOf(stats);
     const content = (
       <>
         {selectMode && (
@@ -625,14 +524,13 @@ function ExercisesPageContent() {
             <select
               className="max-w-full rounded border bg-background p-2"
               value={sort}
-              onChange={(e) => setSort(e.target.value)}
+              onChange={(e) => setSort(e.target.value as SortKey)}
             >
-              <option value="priority">Priority</option>
-              <option value="behind14">Most behind target (14 days)</option>
-              <option value="target">Below weekly target</option>
-              <option value="recent">Most recently practiced</option>
-              <option value="least">Least recently practiced</option>
-              <option value="name">Name</option>
+              {SORTS.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
             </select>
           </label>
           {selectMode && (

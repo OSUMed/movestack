@@ -3,39 +3,14 @@ import { apiClient } from '@/services/apiClient';
 import { useAuthStore } from '@/stores/authStore';
 import { localDate } from './usePractice';
 
-export type AnalyticsPace = 'good' | 'behind' | 'no_target';
-export type AnalyticsDays = 7 | 14 | 28;
-
-export interface AnalyticsExercise {
-  exerciseId: string;
-  name: string;
-  priority: number;
-  frequency: string;
-  sleeping: boolean;
-  expected: number;
-  current: number;
-  previous: number;
-  delta: number;
-  pace: AnalyticsPace;
-  goalFulfillment: number | null;
-  previousGoalFulfillment: number | null;
-  insufficientHistory: boolean;
-}
-
-export interface AnalyticsCollection {
-  id: string;
-  name: string;
-  exerciseCount: number;
-  score: number | null;
-  previousScore: number | null;
-  deltaPp: number | null;
-}
-
-export interface AnalyticsResponse {
-  days: AnalyticsDays;
-  exercises: AnalyticsExercise[];
-  collections: AnalyticsCollection[];
-}
+import type { AnalyticsDays, AnalyticsResponse } from '@/lib/analyticsTable';
+export type {
+  AnalyticsCollection,
+  AnalyticsDays,
+  AnalyticsExercise,
+  AnalyticsPace,
+  AnalyticsResponse,
+} from '@/lib/analyticsTable';
 
 /** Practice analytics for a rolling `days`-length window, computed entirely
  * server-side (see apps/api practice.service.ts#analytics) - this hook never

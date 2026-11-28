@@ -9,7 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.movestack.mobile"
+      "bundleIdentifier": "com.movestack.mobile.fafi4"
     },
     "android": {
       "package": "com.movestack.mobile",
@@ -23,7 +23,7 @@
     },
     "web": {
       "bundler": "metro",
-      "output": "server",
+      "output": "single",
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
@@ -35,10 +35,17 @@
           "resizeMode": "contain",
           "backgroundColor": "#f8f5ef"
         }
-      ]
+      ],
+      "./plugins/withReleaseRun",
+      "expo-audio"
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "9694279b-72c9-4149-b5e8-7db016db8b15"
+      }
     }
   }
 }

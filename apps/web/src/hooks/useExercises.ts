@@ -1,23 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/services/apiClient';
 import { useAuthStore } from '@/stores/authStore';
-import type {
-  Exercise,
-  ExerciseMedia,
-  ExerciseMetadata,
-  Visibility,
-} from '@/lib/types';
+import type { Exercise, ExerciseInput, ExerciseMedia } from '@/lib/types';
 
-export interface ExerciseInput {
-  priority?: number;
-  targetPerWeek?: number;
-  frequency?: string | null;
-  name: string;
-  description?: string | null;
-  notes?: string | null;
-  visibility?: Visibility;
-  metadata?: ExerciseMetadata;
-}
+export type { ExerciseInput } from '@/lib/types';
 
 export type ExerciseStatus = 'active' | 'sleeping' | 'all';
 

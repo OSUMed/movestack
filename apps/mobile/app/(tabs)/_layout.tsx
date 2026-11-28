@@ -1,30 +1,80 @@
 import { SymbolView } from 'expo-symbols';
 import { Link, Tabs } from 'expo-router';
-import { Pressable } from 'react-native';
-import { useTheme } from '@/hooks/useTheme';
+import { Pressable, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MenuButton } from '@/components/quiet/MenuButton';
+import { useQuiet } from '@/hooks/useQuiet';
+import { tabOrder } from '@/lib/navigation';
+import { useNavStore } from '@/stores/navStore';
+import { layout, stroke, type } from '@/theme/quietJoy';
 
+// Screens that draw their own heading on the canvas.
+const OWN_HEADER = new Set([
+  'index',
+  'exercises',
+  'edit-exercises',
+  'collections',
+  'focus',
+  'analytics',
+]);
+
+/**
+ * The tab bar shows the shortcuts chosen in Settings (up to five, in that
+ * order) and hides itself entirely when there are none. Every screen stays
+ * a tab route, so the menu can always reach it.
+ */
 export default function TabLayout() {
-  const { colors } = useTheme();
+  const { q } = useQuiet();
+  const insets = useSafeAreaInsets();
+  const shortcuts = useNavStore((s) => s.shortcuts);
 
   return (
     <Tabs
       screenOptions={{
         headerShown: true,
         headerTitleStyle: { fontWeight: '700' },
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.chromeMutedForeground,
+        // Quiet Joy tab bar: 60 above the safe inset, surface with a hairline
+        // on top; the active tab is strongAccent at weight 600.
+        tabBarStyle:
+          shortcuts.length === 0
+            ? { display: 'none' }
+            : {
+                height: layout.tabHeight + insets.bottom,
+                backgroundColor: q.surface,
+                borderTopColor: q.divider,
+                borderTopWidth: stroke.divider,
+              },
+        tabBarItemStyle: { gap: 4 },
+        tabBarActiveTintColor: q.strongAccent,
+        tabBarInactiveTintColor: q.secondary,
+        tabBarLabel: ({ focused, color, children }) => (
+          <Text
+            style={[
+              type('tab'),
+              focused && { fontFamily: 'Inter_600SemiBold' },
+              { color },
+            ]}
+            numberOfLines={1}
+          >
+            {children}
+          </Text>
+        ),
+        headerLeft: () => <MenuButton />,
         headerRight: () => (
           <Link href="/settings" asChild>
-            <Pressable style={{ marginRight: 16 }}>
+            <Pressable
+              style={{ marginRight: 16 }}
+              accessibilityLabel="Settings"
+            >
               {({ pressed }) => (
                 <SymbolView
                   name={{
-                    ios: 'gearshape.fill',
+                    ios: 'gearshape',
                     android: 'settings',
                     web: 'settings',
                   }}
                   size={22}
-                  tintColor={colors.chromeForeground}
+                  tintColor={q.secondary}
                   style={{ opacity: pressed ? 0.5 : 1 }}
                 />
               )}
@@ -33,87 +83,23 @@ export default function TabLayout() {
         ),
       }}
     >
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Today',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'sun.max.fill',
-                android: 'wb_sunny',
-                web: 'wb_sunny',
-              }}
-              tintColor={color}
-              size={26}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="exercises"
-        options={{
-          title: 'Exercises',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'figure.strengthtraining.traditional',
-                android: 'fitness_center',
-                web: 'fitness_center',
-              }}
-              tintColor={color}
-              size={26}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="focus"
-        options={{
-          title: 'Focus',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'scope',
-                android: 'center_focus_strong',
-                web: 'center_focus_strong',
-              }}
-              tintColor={color}
-              size={26}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="plan"
-        options={{
-          title: 'Plan',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{ ios: 'calendar', android: 'event', web: 'event' }}
-              tintColor={color}
-              size={26}
-            />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="analytics"
-        options={{
-          title: 'Analytics',
-          tabBarIcon: ({ color }) => (
-            <SymbolView
-              name={{
-                ios: 'chart.bar.fill',
-                android: 'bar_chart',
-                web: 'bar_chart',
-              }}
-              tintColor={color}
-              size={26}
-            />
-          ),
-        }}
-      />
+      {tabOrder(shortcuts).map((d) => (
+        <Tabs.Screen
+          key={d.route}
+          name={d.route}
+          options={{
+            title: 'tab' in d ? d.tab : d.label,
+            headerShown: !OWN_HEADER.has(d.route),
+            // The Settings tab needn't link to itself.
+            ...(d.route === 'settings-tab' ? { headerRight: () => null } : {}),
+            // Not a shortcut: off the bar, still reachable from the menu.
+            href: shortcuts.includes(d.id) ? undefined : null,
+            tabBarIcon: ({ color }) => (
+              <SymbolView name={d.icon} tintColor={color} size={24} />
+            ),
+          }}
+        />
+      ))}
     </Tabs>
   );
 }
