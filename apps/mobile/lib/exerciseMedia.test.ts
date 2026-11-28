@@ -53,6 +53,27 @@ describe('videosOf', () => {
   });
 });
 
+describe('embedded playback', () => {
+  it('embeds YouTube and Vimeo only, and leaves everything else to the browser', () => {
+    const videos = videosOf(
+      ex({
+        media: [
+          { id: '1', url: 'https://youtu.be/abc12345678', provider: 'youtube' },
+          { id: '2', url: 'https://vimeo.com/123456', provider: 'vimeo' },
+          {
+            id: '3',
+            url: 'https://www.instagram.com/p/xyz',
+            provider: 'instagram',
+          },
+        ] as never,
+      }),
+    );
+    expect(videos[0].embedUrl).toContain('youtube.com/embed/abc12345678');
+    expect(videos[1].embedUrl).toContain('player.vimeo.com/video/123456');
+    expect(videos[2].embedUrl).toBeNull();
+  });
+});
+
 describe('instructions', () => {
   it('knows when there is something to read', () => {
     expect(hasInstructions(ex())).toBe(false);

@@ -20,6 +20,7 @@ import { usePracticeActions } from '@/hooks/usePracticeActions';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { useSessionTimer } from '@/hooks/useSessionTimer';
 import { hasInstructions, videosOf } from '@/lib/exerciseMedia';
+import { playChime } from '@/lib/chime';
 import { nowMs } from '@/lib/clock';
 import { haptics } from '@/lib/haptics';
 import { elapsedMs, formatMs, type TimerMode } from '@/lib/timer';
@@ -90,6 +91,7 @@ export function FocusSession() {
     if (s.finishes === seen.current) return;
     seen.current = s.finishes;
     haptics.timesUp();
+    void playChime();
     if (!reduced) {
       pulse.set(0);
       pulse.set(
