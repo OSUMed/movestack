@@ -19,10 +19,12 @@ needed to close it. Nothing here changes the doc; it is a list to review.
    enforces the pairs the doc specifies. Needed: confirm the rule, or lift
    those tokens.
 3. **`accent` is decorative but carries meaning in two places.** It fills
-   the slider's covered region and today's share of the weekly bar, and falls
-   below 3:1 on Mint & Lilac (2.55), Golden Grove (2.66) and Autumn Café
-   (3.11). Needed: a role for "progress fill" and "newly earned" that passes
-   3:1, or confirmation that decorative is acceptable here.
+   the slider's covered region and the Weekly Journey's completed trail, and
+   falls below 3:1 on Mint & Lilac (2.55), Golden Grove (2.66) and Autumn Café
+   (3.11). The meaning is also carried by the traveler (strongAccent) and the
+   text labels, so nothing depends on this color alone. Needed: a role for
+   "progress fill" that passes 3:1, or confirmation that decorative is
+   acceptable here.
 4. **No celebration or "achievement" role.** The earlier warm accent that
    marked newly earned progress has no equivalent. Particles keep their
    existing palettes, as the doc requires.
@@ -41,10 +43,9 @@ needed to close it. Nothing here changes the doc; it is a list to review.
    without a badge (meta text in strongAccent), the expanded-details layout
    and its actions, and what tapping a completed ring does (undoes the latest
    completion; "Do again" is in the details).
-9. Weekly progress bar: the doc defines the primitive but not its place on
-   Today. Kept in the reflection (between the strip and the milestone) to
-   preserve the cumulative-progress behavior, with "+N today" as the section
-   meta.
+9. Weekly strip and Progress bar: both are defined in 03 but no longer used on
+   Today (see "Added after the doc" below). They remain in the spec as
+   primitives.
 10. Motif: the crescent's cutout radius (24 chosen); "closed bloom" is not
     defined; the alternation in the sun's rays read as full / 72%.
 11. Navigation chrome: stack headers (Practice, Settings, Exercise) and the
@@ -55,6 +56,22 @@ needed to close it. Nothing here changes the doc; it is a list to review.
     latest", "Nothing scheduled for today".
 13. Empty-state heading uses the milestone style (the doc says "section
     title" without a size).
+
+## Added after the doc (needs writing into the design system)
+
+- **Weekly Journey** replaces the Reflection's week strip and progress bar.
+  A winding SVG trail (viewBox 320 x 150, stroke 9), a traveler placed by arc
+  length (ring 18, dot 8), a sun destination (32), and progress-tiered quiet
+  energy (60%, 80%, 95%, arrival). Suggested additions to the tokens: the
+  journey geometry and sizes; to the copy table: "A little further, a little
+  freer.", "{n} of {m} planned practices", "+{n} today", "Your weekly
+  practice is complete.". The brief asked for six theme-specific
+  destinations; one shared sun is used instead because the blossom read as a
+  stray flower and one shape keeps the themes at equal weight.
+- **End Day is convergence only**: no cascading shower, inward particles of
+  varied size and a closing radial shimmer. Morning is unchanged.
+- **Practice**: nine scenarios and a "Done this week" stepper under the
+  journey. Rehearsal only; nothing is saved.
 
 ## Deviations from the doc
 
