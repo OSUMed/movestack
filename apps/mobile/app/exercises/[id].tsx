@@ -143,7 +143,11 @@ export default function ExerciseDetailScreen() {
         <Text style={styles.title} accessibilityRole="header">
           {exercise.name}
         </Text>
-        {tags.length > 0 && <Text style={styles.tags}>{tags.join(' · ')}</Text>}
+        {tags.length > 0 && (
+          <Text style={styles.tags}>
+            {tags.map((t) => t.replace(/_/g, ' ')).join(' · ')}
+          </Text>
+        )}
         {sleeping && <Text style={styles.tags}>Sleeping</Text>}
       </View>
 
