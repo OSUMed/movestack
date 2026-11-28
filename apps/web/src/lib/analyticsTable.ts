@@ -22,6 +22,8 @@ export interface AnalyticsExercise {
   goalFulfillment: number | null;
   previousGoalFulfillment: number | null;
   insufficientHistory: boolean;
+  /** Measured against the default weekly target (see withDefaultTarget). */
+  defaultTarget?: boolean;
 }
 
 export interface AnalyticsCollection {
@@ -141,4 +143,66 @@ export function nextSort(
   return key === current.key
     ? { key, asc: !current.asc }
     : { key, asc: key === 'name' };
+}
+
+/** Practice days a week assumed for exercises without a target of their own,
+ * where a screen opts in (mobile Analytics, for now). */
+export const DEFAULT_WEEKLY_TARGET = 5;
+
+const fulfillment = (actual: number, expected: number) =>
+  Math.min(actual / expected, 1) * 100;
+const average = (values: number[]) =>
+  values.length === 0
+    ? null
+    : values.reduce((a, b) => a + b, 0) / values.length;
+
+/**
+ * Gives exercises with no target a default of `perWeek` practice days a
+ * week, scaled to the window, and recomputes the collection scores the same
+ * way the API does: each exercise capped at 100%, then averaged, ignoring
+ * any still without a target, and previous windows only for exercises with
+ * enough history.
+ */
+export function withDefaultTarget(
+  res: AnalyticsResponse,
+  perWeek: number,
+  collectionsOf: (exerciseId: string) => readonly { id: string }[],
+): AnalyticsResponse {
+  const expected = Math.round((perWeek * res.days) / 7);
+  if (expected <= 0) return res;
+  const exercises = res.exercises.map((e): AnalyticsExercise => {
+    if (e.pace !== 'no_target') return e;
+    return {
+      ...e,
+      expected,
+      pace: e.current >= expected ? 'good' : 'behind',
+      goalFulfillment: fulfillment(e.current, expected),
+      previousGoalFulfillment: fulfillment(e.previous, expected),
+      defaultTarget: true,
+    };
+  });
+  const collections = res.collections.map((c): AnalyticsCollection => {
+    const members = exercises.filter((e) =>
+      collectionsOf(e.exerciseId).some((m) => m.id === c.id),
+    );
+    const score = average(
+      members
+        .map((e) => e.goalFulfillment)
+        .filter((v): v is number => v != null),
+    );
+    const previousScore = average(
+      members
+        .filter((e) => !e.insufficientHistory)
+        .map((e) => e.previousGoalFulfillment)
+        .filter((v): v is number => v != null),
+    );
+    return {
+      ...c,
+      score,
+      previousScore,
+      deltaPp:
+        score != null && previousScore != null ? score - previousScore : null,
+    };
+  });
+  return { ...res, exercises, collections };
 }

@@ -3,6 +3,7 @@ import {
   filterAnalytics,
   nextSort,
   sortAnalytics,
+  withDefaultTarget,
   type AnalyticsExercise,
 } from './analyticsTable';
 
@@ -96,5 +97,65 @@ describe('analytics table', () => {
       key: 'name',
       asc: true,
     });
+  });
+});
+
+describe('default weekly target', () => {
+  it('scales 5 a week to the window and scores no-target exercises against it', () => {
+    const res = withDefaultTarget(
+      {
+        days: 14,
+        exercises: [
+          row('a', 'A', {
+            expected: 0,
+            current: 5,
+            previous: 10,
+            pace: 'no_target',
+            goalFulfillment: null,
+            previousGoalFulfillment: null,
+          }),
+          row('b', 'B', {
+            expected: 6,
+            current: 6,
+            pace: 'good',
+            goalFulfillment: 100,
+            previousGoalFulfillment: 50,
+          }),
+          row('c', 'C', {
+            expected: 0,
+            current: 20,
+            pace: 'no_target',
+            goalFulfillment: null,
+            insufficientHistory: true,
+          }),
+        ],
+        collections: [
+          {
+            id: 'hips',
+            name: 'Hips',
+            exerciseCount: 3,
+            score: 100,
+            previousScore: 50,
+            deltaPp: 50,
+          },
+        ],
+      },
+      5,
+      () => [{ id: 'hips' }],
+    );
+    const [a, b, c] = res.exercises;
+    expect(a).toMatchObject({
+      expected: 10,
+      pace: 'behind',
+      goalFulfillment: 50,
+      previousGoalFulfillment: 100,
+      defaultTarget: true,
+    });
+    expect(b.defaultTarget).toBeUndefined();
+    // Capped at 100%, even with 20 days against 10.
+    expect(c.goalFulfillment).toBe(100);
+    // Current: (50 + 100 + 100) / 3. Previous: (100 + 50) / 2, skipping c (new).
+    expect(res.collections[0].score).toBeCloseTo(83.33, 1);
+    expect(res.collections[0].previousScore).toBe(75);
   });
 });

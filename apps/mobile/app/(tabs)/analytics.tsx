@@ -22,6 +22,8 @@ import { showActions } from '@/lib/actions';
 import {
   ANALYTICS_PERIODS,
   ANALYTICS_SORTS,
+  DEFAULT_WEEKLY_TARGET,
+  withDefaultTarget,
   PACE_LABEL,
   collectionsIn,
   filterAnalytics,
@@ -78,8 +80,14 @@ export default function AnalyticsScreen() {
   });
   const [search, setSearch] = useState('');
   const [collectionId, setCollectionId] = useState<string | null>(null);
-  const { data, isPending, isError, failureCount, refetch, isRefetching } =
-    useAnalytics(days, includeSleeping);
+  const {
+    data: raw,
+    isPending,
+    isError,
+    failureCount,
+    refetch,
+    isRefetching,
+  } = useAnalytics(days, includeSleeping);
   const exercises = useExercises(undefined, 'all');
 
   const memberships = useMemo(
@@ -95,6 +103,18 @@ export default function AnalyticsScreen() {
   const collections = useMemo(
     () => collectionsIn(exercises.data),
     [exercises.data],
+  );
+  // For now, exercises without a target count as five practice days a week.
+  const data = useMemo(
+    () =>
+      raw
+        ? withDefaultTarget(
+            raw,
+            DEFAULT_WEEKLY_TARGET,
+            (id) => memberships.get(id) ?? [],
+          )
+        : undefined,
+    [raw, memberships],
   );
   const rows = useMemo(
     () =>
@@ -160,6 +180,10 @@ export default function AnalyticsScreen() {
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Collections</Text>
+        <Text style={styles.note}>
+          Exercises without their own target count as {DEFAULT_WEEKLY_TARGET}{' '}
+          practice days a week.
+        </Text>
         {collectionCards.length === 0 ? (
           <Text style={styles.muted}>No collections yet.</Text>
         ) : (
@@ -338,7 +362,7 @@ function ExerciseRow({
   const line =
     e.pace === 'no_target'
       ? `${e.current} ${e.current === 1 ? 'day' : 'days'} · No target`
-      : `${e.current} of ${e.expected} days · ${PACE_LABEL[e.pace]}`;
+      : `${e.current} of ${e.expected} days · ${PACE_LABEL[e.pace]}${e.defaultTarget ? ' · default target' : ''}`;
   const change = e.insufficientHistory ? 'New' : signed(e.delta);
   return (
     <Pressable
@@ -388,6 +412,7 @@ const makeStyles = (q: QuietPalette) =>
     section: { marginTop: space[4], gap: space[3] },
     sectionTitle: { ...type('section'), color: q.text },
     muted: { ...type('body'), color: q.secondary },
+    note: { ...type('meta'), color: q.secondary, marginTop: -space[2] },
     empty: { paddingVertical: space[6] },
     collection: {
       gap: space[2],
