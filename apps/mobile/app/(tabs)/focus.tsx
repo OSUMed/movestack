@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QuietButton } from '@/components/quiet/Button';
+import { MenuButton } from '@/components/quiet/MenuButton';
 import { SwipeRow, closeOpenRow } from '@/components/quiet/SwipeRow';
 import { useExercises } from '@/hooks/useExercises';
 import { useFocusBasket } from '@/hooks/useFocusBasket';
@@ -70,13 +71,16 @@ export default function FocusScreen() {
           <Text style={styles.title} accessibilityRole="header">
             Focus
           </Text>
-          {count > 1 && (
-            <QuietButton
-              label={reordering ? 'Done' : 'Reorder'}
-              variant="text"
-              onPress={() => setReordering((r) => !r)}
-            />
-          )}
+          <View style={styles.actions}>
+            {count > 1 && (
+              <QuietButton
+                label={reordering ? 'Done' : 'Reorder'}
+                variant="text"
+                onPress={() => setReordering((r) => !r)}
+              />
+            )}
+            <MenuButton />
+          </View>
         </View>
         <Text style={styles.subtitle}>
           {count === 0
@@ -261,6 +265,11 @@ const makeStyles = (q: QuietPalette) =>
       justifyContent: 'space-between',
     },
     title: { ...type('page'), color: q.text },
+    actions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      columnGap: space[1],
+    },
     subtitle: { ...type('body'), color: q.secondary },
     loading: { marginTop: space[8] },
     divider: { height: stroke.divider, backgroundColor: q.divider },

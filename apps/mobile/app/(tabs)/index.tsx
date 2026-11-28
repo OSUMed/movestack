@@ -293,6 +293,7 @@ export default function TodayScreen() {
         subtitle={subtitle}
         motif={motifFor(shown ?? state.status, greeting)}
         onSettings={() => router.push('/settings')}
+        showMenu
       />
 
       <Dismissable visible={showSlider}>

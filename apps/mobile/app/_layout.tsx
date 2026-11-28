@@ -152,6 +152,10 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="menu"
+                options={{ presentation: 'modal', headerShown: false }}
+              />
+              <Stack.Screen
                 name="quick-add"
                 options={{ presentation: 'modal', headerShown: false }}
               />

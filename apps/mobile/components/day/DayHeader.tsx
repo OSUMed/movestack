@@ -6,6 +6,7 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
+import { MenuButton } from '@/components/quiet/MenuButton';
 import { Motif, type MotifKind } from '@/components/quiet/Motif';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import {
@@ -44,12 +45,15 @@ export function DayHeader({
   subtitle,
   motif,
   onSettings,
+  showMenu,
 }: {
   date: string | undefined;
   title: string;
   subtitle: string;
   motif: MotifKind;
   onSettings?: () => void;
+  /** Show the menu button beside settings (Today). */
+  showMenu?: boolean;
 }) {
   const styles = useQuietStyles(makeStyles);
   const { q, gutter } = useQuiet();
@@ -61,6 +65,11 @@ export function DayHeader({
   return (
     <View>
       <Text style={styles.eyebrow}>{formatEyebrow(date)}</Text>
+      {showMenu && (
+        <View style={styles.menu}>
+          <MenuButton />
+        </View>
+      )}
       {onSettings && (
         <Pressable
           onPress={onSettings}
@@ -98,7 +107,12 @@ const makeStyles = (q: QuietPalette) =>
     eyebrow: {
       ...type('eyebrow'),
       color: q.secondary,
-      paddingRight: layout.hitTarget,
+      paddingRight: layout.hitTarget * 2,
+    },
+    menu: {
+      position: 'absolute',
+      top: -(layout.hitTarget - 16) / 2,
+      right: -11 + layout.hitTarget,
     },
     settings: {
       position: 'absolute',

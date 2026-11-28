@@ -3,6 +3,7 @@ import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { HealthStatus } from '@/components/HealthStatus';
 import { CelebrationStyles } from '@/components/settings/CelebrationStyles';
+import { NavigationSettings } from '@/components/settings/NavigationSettings';
 import { ThemeGallery } from '@/components/settings/ThemeGallery';
 import { useTheme, useThemedStyles } from '@/hooks/useTheme';
 import { DEFAULT_API_URL, LOCAL_API_URL } from '@/lib/config';
@@ -91,6 +92,11 @@ export default function SettingsScreen() {
         What falls when you start or end your day. Your real day is started and
         ended once; try the look in Practice, just below.
       </Text>
+
+      <Text style={[styles.sectionLabel, styles.spaced]}>
+        BOTTOM NAVIGATION
+      </Text>
+      <NavigationSettings />
 
       <Text style={[styles.sectionLabel, styles.spaced]}>PRACTICE</Text>
       <Pressable
