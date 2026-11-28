@@ -36,7 +36,8 @@
           "backgroundColor": "#f8f5ef"
         }
       ],
-      "./plugins/withReleaseRun"
+      "./plugins/withReleaseRun",
+      "expo-audio"
     ],
     "experiments": {
       "typedRoutes": true
