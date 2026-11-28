@@ -31,6 +31,10 @@ export interface AnalyticsCollection {
   score: number | null;
   previousScore: number | null;
   deltaPp: number | null;
+  /** With a collection target (see withCollectionTarget): practices done
+   * in the window, and the target for it. */
+  practices?: number;
+  target?: number;
 }
 
 export interface AnalyticsResponse {
@@ -141,4 +145,44 @@ export function nextSort(
   return key === current.key
     ? { key, asc: !current.asc }
     : { key, asc: key === 'name' };
+}
+
+/** Weekly practices each collection aims for, where a screen opts in
+ * (mobile Analytics, for now). */
+export const COLLECTION_WEEKLY_TARGET = 5;
+
+const percent = (done: number, target: number) =>
+  Math.min(done / target, 1) * 100;
+
+/**
+ * Measures every collection against the same weekly target of practices,
+ * scaled to the window (5 a week is 10 over 14 days). A practice is one
+ * exercise practiced on one day, so the collection's count is the sum of its
+ * exercises' practice days. Exercises keep their own numbers.
+ */
+export function withCollectionTarget(
+  res: AnalyticsResponse,
+  perWeek: number,
+  collectionsOf: (exerciseId: string) => readonly { id: string }[],
+): AnalyticsResponse {
+  const target = Math.round((perWeek * res.days) / 7);
+  if (target <= 0) return res;
+  const collections = res.collections.map((c): AnalyticsCollection => {
+    const members = res.exercises.filter((e) =>
+      collectionsOf(e.exerciseId).some((m) => m.id === c.id),
+    );
+    const practices = members.reduce((sum, e) => sum + e.current, 0);
+    const previous = members.reduce((sum, e) => sum + e.previous, 0);
+    const score = percent(practices, target);
+    const previousScore = percent(previous, target);
+    return {
+      ...c,
+      practices,
+      target,
+      score,
+      previousScore,
+      deltaPp: score - previousScore,
+    };
+  });
+  return { ...res, collections };
 }

@@ -3,6 +3,7 @@ import {
   filterAnalytics,
   nextSort,
   sortAnalytics,
+  withCollectionTarget,
   type AnalyticsExercise,
 } from './analyticsTable';
 
@@ -96,5 +97,53 @@ describe('analytics table', () => {
       key: 'name',
       asc: true,
     });
+  });
+});
+
+describe('collection target', () => {
+  it('gives every collection 5 practices a week, scaled to the window', () => {
+    const res = withCollectionTarget(
+      {
+        days: 14,
+        exercises: [
+          row('a', 'A', { current: 4, previous: 2 }),
+          row('b', 'B', { current: 3, previous: 1 }),
+          row('c', 'C', { current: 12, previous: 9 }),
+        ],
+        collections: [
+          {
+            id: 'hips',
+            name: 'Hips',
+            exerciseCount: 2,
+            score: null,
+            previousScore: null,
+            deltaPp: null,
+          },
+          {
+            id: 'core',
+            name: 'Core',
+            exerciseCount: 1,
+            score: null,
+            previousScore: null,
+            deltaPp: null,
+          },
+        ],
+      },
+      5,
+      (id) => (id === 'c' ? [{ id: 'core' }] : [{ id: 'hips' }]),
+    );
+    const [hips, core] = res.collections;
+    // 7 of 10 practices over 14 days; 3 of 10 before.
+    expect(hips).toMatchObject({
+      practices: 7,
+      target: 10,
+      score: 70,
+      previousScore: 30,
+      deltaPp: 40,
+    });
+    // Capped at 100%.
+    expect(core.score).toBe(100);
+    // Exercises keep their own numbers.
+    expect(res.exercises[0].expected).toBe(6);
   });
 });

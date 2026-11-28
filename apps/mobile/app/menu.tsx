@@ -18,11 +18,6 @@ const MORE: { label: string; path: Href; icon: SymbolViewProps['name'] }[] = [
     path: '/practice',
     icon: { ios: 'sparkles', android: 'auto_awesome', web: 'auto_awesome' },
   },
-  {
-    label: 'Settings',
-    path: '/settings',
-    icon: { ios: 'gearshape', android: 'settings', web: 'settings' },
-  },
 ];
 
 /** Every screen, always: the menu works whether or not a screen has a tab

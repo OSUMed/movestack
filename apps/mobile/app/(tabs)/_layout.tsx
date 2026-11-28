@@ -90,6 +90,8 @@ export default function TabLayout() {
           options={{
             title: 'tab' in d ? d.tab : d.label,
             headerShown: !OWN_HEADER.has(d.route),
+            // The Settings tab needn't link to itself.
+            ...(d.route === 'settings-tab' ? { headerRight: () => null } : {}),
             // Not a shortcut: off the bar, still reachable from the menu.
             href: shortcuts.includes(d.id) ? undefined : null,
             tabBarIcon: ({ color }) => (

@@ -22,6 +22,8 @@ import { showActions } from '@/lib/actions';
 import {
   ANALYTICS_PERIODS,
   ANALYTICS_SORTS,
+  COLLECTION_WEEKLY_TARGET,
+  withCollectionTarget,
   PACE_LABEL,
   collectionsIn,
   filterAnalytics,
@@ -78,8 +80,14 @@ export default function AnalyticsScreen() {
   });
   const [search, setSearch] = useState('');
   const [collectionId, setCollectionId] = useState<string | null>(null);
-  const { data, isPending, isError, failureCount, refetch, isRefetching } =
-    useAnalytics(days, includeSleeping);
+  const {
+    data: raw,
+    isPending,
+    isError,
+    failureCount,
+    refetch,
+    isRefetching,
+  } = useAnalytics(days, includeSleeping);
   const exercises = useExercises(undefined, 'all');
 
   const memberships = useMemo(
@@ -95,6 +103,18 @@ export default function AnalyticsScreen() {
   const collections = useMemo(
     () => collectionsIn(exercises.data),
     [exercises.data],
+  );
+  // For now, every collection aims for five practices a week.
+  const data = useMemo(
+    () =>
+      raw
+        ? withCollectionTarget(
+            raw,
+            COLLECTION_WEEKLY_TARGET,
+            (id) => memberships.get(id) ?? [],
+          )
+        : undefined,
+    [raw, memberships],
   );
   const rows = useMemo(
     () =>
@@ -160,6 +180,9 @@ export default function AnalyticsScreen() {
 
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Collections</Text>
+        <Text style={styles.note}>
+          Each collection aims for {COLLECTION_WEEKLY_TARGET} practices a week.
+        </Text>
         {collectionCards.length === 0 ? (
           <Text style={styles.muted}>No collections yet.</Text>
         ) : (
@@ -298,7 +321,9 @@ function CollectionRow({ c, days }: { c: AnalyticsCollection; days: number }) {
       accessibilityLabel={`${c.name}: ${
         c.score == null
           ? 'no target'
-          : `${Math.round(c.score)} percent of goals`
+          : c.target != null
+            ? `${c.practices} of ${c.target} practices`
+            : `${Math.round(c.score)} percent of goals`
       }${c.deltaPp != null ? `, ${signed(c.deltaPp)} points versus the previous ${days} days` : ''}`}
     >
       <View style={styles.collectionTop}>
@@ -306,7 +331,11 @@ function CollectionRow({ c, days }: { c: AnalyticsCollection; days: number }) {
           {c.name}
         </Text>
         <Text style={styles.value}>
-          {c.score == null ? 'No target' : `${Math.round(c.score)}%`}
+          {c.target != null
+            ? `${c.practices} of ${c.target}`
+            : c.score == null
+              ? 'No target'
+              : `${Math.round(c.score)}%`}
         </Text>
       </View>
       <View style={styles.bar}>
@@ -388,6 +417,7 @@ const makeStyles = (q: QuietPalette) =>
     section: { marginTop: space[4], gap: space[3] },
     sectionTitle: { ...type('section'), color: q.text },
     muted: { ...type('body'), color: q.secondary },
+    note: { ...type('meta'), color: q.secondary, marginTop: -space[2] },
     empty: { paddingVertical: space[6] },
     collection: {
       gap: space[2],

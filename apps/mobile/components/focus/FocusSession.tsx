@@ -89,7 +89,7 @@ export function FocusSession() {
   useEffect(() => {
     if (s.finishes === seen.current) return;
     seen.current = s.finishes;
-    haptics.softSnap();
+    haptics.timesUp();
     if (!reduced) {
       pulse.set(0);
       pulse.set(
