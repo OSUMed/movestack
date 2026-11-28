@@ -17,6 +17,7 @@ import {
 } from '@/stores/celebrationStore';
 import {
   DURATION,
+  SHIMMER_AT_MS,
   clamp01,
   easeOutCubic,
   easeOutSoft,
@@ -126,9 +127,10 @@ function Celebration({
           clock={clock}
           origin={event.origin}
           color={tone === 'morning' ? colors.primary : colors.achievement}
-          length={tone === 'morning' ? 900 : 1500}
-          endScale={tone === 'morning' ? 2.6 : 2.2}
-          peak={tone === 'morning' ? 0.3 : 0.22}
+          start={tone === 'morning' ? 0 : SHIMMER_AT_MS}
+          length={tone === 'morning' ? 900 : 1000}
+          endScale={tone === 'morning' ? 2.6 : 2}
+          peak={tone === 'morning' ? 0.3 : 0.2}
         />
         {event.tally && (
           <TallyRing
@@ -184,6 +186,12 @@ function TallyRing({
   quietColor: string;
 }) {
   const count = tally.ticks.length;
+  // The ring clears away once its last tick has had a moment to glow, well
+  // before the screen moves on.
+  const fadeAt = Math.max(
+    2300,
+    TALLY_START_MS + (count - 1) * TALLY_STEP_MS + 630,
+  );
   return (
     <View
       pointerEvents="none"
@@ -195,6 +203,7 @@ function TallyRing({
           clock={clock}
           angle={(i * 360) / count}
           delay={TALLY_START_MS + i * TALLY_STEP_MS}
+          fadeAt={fadeAt}
           color={tally.calm ? calmColor : done ? doneColor : quietColor}
           strength={tally.calm ? 0.7 : done ? 1 : 0.4}
         />
@@ -207,19 +216,21 @@ function Tick({
   clock,
   angle,
   delay,
+  fadeAt,
   color,
   strength,
 }: {
   clock: SharedValue<number>;
   angle: number;
   delay: number;
+  fadeAt: number;
   color: string;
   strength: number;
 }) {
   const style = useAnimatedStyle(() => {
     const t = clock.get();
     const p = window01(t, delay, 380);
-    const out = 1 - window01(t, 4300, 1000);
+    const out = 1 - window01(t, fadeAt, 500);
     return {
       opacity: p * strength * out,
       transform: [
@@ -242,6 +253,7 @@ function Ripple({
   clock,
   origin,
   color,
+  start,
   length,
   endScale,
   peak,
@@ -249,12 +261,14 @@ function Ripple({
   clock: SharedValue<number>;
   origin: Origin;
   color: string;
+  /** When the ripple begins, in ms on the celebration clock. */
+  start: number;
   length: number;
   endScale: number;
   peak: number;
 }) {
   const style = useAnimatedStyle(() => {
-    const p = window01(clock.get(), 0, length);
+    const p = window01(clock.get(), start, length);
     return {
       opacity: p <= 0 ? 0 : peak * (1 - p) ** 1.5,
       transform: [{ scale: 0.08 + (endScale - 0.08) * easeOutCubic(p) }],

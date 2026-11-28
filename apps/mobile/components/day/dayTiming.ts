@@ -9,9 +9,9 @@ export const AWAKE: Record<DayStatus, number> = {
 /** The start slider's success state stays on screen this long after it
  * commits. */
 export const CELEBRATION_MS = 1500;
-/** The night slider lingers through its slower celebration before the
+/** The night slider lingers through its convergence and shimmer before the
  * completed-day state takes over. */
-export const CLOSING_MS = 2800;
+export const CLOSING_MS = 3000;
 /** The slider folds away over this long once the closing note is due. */
 export const FOLD_MS = 520;
 /** How long the active layout is held after the night slider commits: the

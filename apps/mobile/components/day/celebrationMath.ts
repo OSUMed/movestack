@@ -3,7 +3,8 @@
 // imports, so they are unit-testable. The functions the animation calls
 // every frame are worklets, because they run on the UI thread.
 //
-// Two layers play together:
+// Two layers play together at the start of the day; at the end of it only the
+// gesture energy plays, converging:
 //  - the celebration: recognizable, theme-specific objects (leaves, petals,
 //    snowflakes, bubbles, stars) falling across the whole screen;
 //  - the gesture energy: tiny, delicate, faintly luminous particles that
@@ -17,7 +18,7 @@ export interface Origin {
 }
 
 /** Total life of each celebration, in ms. Night is slower and softer. */
-export const DURATION: Record<Tone, number> = { morning: 3400, evening: 5700 };
+export const DURATION: Record<Tone, number> = { morning: 3400, evening: 3200 };
 
 const TAU = Math.PI * 2;
 
@@ -126,7 +127,6 @@ interface EnergySpec {
 
 interface StyleSpec {
   morning: ShapeTable;
-  evening: ShapeTable;
   energy: EnergySpec;
   /** Multiplies fall speed: snow and bubbles hang in the air. */
   speed: number;
@@ -142,10 +142,6 @@ const STYLES: Record<StyleId, StyleSpec> = {
       ['dot', 0.26],
       ['streamer', 0.24],
       ['diamond', 0.18],
-    ],
-    evening: [
-      ['petal', 0.5],
-      ['dot', 0.5],
     ],
     energy: {
       shapes: [
@@ -170,11 +166,6 @@ const STYLES: Record<StyleId, StyleSpec> = {
       ['streamer', 0.12],
       ['diamond', 0.14],
     ],
-    evening: [
-      ['leaf', 0.5],
-      ['maple', 0.4],
-      ['rect', 0.1],
-    ],
     energy: {
       shapes: [['spark', 1]],
       drift: -55,
@@ -193,10 +184,6 @@ const STYLES: Record<StyleId, StyleSpec> = {
       ['rect', 0.1],
       ['streamer', 0.08],
       ['diamond', 0.18],
-    ],
-    evening: [
-      ['snowflake', 0.88],
-      ['diamond', 0.12],
     ],
     energy: {
       shapes: [
@@ -220,10 +207,6 @@ const STYLES: Record<StyleId, StyleSpec> = {
       ['rect', 0.12],
       ['streamer', 0.16],
     ],
-    evening: [
-      ['blossom', 0.45],
-      ['petal', 0.55],
-    ],
     energy: {
       shapes: [['mote', 1]],
       drift: 22,
@@ -241,10 +224,6 @@ const STYLES: Record<StyleId, StyleSpec> = {
       ['streamer', 0.22],
       ['diamond', 0.2],
       ['dot', 0.28],
-    ],
-    evening: [
-      ['petal', 0.5],
-      ['dot', 0.5],
     ],
     energy: {
       shapes: [
@@ -269,10 +248,6 @@ const STYLES: Record<StyleId, StyleSpec> = {
       ['rect', 0.08],
       ['diamond', 0.14],
     ],
-    evening: [
-      ['bubble', 0.9],
-      ['diamond', 0.1],
-    ],
     energy: {
       shapes: [
         ['mote', 0.7],
@@ -295,10 +270,6 @@ const STYLES: Record<StyleId, StyleSpec> = {
       ['streamer', 0.12],
       ['rect', 0.12],
     ],
-    evening: [
-      ['star', 0.9],
-      ['diamond', 0.1],
-    ],
     energy: {
       shapes: [
         ['spark', 0.75],
@@ -315,9 +286,10 @@ const STYLES: Record<StyleId, StyleSpec> = {
   },
 };
 
-/** The celebration layer's shapes for a style and tone. */
-export function shapesFor(style: StyleId, tone: Tone): PieceShape[] {
-  return STYLES[style][tone].map(([shape]) => shape);
+/** The celebration layer's shapes for a style (the morning cascade; the
+ * evening is all gesture energy). */
+export function shapesFor(style: StyleId): PieceShape[] {
+  return STYLES[style].morning.map(([shape]) => shape);
 }
 
 /** The gesture-energy layer's shapes for a style. */
@@ -508,8 +480,11 @@ function energyLook(spec: EnergySpec, shape: PieceShape, rng: Rng) {
 
 const CASCADE_MORNING = 60;
 const ENERGY_MORNING = 40;
-const CASCADE_EVENING = 36;
-const ENERGY_EVENING = 34;
+// Evening: no cascade. The convergence is the whole celebration.
+const GATHERERS = 60;
+const SHIMMER = 28;
+/** When the radial shimmer blooms: as the first particles arrive. */
+export const SHIMMER_AT_MS = 1500;
 
 /**
  * Morning: the celebration pours in across the whole width of the screen,
@@ -585,67 +560,41 @@ export function morningConfetti(
 }
 
 /**
- * Night: the same shower slowed to a drift, all the way down the screen,
- * while tiny gesture-energy particles drift in from around the handle and
- * come to rest on it, the opposite of the morning burst.
+ * Night: convergence. Sixty tiny gesture-energy particles of very different
+ * sizes drift in from around the handle along curving paths, each on its own
+ * schedule, twinkling and dissolving into the endpoint as they arrive. Then
+ * a brief radial shimmer blooms from the handle and settles back to nothing.
+ * Intimate where the morning is expansive.
  */
 export function eveningConfetti(
   field: Field,
   rng: Rng = Math.random,
 ): ConfettiPiece[] {
-  const { width, height, origin } = field;
+  const { origin } = field;
   const spec = STYLES[field.style];
-  const scale = 0.9 * spec.scale;
   const pieces: ConfettiPiece[] = [];
 
-  for (let i = 0; i < CASCADE_EVENING; i++) {
-    const shape = pickShape(spec.evening, rng);
-    const y0 = -(12 + rng() * 90);
-    const drag = 1 + rng() * 0.8;
-    const launch = 0.3 + rng() * 0.4;
-    // Time to cross the whole screen: calm, but always all the way down.
-    // Snow and bubbles take a little longer than confetti.
-    const fallMs = (3200 + rng() * 800) / (0.6 + 0.4 * spec.speed);
-    // y(t) is roughly y0 + vt*t - (vt - vy0)/drag once the piece has eased
-    // up to speed, so solve for the vt that lands at the bottom on time.
-    const travel = height + 140 - y0;
-    const vt = travel / (fallMs / 1000 - (1 - launch) / drag);
-    pieces.push({
-      id: i,
-      shape,
-      ...dimensions(shape, scale, rng),
-      x0: ((i + rng()) / CASCADE_EVENING) * width,
-      y0,
-      vx0: (rng() - 0.5) * 40,
-      vy0: vt * launch,
-      vt,
-      drag,
-      colorIndex: Math.floor(rng() * PALETTE_SIZE),
-      delay: rng() * 700,
-      life: fallMs + 150,
-      sway: (20 + rng() * 40) * spec.sway,
-      swayHz: 0.22 + rng() * 0.35,
-      swayPhase: rng() * TAU,
-      spin: spinFor(shape, 0.4 + rng() * 1.1, rng),
-      flipHz: 0.8 + rng() * 1.6,
-      flipPhase: rng() * TAU,
-      ...celebrationFields(shape, rng),
-    });
-  }
-
-  // Inward: scattered around the handle, each glides in with a little
-  // wander that dies away as it arrives. With no fall (vt = 0), a piece
-  // launched inward at radius * drag stops exactly on the handle.
-  for (let j = 0; j < ENERGY_EVENING; j++) {
+  // Inward: with no fall (vt = 0), a piece launched inward at radius * drag
+  // stops exactly on the handle. Side-to-side wander that dies away as it
+  // arrives bends each path into a gentle S.
+  for (let j = 0; j < GATHERERS; j++) {
     const shape = pickShape(spec.energy.shapes, rng);
     const angle = rng() * TAU;
-    const radius = 90 + rng() * 140;
-    const drag = 2 + rng() * 0.8;
+    const radius = 80 + 190 * rng() ** 0.8;
+    const drag = 2.2 + rng() * 1;
     const speed = radius * drag;
+    const look = energyLook(spec.energy, shape, rng);
+    // Mostly tiny, a few larger: sizes vary a lot, so the cloud has depth.
+    const size = 0.6 + 1.5 * rng() ** 2.2;
     pieces.push({
-      id: CASCADE_EVENING + j,
+      id: j,
       shape,
-      ...energyLook(spec.energy, shape, rng),
+      ...look,
+      w: look.w * size,
+      h: look.h * size,
+      glow: Math.min(1, look.glow * (0.8 + 0.3 * size)),
+      twinkle: Math.min(1, spec.energy.twinkle * 1.3 + 0.1),
+      twinkleHz: 1.5 + rng() * 2.6,
       x0: origin.x + Math.cos(angle) * radius,
       y0: origin.y + Math.sin(angle) * radius,
       vx0: -Math.cos(angle) * speed,
@@ -653,15 +602,54 @@ export function eveningConfetti(
       vt: 0,
       drag,
       colorIndex: Math.floor(rng() * PALETTE_SIZE),
-      delay: 200 + rng() * 500,
-      life: 1500 + rng() * 500,
-      sway: 5 + rng() * 9,
-      swayHz: 0.8 + rng() * 1,
+      delay: 80 + rng() * 800,
+      // Fades over the last of the approach, so it dissolves into the handle.
+      life: 2600 / drag + rng() * 200,
+      sway: 12 + rng() * 26,
+      swayHz: 0.6 + rng() * 1,
       swayPhase: rng() * TAU,
       spin: spinFor(shape, 0.4 + rng() * 1.1, rng),
       flipHz: 1,
       flipPhase: rng() * TAU,
       converge: true,
+    });
+  }
+
+  // The shimmer: a ring of glints thrown outward from the handle that brake
+  // hard, hang for a breath, twinkle, and dissolve.
+  const glow = spec.energy.shapes.some(([sh]) => sh === 'glint')
+    ? 'glint'
+    : null;
+  for (let k = 0; k < SHIMMER; k++) {
+    const shape = glow ?? pickShape(spec.energy.shapes, rng);
+    const angle = ((k + rng() * 0.8) / SHIMMER) * TAU;
+    const drag = 4.5 + rng() * 1.5;
+    const speed = 260 + rng() * 260;
+    const look = energyLook(spec.energy, shape, rng);
+    pieces.push({
+      id: GATHERERS + k,
+      shape,
+      ...look,
+      alpha: 0.7 + rng() * 0.3,
+      glow: Math.min(1, look.glow + 0.2),
+      twinkle: 0.9,
+      twinkleHz: 3 + rng() * 3,
+      x0: origin.x,
+      y0: origin.y,
+      vx0: Math.cos(angle) * speed,
+      vy0: Math.sin(angle) * speed,
+      vt: 0,
+      drag,
+      colorIndex: Math.floor(rng() * PALETTE_SIZE),
+      delay: SHIMMER_AT_MS + rng() * 140,
+      life: 650 + rng() * 300,
+      sway: 0,
+      swayHz: 1,
+      swayPhase: 0,
+      spin: 0,
+      flipHz: 1,
+      flipPhase: 0,
+      converge: false,
     });
   }
   return pieces;

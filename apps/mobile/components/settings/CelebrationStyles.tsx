@@ -123,7 +123,7 @@ export function CelebrationStyles() {
 function Shapes({ style }: { style: StyleId }) {
   const { colors, dark } = useTheme();
   const palette = paletteFor(style, colors, dark);
-  const shapes = [...new Set(shapesFor(style, 'morning'))].slice(0, 4);
+  const shapes = [...new Set(shapesFor(style))].slice(0, 4);
   return (
     <>
       {shapes.map((shape, i) => (

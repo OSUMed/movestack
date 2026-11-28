@@ -9,6 +9,7 @@ import {
   morningConfetti,
   pieceX,
   pieceY,
+  SHIMMER_AT_MS,
   resolveStyle,
   seasonFor,
   energyShapesFor,
@@ -106,22 +107,18 @@ describe('seasons and style choice', () => {
 
 describe('seasonal shapes', () => {
   it('each season brings its own signature shape, plus some confetti', () => {
-    expect(shapesFor('autumn', 'morning')).toEqual(
+    expect(shapesFor('autumn')).toEqual(
       expect.arrayContaining(['maple', 'leaf', 'rect']),
     );
-    expect(shapesFor('winter', 'morning')).toEqual(
-      expect.arrayContaining(['snowflake']),
-    );
-    expect(shapesFor('spring', 'morning')).toEqual(
+    expect(shapesFor('winter')).toEqual(expect.arrayContaining(['snowflake']));
+    expect(shapesFor('spring')).toEqual(
       expect.arrayContaining(['blossom', 'petal']),
     );
   });
 
   it('classic confetti uses none of the seasonal shapes', () => {
-    for (const tone of ['morning', 'evening'] as const) {
-      for (const shape of ['leaf', 'maple', 'snowflake', 'blossom'] as const) {
-        expect(shapesFor('confetti', tone)).not.toContain(shape);
-      }
+    for (const shape of ['leaf', 'maple', 'snowflake', 'blossom'] as const) {
+      expect(shapesFor('confetti')).not.toContain(shape);
     }
   });
 });
@@ -141,18 +138,16 @@ describe('layers', () => {
     },
   );
 
-  it('morning energy leaves outward; evening energy gathers inward', () => {
+  it('morning energy leaves outward; evening energy gathers inward, then shimmers', () => {
     const f = field('autumn');
     for (const p of morningConfetti(f, seeded(5)).filter(
       (q) => q.layer === 'energy',
     )) {
       expect(p.converge).toBe(false);
     }
-    for (const p of eveningConfetti(f, seeded(5)).filter(
-      (q) => q.layer === 'energy',
-    )) {
-      expect(p.converge).toBe(true);
-    }
+    const evening = eveningConfetti(f, seeded(5));
+    expect(evening.filter((q) => q.converge)).toHaveLength(60);
+    expect(evening.filter((q) => !q.converge)).toHaveLength(28);
   });
 });
 
@@ -224,27 +219,24 @@ describe.each(STYLE_IDS)('%s style', (style) => {
     }
   });
 
-  it('evening: a full-width drift from above, plus pieces gathering at the handle', () => {
-    const cascade = evening.filter((p) => p.layer === 'celebration');
-    expect(cascade).toHaveLength(36);
-    expect(evening.filter((p) => p.layer === 'energy')).toHaveLength(34);
-    const xs = cascade.map((p) => p.x0);
-    expect(Math.min(...xs)).toBeLessThan(f.width * 0.15);
-    expect(Math.max(...xs)).toBeGreaterThan(f.width * 0.85);
+  it('evening: no cascade, only gathering energy and a closing shimmer', () => {
+    expect(evening.every((p) => p.layer === 'energy')).toBe(true);
+    expect(evening.filter((p) => p.converge)).toHaveLength(60);
+    expect(evening.filter((p) => !p.converge)).toHaveLength(28);
   });
 
   it('only uses its own shapes, and valid colors and sizes', () => {
-    const allowed = (p: ConfettiPiece, tone: 'morning' | 'evening') =>
-      p.layer === 'energy' ? energyShapesFor(style) : shapesFor(style, tone);
+    const allowed = (p: ConfettiPiece) =>
+      p.layer === 'energy' ? energyShapesFor(style) : shapesFor(style);
     for (const p of morning) {
-      expect(allowed(p, 'morning')).toContain(p.shape);
+      expect(allowed(p)).toContain(p.shape);
       expect(p.colorIndex).toBeGreaterThanOrEqual(0);
       expect(p.colorIndex).toBeLessThan(PALETTE_SIZE);
       expect(p.w).toBeGreaterThan(0);
       expect(p.h).toBeGreaterThan(0);
     }
     for (const p of evening) {
-      expect(allowed(p, 'evening')).toContain(p.shape);
+      expect(allowed(p)).toContain(p.shape);
       expect(p.colorIndex).toBeLessThan(PALETTE_SIZE);
     }
   });
@@ -255,24 +247,6 @@ describe.each(STYLE_IDS)('%s style', (style) => {
     }
     for (const p of evening) {
       expect(p.delay + p.life).toBeLessThan(DURATION.evening);
-    }
-  });
-
-  it('night is slower and softer than morning', () => {
-    const cascade = (pieces: ConfettiPiece[]) =>
-      pieces.filter((p) => p.layer === 'celebration');
-    expect(mean(cascade(evening).map((p) => p.vt))).toBeLessThan(
-      mean(cascade(morning).map((p) => p.vt)),
-    );
-    expect(mean(cascade(evening).map((p) => Math.abs(p.spin)))).toBeLessThan(
-      mean(cascade(morning).map((p) => Math.abs(p.spin))),
-    );
-  });
-
-  it('night pieces fall all the way down: each reaches the bottom of the screen', () => {
-    for (const p of evening.filter((piece) => piece.layer === 'celebration')) {
-      // Just before its fade finishes, the piece has crossed the full screen.
-      expect(pieceY(p, (p.life - 150) / 1000)).toBeGreaterThan(f.height + 100);
     }
   });
 
@@ -332,28 +306,58 @@ describe('seasonal movement', () => {
   });
 });
 
-describe('night gathering', () => {
+describe('night convergence', () => {
   it.each(STYLE_IDS)(
-    '%s: gatherers start around the handle and settle on it',
+    '%s: particles of many sizes start around the handle and settle on it',
     (style) => {
       const f = field(style);
-      const gatherers = eveningConfetti(f, seeded(21)).filter(
-        (p) => p.layer === 'energy',
-      );
-      expect(gatherers).toHaveLength(34);
+      const all = eveningConfetti(f, seeded(21));
+      const gatherers = all.filter((p) => p.converge);
       for (const p of gatherers) {
         const startDistance = Math.hypot(p.x0 - f.origin.x, p.y0 - f.origin.y);
-        expect(startDistance).toBeGreaterThan(85);
-        expect(startDistance).toBeLessThan(235);
+        expect(startDistance).toBeGreaterThan(75);
+        expect(startDistance).toBeLessThan(275);
         // After a moment they have glided in and come to rest on the handle.
         const endDistance = Math.hypot(
-          pieceX(p, 1.6) - f.origin.x,
-          pieceY(p, 1.6) - f.origin.y,
+          pieceX(p, 1.8) - f.origin.x,
+          pieceY(p, 1.8) - f.origin.y,
         );
         expect(endDistance).toBeLessThan(15);
         // They never fall: gathering only moves toward the handle.
         expect(p.vt).toBe(0);
       }
+      // Sizes vary a lot, so the cloud has depth.
+      const sizes = gatherers.map((p) => p.w);
+      expect(Math.max(...sizes) / Math.min(...sizes)).toBeGreaterThan(3);
+      // Arrivals are staggered rather than all at once.
+      const arrivals = gatherers.map((p) => p.delay);
+      expect(Math.max(...arrivals) - Math.min(...arrivals)).toBeGreaterThan(
+        500,
+      );
+    },
+  );
+
+  it.each(STYLE_IDS)(
+    '%s: a radial shimmer blooms at the handle when they arrive, then settles close by',
+    (style) => {
+      const f = field(style);
+      const shimmer = eveningConfetti(f, seeded(8)).filter((p) => !p.converge);
+      for (const p of shimmer) {
+        expect(p.delay).toBeGreaterThanOrEqual(SHIMMER_AT_MS);
+        expect(p.x0).toBe(f.origin.x);
+        expect(p.y0).toBe(f.origin.y);
+        // It brakes hard: far from the handle it is not, and it ends nearby.
+        const rest = Math.hypot(
+          pieceX(p, 2) - f.origin.x,
+          pieceY(p, 2) - f.origin.y,
+        );
+        expect(rest).toBeGreaterThan(30);
+        expect(rest).toBeLessThan(130);
+        expect(p.delay + p.life).toBeLessThan(DURATION.evening);
+      }
+      // Spread all the way around, not to one side.
+      const angles = shimmer.map((p) => Math.atan2(p.vy0, p.vx0));
+      expect(Math.max(...angles) - Math.min(...angles)).toBeGreaterThan(5);
     },
   );
 
