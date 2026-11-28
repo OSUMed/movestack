@@ -25,6 +25,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useCreateExercise, useUpdateExercise } from '@/hooks/useExercises';
 import { FREQUENCY_LABELS, type Frequency } from '@/hooks/usePractice';
 import { apiClient } from '@/services/apiClient';
+import { providerFor } from '@/lib/quickAdd';
 import type { Exercise } from '@/lib/types';
 
 const toList = (csv: string) =>
@@ -107,13 +108,8 @@ function ExerciseFormFields({
         : await create.mutateAsync(input);
       if (videoUrl) {
         try {
-          const host = new URL(videoUrl).hostname;
           await apiClient.post(`/exercises/${saved.id}/media`, {
-            provider: host.endsWith('instagram.com')
-              ? 'instagram'
-              : host.endsWith('youtube.com') || host === 'youtu.be'
-                ? 'youtube'
-                : 'external',
+            provider: providerFor(videoUrl),
             url: videoUrl,
           });
           await queryClient.invalidateQueries({ queryKey: ['exercises'] });

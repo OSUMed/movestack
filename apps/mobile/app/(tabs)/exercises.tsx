@@ -1,112 +1,82 @@
-import { useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Pressable,
-  RefreshControl,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import { ExerciseCard } from '@/components/exercises/ExerciseCard';
-import { useDebouncedValue } from '@/hooks/useDebouncedValue';
-import { useExercises } from '@/hooks/useExercises';
-import { useTheme, useThemedStyles } from '@/hooks/useTheme';
-import type { ThemeTokens } from '@/theme/tokens';
+import { useRouter } from 'expo-router';
+import { StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BulkEditView } from '@/components/exercises/BulkEditView';
+import { CollectionsView } from '@/components/exercises/CollectionsView';
+import { LibraryView } from '@/components/exercises/LibraryView';
+import { QuietButton } from '@/components/quiet/Button';
+import { Segmented } from '@/components/quiet/Segmented';
+import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { useLibraryStore, type ExercisesSegment } from '@/stores/libraryStore';
+import { space, type, type QuietPalette } from '@/theme/quietJoy';
 
+const SEGMENTS: { value: ExercisesSegment; label: string }[] = [
+  { value: 'library', label: 'Library' },
+  { value: 'edit', label: 'Edit' },
+  { value: 'collections', label: 'Collections' },
+];
+
+/**
+ * The Exercises tab: the heading and Add, then Library · Edit · Collections.
+ * All three stay mounted, so switching between them keeps each one's scroll
+ * position and working state.
+ */
 export default function ExercisesScreen() {
-  const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebouncedValue(search.trim(), 300);
-  const { data, isPending, isError, failureCount, refetch, isRefetching } =
-    useExercises(debouncedSearch || undefined);
+  const styles = useQuietStyles(makeStyles);
+  const { gutter } = useQuiet();
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const segment = useLibraryStore((s) => s.segment);
+  const set = useLibraryStore((s) => s.set);
 
   return (
     <View style={styles.screen}>
-      <TextInput
-        style={styles.search}
-        value={search}
-        onChangeText={setSearch}
-        placeholder="Search exercises"
-        placeholderTextColor={colors.mutedForeground}
-        autoCapitalize="none"
-        autoCorrect={false}
-        clearButtonMode="while-editing"
-        returnKeyType="search"
-      />
-
-      {isPending ? (
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.primary} />
-          <Text style={styles.message}>
-            {failureCount === 0
-              ? 'Loading exercises...'
-              : 'API is waking up. The free tier can take up to a minute.'}
+      <View
+        style={[
+          styles.top,
+          { paddingTop: insets.top + space[3], paddingHorizontal: gutter },
+        ]}
+      >
+        <View style={styles.titleRow}>
+          <Text style={styles.title} accessibilityRole="header">
+            Exercises
           </Text>
+          <QuietButton
+            label="Add"
+            variant="secondary"
+            accessibilityLabel="Add exercise"
+            onPress={() => router.push('/quick-add')}
+          />
         </View>
-      ) : isError ? (
-        <View style={styles.center}>
-          <Text style={styles.message}>Could not load exercises.</Text>
-          <Pressable onPress={() => void refetch()}>
-            <Text style={styles.retry}>Retry</Text>
-          </Pressable>
-        </View>
-      ) : (
-        <FlatList
-          data={data}
-          keyExtractor={(exercise) => exercise.id}
-          renderItem={({ item }) => <ExerciseCard exercise={item} />}
-          contentContainerStyle={styles.list}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
-          keyboardDismissMode="on-drag"
-          keyboardShouldPersistTaps="handled"
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefetching}
-              onRefresh={() => void refetch()}
-              tintColor={colors.primary}
-            />
-          }
-          ListEmptyComponent={
-            <Text style={[styles.message, styles.empty]}>
-              {debouncedSearch
-                ? `No exercises match "${debouncedSearch}".`
-                : 'No exercises yet. Add some on the web app.'}
-            </Text>
-          }
+        <Segmented
+          options={SEGMENTS}
+          value={segment}
+          onChange={(value) => set({ segment: value })}
         />
-      )}
+      </View>
+      <View style={[styles.body, segment !== 'library' && styles.hidden]}>
+        <LibraryView />
+      </View>
+      <View style={[styles.body, segment !== 'edit' && styles.hidden]}>
+        <BulkEditView />
+      </View>
+      <View style={[styles.body, segment !== 'collections' && styles.hidden]}>
+        <CollectionsView />
+      </View>
     </View>
   );
 }
 
-const makeStyles = (c: ThemeTokens) =>
+const makeStyles = (q: QuietPalette) =>
   StyleSheet.create({
-    screen: { flex: 1, backgroundColor: c.background },
-    search: {
-      margin: 16,
-      marginBottom: 8,
-      backgroundColor: c.card,
-      borderWidth: 1,
-      borderColor: c.input,
-      borderRadius: 12,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
-      fontSize: 16,
-      color: c.foreground,
-    },
-    list: { padding: 16, paddingTop: 8 },
-    separator: { height: 10 },
-    center: {
-      flex: 1,
+    screen: { flex: 1, backgroundColor: q.background },
+    top: { gap: space[4] },
+    titleRow: {
+      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
-      gap: 12,
-      padding: 32,
+      justifyContent: 'space-between',
     },
-    message: { fontSize: 15, color: c.mutedForeground, textAlign: 'center' },
-    empty: { marginTop: 48 },
-    retry: { fontSize: 16, fontWeight: '600', color: c.foreground },
+    title: { ...type('page'), color: q.text },
+    body: { flex: 1 },
+    hidden: { display: 'none' },
   });

@@ -80,6 +80,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="exercises"
         options={{
+          // The Library draws its own heading, Add action and segments.
+          headerShown: false,
           title: 'Exercises',
           tabBarIcon: ({ color }) => (
             <SymbolView
@@ -97,6 +99,7 @@ export default function TabLayout() {
       <Tabs.Screen
         name="focus"
         options={{
+          headerShown: false,
           title: 'Focus',
           tabBarIcon: ({ color }) => (
             <SymbolView

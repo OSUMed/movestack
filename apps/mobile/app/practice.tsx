@@ -1,12 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  FlatList,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import {
   useAnimatedReaction,
   useReducedMotion,
@@ -31,6 +24,8 @@ import { makeDayStyles } from '@/components/day/dayStyles';
 import { TodayRow, type RowMode } from '@/components/practice/TodayRow';
 import { WeeklyJourney } from '@/components/journey/WeeklyJourney';
 import { QuietButton } from '@/components/quiet/Button';
+import { PillRow } from '@/components/quiet/PillRow';
+import { Segmented } from '@/components/quiet/Segmented';
 import { SectionHeader } from '@/components/quiet/SectionHeader';
 import { useEndReveal } from '@/hooks/useEndReveal';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
@@ -47,13 +42,7 @@ import { haptics } from '@/lib/haptics';
 import type { DayStatus, Exercise, TodayItem } from '@/lib/types';
 import { uuidv4 } from '@/lib/uuid';
 import { useCelebrationStore } from '@/stores/celebrationStore';
-import {
-  layout,
-  radius,
-  space,
-  type,
-  type QuietPalette,
-} from '@/theme/quietJoy';
+import { layout, space, type, type QuietPalette } from '@/theme/quietJoy';
 
 type Log = { id: string; performedAt: string };
 
@@ -376,55 +365,27 @@ export default function PracticeScreen() {
         />
       </View>
 
-      <View style={practiceStyles.tabs}>
-        {(['morning', 'evening'] as const).map((value) => (
-          <Pressable
-            key={value}
-            onPress={() => pick(value)}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: tab === value }}
-            style={[practiceStyles.tab, tab === value && practiceStyles.tabOn]}
-          >
-            <Text
-              style={[
-                practiceStyles.tabText,
-                tab === value && practiceStyles.tabTextOn,
-              ]}
-            >
-              {value === 'morning' ? 'Start day' : 'End day'}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      <Segmented
+        options={[
+          { value: 'morning', label: 'Start day' },
+          { value: 'evening', label: 'End day' },
+        ]}
+        value={tab}
+        onChange={(value) => pick(value)}
+      />
 
       {tab === 'evening' && (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={practiceStyles.chips}
-        >
-          {JOURNEY_SCENARIOS.map((sc) => (
-            <Pressable
-              key={sc.id}
-              onPress={() => pick('evening', sc.id)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: scenario === sc.id }}
-              style={[
-                practiceStyles.chip,
-                scenario === sc.id && practiceStyles.chipOn,
-              ]}
-            >
-              <Text
-                style={[
-                  practiceStyles.chipText,
-                  scenario === sc.id && practiceStyles.chipTextOn,
-                ]}
-              >
-                {sc.label}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+        <View style={practiceStyles.chips}>
+          <PillRow
+            options={JOURNEY_SCENARIOS.map((sc) => ({
+              value: sc.id,
+              label: sc.label,
+            }))}
+            value={scenario}
+            onChange={(id) => pick('evening', id)}
+            accessibilityLabel="Practice scenarios"
+          />
+        </View>
       )}
 
       {tab === 'evening' && shown !== 'completed' && stepper}
@@ -595,32 +556,5 @@ const makePracticeStyles = (q: QuietPalette) =>
     },
     stepperLabel: { flex: 1, ...type('label'), color: q.text },
     stepperButtons: { flexDirection: 'row', columnGap: space[2] },
-    tabs: {
-      flexDirection: 'row',
-      backgroundColor: q.surface,
-      borderRadius: radius.field,
-      padding: space[1],
-      gap: space[1],
-    },
-    tab: {
-      flex: 1,
-      minHeight: layout.hitTarget,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderRadius: radius.small,
-    },
-    tabOn: { backgroundColor: q.strongAccent },
-    tabText: { ...type('label'), color: q.secondary },
-    tabTextOn: { color: q.onAccent },
-    chips: { gap: space[2], paddingTop: space[3] },
-    chip: {
-      minHeight: layout.hitTarget,
-      justifyContent: 'center',
-      paddingHorizontal: space[4],
-      borderRadius: radius.field,
-      backgroundColor: q.surface,
-    },
-    chipOn: { backgroundColor: q.strongAccent },
-    chipText: { ...type('label'), color: q.secondary },
-    chipTextOn: { color: q.onAccent },
+    chips: { paddingTop: space[3] },
   });

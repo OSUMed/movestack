@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrast } from './contrast';
@@ -68,14 +68,16 @@ describe('type scale', () => {
   });
 });
 
+// The design docs are kept out of git (docs/ is ignored), so this check runs
+// only where they exist, i.e. on the owner's machine.
+const SOURCE = join(__dirname, '../../../docs/design/quiet-joy/tokens.json');
+
 describe('design source', () => {
-  it('the app tokens are exactly docs/design/quiet-joy/tokens.json', () => {
-    const source = JSON.parse(
-      readFileSync(
-        join(__dirname, '../../../docs/design/quiet-joy/tokens.json'),
-        'utf8',
-      ),
-    );
-    expect(tokens).toEqual(source);
-  });
+  it.skipIf(!existsSync(SOURCE))(
+    'the app tokens are exactly docs/design/quiet-joy/tokens.json',
+    () => {
+      const source = JSON.parse(readFileSync(SOURCE, 'utf8'));
+      expect(tokens).toEqual(source);
+    },
+  );
 });

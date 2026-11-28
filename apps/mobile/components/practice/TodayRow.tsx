@@ -10,6 +10,8 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { QuietButton } from '@/components/quiet/Button';
+import { SwipeRow, type SwipeAction } from '@/components/quiet/SwipeRow';
+import { showActions, type MenuAction } from '@/lib/actions';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import type { PracticeStats, TodayItem } from '@/lib/types';
 import {
@@ -40,6 +42,11 @@ interface TodayRowProps {
   onComplete: () => void;
   onUndo: (logId: string) => void;
   onRemove: () => void;
+  /** Long-press actions and swipe shortcuts, once the day has started.
+   * Practice passes none. */
+  menu?: MenuAction[];
+  swipeLeft?: SwipeAction[];
+  swipeRight?: SwipeAction[];
 }
 
 /**
@@ -59,6 +66,9 @@ export function TodayRow({
   onComplete,
   onUndo,
   onRemove,
+  menu,
+  swipeLeft,
+  swipeRight,
 }: TodayRowProps) {
   const styles = useQuietStyles(makeStyles);
   const { q } = useQuiet();
@@ -105,68 +115,83 @@ export function TodayRow({
     else if (!completed) onComplete();
   }
 
+  const line = (
+    <View style={styles.line}>
+      <Pressable
+        onPress={() => setOpen((v) => !v)}
+        onLongPress={
+          menu && !locked ? () => showActions(name, menu) : undefined
+        }
+        delayLongPress={450}
+        disabled={locked}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open, disabled: locked }}
+        accessibilityLabel={name}
+        accessibilityHint={
+          locked
+            ? 'Start your day to use this'
+            : open
+              ? 'Hides details'
+              : 'Shows details'
+        }
+        style={styles.text}
+      >
+        <Text style={styles.title}>{name}</Text>
+        {meta ? (
+          <Text
+            style={[styles.meta, highlight && { color: q.strongAccent }]}
+            numberOfLines={open ? undefined : 1}
+          >
+            {meta}
+          </Text>
+        ) : null}
+      </Pressable>
+
+      <Pressable
+        onPress={onCircle}
+        disabled={!canAct}
+        accessibilityRole={mode === 'active' ? 'checkbox' : 'image'}
+        accessibilityLabel={
+          completed
+            ? `${name}, done. Undo latest completion`
+            : mode === 'active'
+              ? `Mark ${name} done`
+              : `${name}, not done`
+        }
+        accessibilityState={{ checked: completed, disabled: !canAct }}
+        style={styles.hit}
+      >
+        <View style={styles.ring} />
+        {completed && (
+          <>
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.pulseRing, { borderColor: q.focus }, pulseRing]}
+            />
+            <Animated.View style={[styles.fill, bumpStyle]}>
+              <SymbolView
+                name={{ ios: 'checkmark', android: 'check', web: 'check' }}
+                size={component.exercise.checkIcon}
+                weight="semibold"
+                tintColor={q.onAccent}
+              />
+            </Animated.View>
+          </>
+        )}
+      </Pressable>
+    </View>
+  );
+
   return (
     <View>
-      <View style={styles.line}>
-        <Pressable
-          onPress={() => setOpen((v) => !v)}
-          disabled={locked}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: open, disabled: locked }}
-          accessibilityLabel={name}
-          accessibilityHint={
-            locked
-              ? 'Start your day to use this'
-              : open
-                ? 'Hides details'
-                : 'Shows details'
-          }
-          style={styles.text}
-        >
-          <Text style={styles.title}>{name}</Text>
-          {meta ? (
-            <Text
-              style={[styles.meta, highlight && { color: q.strongAccent }]}
-              numberOfLines={open ? undefined : 1}
-            >
-              {meta}
-            </Text>
-          ) : null}
-        </Pressable>
-
-        <Pressable
-          onPress={onCircle}
-          disabled={!canAct}
-          accessibilityRole={mode === 'active' ? 'checkbox' : 'image'}
-          accessibilityLabel={
-            completed
-              ? `${name}, done. Undo latest completion`
-              : mode === 'active'
-                ? `Mark ${name} done`
-                : `${name}, not done`
-          }
-          accessibilityState={{ checked: completed, disabled: !canAct }}
-          style={styles.hit}
-        >
-          <View style={styles.ring} />
-          {completed && (
-            <>
-              <Animated.View
-                pointerEvents="none"
-                style={[styles.pulseRing, { borderColor: q.focus }, pulseRing]}
-              />
-              <Animated.View style={[styles.fill, bumpStyle]}>
-                <SymbolView
-                  name={{ ios: 'checkmark', android: 'check', web: 'check' }}
-                  size={component.exercise.checkIcon}
-                  weight="semibold"
-                  tintColor={q.onAccent}
-                />
-              </Animated.View>
-            </>
-          )}
-        </Pressable>
-      </View>
+      {/* Swipes are for the compact row; an opened row uses its buttons. */}
+      {locked || open ? (
+        line
+      ) : (
+        <SwipeRow left={swipeLeft} right={swipeRight}>
+          {line}
+        </SwipeRow>
+      )}
 
       {open && !locked && (
         <View style={styles.details}>
@@ -212,6 +237,7 @@ const makeStyles = (q: QuietPalette) => {
   const d = component.exercise.checkDiameter;
   return StyleSheet.create({
     line: {
+      backgroundColor: q.background,
       flexDirection: 'row',
       alignItems: 'center',
       minHeight: layout.rowMinHeight,

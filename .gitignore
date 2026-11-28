@@ -24,3 +24,6 @@ coverage/
 .DS_Store
 *.pem
 npm-debug.log*
+
+# Project docs and design specs stay on the owner's machine only
+docs/
