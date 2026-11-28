@@ -20,7 +20,7 @@ import { MenuButton } from '@/components/quiet/MenuButton';
 import { Segmented } from '@/components/quiet/Segmented';
 import { useAnalytics } from '@/hooks/useAnalytics';
 import { useExercises } from '@/hooks/useExercises';
-import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { QuietSurface, useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { useSpotlight } from '@/hooks/useSpotlight';
 import { MENU_ICONS } from '@/lib/exerciseMenu';
 import { describeCollection } from '@/lib/analyticsPresentation';
@@ -59,6 +59,14 @@ type SpotlightView = 'all' | 'spotlight';
  * Informational, so rows open the exercise and nothing swipes.
  */
 export default function AnalyticsScreen() {
+  return (
+    <QuietSurface context="functional">
+      <AnalyticsScreenBody />
+    </QuietSurface>
+  );
+}
+
+function AnalyticsScreenBody() {
   const [view, setView] = useState('progress');
   const { q } = useQuiet();
   const insets = useSafeAreaInsets();

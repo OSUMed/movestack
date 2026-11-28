@@ -582,12 +582,14 @@ export default function TodayScreen() {
         ListEmptyComponent={
           p.today.isError ? undefined : (
             <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>Nothing scheduled for today</Text>
-              <Text style={styles.emptyBody}>
-                {shown === 'completed'
-                  ? 'Rest is part of the process.'
-                  : 'Add an exercise to start your practice.'}
+              <Text style={styles.emptyTitle}>
+                Nothing scheduled for today.
               </Text>
+              {shown === 'completed' && (
+                <Text style={styles.emptyBody}>
+                  Rest is part of the process.
+                </Text>
+              )}
             </View>
           )
         }

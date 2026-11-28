@@ -19,7 +19,7 @@ import { openAnchoredMenu } from '@/components/quiet/ContextMenu';
 import { PillRow } from '@/components/quiet/PillRow';
 import { useAnalytics } from '@/hooks/useAnalytics';
 import { useExercises } from '@/hooks/useExercises';
-import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { QuietSurface, useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { useSpotlight } from '@/hooks/useSpotlight';
 import {
   describeCollection,
@@ -69,6 +69,14 @@ const PRACTICE_DAYS_EXPLANATION =
  * stays a summary. Shares its filtering and sorting with the web app.
  */
 export default function ExerciseAnalyticsScreen() {
+  return (
+    <QuietSurface context="functional">
+      <ExerciseAnalyticsScreenBody />
+    </QuietSurface>
+  );
+}
+
+function ExerciseAnalyticsScreenBody() {
   const { collectionId, spotlight: spotlightParam } = useLocalSearchParams<{
     collectionId?: string;
     spotlight?: string;
