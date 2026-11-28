@@ -62,6 +62,13 @@ export const DESTINATIONS = [
     label: 'Analytics',
     icon: { ios: 'chart.bar.fill', android: 'bar_chart', web: 'bar_chart' },
   },
+  {
+    id: 'settings',
+    route: 'settings-tab',
+    path: '/settings-tab',
+    label: 'Settings',
+    icon: { ios: 'gearshape.fill', android: 'settings', web: 'settings' },
+  },
 ] as const satisfies readonly {
   id: string;
   route: string;
