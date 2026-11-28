@@ -53,6 +53,8 @@ export function useFocusBasket() {
     move: (id: string, direction: -1 | 1) =>
       write(basket.move(read(), id, direction)),
     clear,
+    /** Quietly drops one id (its exercise was deleted). */
+    forget: (id: string) => write(read().filter((x) => x !== id)),
     /** Drops ids whose exercises no longer exist. */
     prune: (existing: Set<string>) => {
       const kept = read().filter((id) => existing.has(id));
