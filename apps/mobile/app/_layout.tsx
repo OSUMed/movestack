@@ -139,6 +139,10 @@ export default function RootLayout() {
             <Stack.Protected guard={!!session}>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen
+                name="past-practice"
+                options={{ title: '', headerBackButtonDisplayMode: 'minimal' }}
+              />
+              <Stack.Screen
                 name="settings"
                 options={{
                   title: 'Settings',

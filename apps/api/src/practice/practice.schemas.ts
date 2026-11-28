@@ -24,6 +24,10 @@ export const completeSchema = z.object({
   exerciseIds: idsSchema,
   requestId: z.uuid(),
 });
+export const historicalSchema = contextSchema.extend({
+  exerciseId: resourceIdSchema,
+  requestId: z.uuid(),
+});
 export const scheduleSchema = z.object({
   exerciseIds: idsSchema,
   date: dateSchema,

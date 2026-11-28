@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '@/lib/apiClient';
+import { parseAnalyticsResponse } from '@/lib/analyticsResponse';
 import { useAuthStore } from '@/stores/authStore';
 import type {
   AnalyticsDays,
@@ -25,10 +26,12 @@ export function useAnalytics(days: AnalyticsDays, includeArchived: boolean) {
       timezone,
       includeArchived,
     ],
-    queryFn: ({ signal }) =>
-      apiClient.get<AnalyticsResponse>(
-        `/practice/analytics?days=${days}&date=${date}&timezone=${encodeURIComponent(timezone)}&includeArchived=${includeArchived}`,
-        { signal },
+    queryFn: async ({ signal }) =>
+      parseAnalyticsResponse(
+        await apiClient.get<unknown>(
+          `/practice/analytics?days=${days}&date=${date}&timezone=${encodeURIComponent(timezone)}&includeArchived=${includeArchived}`,
+          { signal },
+        ),
       ),
     enabled: !!session && !!date,
     placeholderData: (previous) => previous,
