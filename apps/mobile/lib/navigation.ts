@@ -27,6 +27,7 @@ export const DESTINATIONS = [
     route: 'edit-exercises',
     path: '/edit-exercises',
     label: 'Edit Exercises',
+    tab: 'Edit',
     icon: { ios: 'pencil', android: 'edit', web: 'edit' },
   },
   {
@@ -66,6 +67,8 @@ export const DESTINATIONS = [
   route: string;
   path: string;
   label: string;
+  /** A shorter tab bar label, where the full one would be cut off. */
+  tab?: string;
   icon: SymbolViewProps['name'];
 }[];
 

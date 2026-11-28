@@ -87,7 +87,7 @@ export default function TabLayout() {
           key={d.route}
           name={d.route}
           options={{
-            title: d.label,
+            title: 'tab' in d ? d.tab : d.label,
             headerShown: !OWN_HEADER.has(d.route),
             // Not a shortcut: off the bar, still reachable from the menu.
             href: shortcuts.includes(d.id) ? undefined : null,
