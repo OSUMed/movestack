@@ -15,7 +15,7 @@ import {
   withTiming,
 } from 'react-native-reanimated';
 import { AwakeRow, DayGlow } from '@/components/day/Awakening';
-import { Burst, makeBurst, type Particle } from '@/components/day/Burst';
+import type { Origin } from '@/components/day/celebrationMath';
 import { DaySlider } from '@/components/day/DaySlider';
 import { AddExercisesModal } from '@/components/practice/AddExercisesModal';
 import { TodayProgress } from '@/components/practice/TodayProgress';
@@ -25,6 +25,7 @@ import { useDay } from '@/hooks/useDay';
 import { usePractice } from '@/hooks/usePractice';
 import { useTheme, useThemedStyles } from '@/hooks/useTheme';
 import { uuidv4 } from '@/lib/uuid';
+import { useCelebrationStore } from '@/stores/celebrationStore';
 import type { DayStatus } from '@/lib/types';
 import type { ThemeTokens } from '@/theme/tokens';
 
@@ -35,7 +36,7 @@ const AWAKE: Record<DayStatus, number> = {
   completed: 0.4,
 };
 // The slider's success state stays on screen this long after it commits.
-const CELEBRATION_MS = 1100;
+const CELEBRATION_MS = 1500;
 
 function greetingFor(hour: number) {
   if (hour < 12) return 'Good morning';
@@ -47,13 +48,13 @@ export default function TodayScreen() {
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
   const reducedMotion = useReducedMotion();
+  const celebrate = useCelebrationStore((s) => s.celebrate);
   const { day, start, reopen } = useDay();
   const state = day.data;
   const p = usePractice(state?.behavioralDate);
   const [adding, setAdding] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
   const [revealKey, setRevealKey] = useState(0);
-  const [burst, setBurst] = useState<Particle[] | null>(null);
   const [greeting] = useState(() => greetingFor(new Date().getHours()));
   const awaken = useSharedValue(0);
   const status = state?.status;
@@ -69,12 +70,6 @@ export default function TodayScreen() {
     const timer = setTimeout(() => setCelebrating(false), CELEBRATION_MS);
     return () => clearTimeout(timer);
   }, [celebrating]);
-
-  useEffect(() => {
-    if (!burst) return;
-    const timer = setTimeout(() => setBurst(null), 1200);
-    return () => clearTimeout(timer);
-  }, [burst]);
 
   const rows = p.today.data;
   const logsByExercise = useMemo(
@@ -97,7 +92,7 @@ export default function TodayScreen() {
         : 'dormant';
   const showSlider = status === 'not_started' || celebrating;
 
-  async function startDay() {
+  async function startDay(origin: Origin) {
     setCelebrating(true);
     try {
       await start.mutateAsync();
@@ -109,14 +104,9 @@ export default function TodayScreen() {
       );
       throw error;
     }
-    setBurst(
-      makeBurst([
-        colors.primary,
-        colors.achievement,
-        colors.warm,
-        colors.chart[1],
-      ]),
-    );
+    // Only now, with the day saved, does the celebration play - so it never
+    // claims a start that failed. The rows cascade in on its peak.
+    celebrate({ tone: 'morning', origin });
     setRevealKey((k) => k + 1);
   }
 
@@ -210,7 +200,6 @@ export default function TodayScreen() {
             progress={awaken}
             onComplete={startDay}
           />
-          {burst && <Burst particles={burst} />}
         </View>
       )}
 
@@ -287,6 +276,7 @@ export default function TodayScreen() {
             awaken={awaken}
             index={index}
             animateIn={revealKey > 0 && !reducedMotion}
+            startDelay={260}
           >
             <TodayRow
               item={item}

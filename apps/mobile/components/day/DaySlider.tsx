@@ -1,11 +1,13 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
+  Dimensions,
   Pressable,
   StyleSheet,
   Text,
   View,
+  type HostInstance,
   type LayoutChangeEvent,
 } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -24,6 +26,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { useTheme, useThemedStyles } from '@/hooks/useTheme';
 import { haptics } from '@/lib/haptics';
 import type { ThemeTokens } from '@/theme/tokens';
+import type { Origin, Tone } from './celebrationMath';
 
 const HANDLE = 56;
 const PAD = 4;
@@ -36,8 +39,6 @@ const FLICK_VELOCITY = 900;
 const SNAP = { damping: 18, stiffness: 260, mass: 0.9 };
 const RETURN = { damping: 20, stiffness: 220 };
 const QUICK = { duration: 160 };
-
-type Tone = 'morning' | 'evening';
 
 const ICONS: Record<Tone, SymbolViewProps['name']> = {
   morning: { ios: 'sunrise.fill', android: 'wb_twilight', web: 'wb_twilight' },
@@ -54,8 +55,9 @@ interface DaySliderProps {
   /** 0-1 gesture progress, written live so the screen can respond to the
    * drag as it happens (and reverse if it's abandoned). */
   progress: SharedValue<number>;
-  /** Persists the transition. If it rejects, the slider springs back. */
-  onComplete: () => Promise<unknown>;
+  /** Persists the transition and plays the celebration from `origin`. If it
+   * rejects, the slider springs back. */
+  onComplete: (origin: Origin) => Promise<unknown>;
 }
 
 /**
@@ -77,6 +79,7 @@ export function DaySlider({
   const reducedMotion = useReducedMotion();
   const [phase, setPhase] = useState<'idle' | 'saving' | 'done'>('idle');
   const [screenReader, setScreenReader] = useState(false);
+  const trackRef = useRef<HostInstance>(null);
 
   const x = useSharedValue(0);
   const maxX = useSharedValue(0);
@@ -110,11 +113,29 @@ export function DaySlider({
     lastTick.set(0);
   }
 
+  // Where the handle lands, in window coordinates: the celebration bursts
+  // from here.
+  function measureOrigin(): Promise<Origin> {
+    return new Promise((resolve) => {
+      const node = trackRef.current;
+      if (!node) {
+        const { width, height } = Dimensions.get('window');
+        resolve({ x: width / 2, y: height / 2 });
+        return;
+      }
+      node.measureInWindow((x, y, w, h) =>
+        resolve({ x: x + w - PAD - HANDLE / 2, y: y + h / 2 }),
+      );
+    });
+  }
+
   async function commit() {
-    (tone === 'morning' ? haptics.activate : haptics.settle)();
+    // The slider locking in is its own beat; the celebration's peak haptic
+    // fires later, with the visuals, once the save has succeeded.
+    (tone === 'morning' ? haptics.snap : haptics.softSnap)();
     setPhase('saving');
     try {
-      await onComplete();
+      await onComplete(await measureOrigin());
       setPhase('done');
     } catch {
       haptics.error();
@@ -196,6 +217,7 @@ export function DaySlider({
     <View style={styles.wrapper}>
       <GestureDetector gesture={pan}>
         <View
+          ref={trackRef}
           style={styles.track}
           onLayout={onLayout}
           accessible

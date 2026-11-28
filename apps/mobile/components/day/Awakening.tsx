@@ -52,11 +52,14 @@ export function AwakeRow({
   awaken,
   index,
   animateIn,
+  startDelay = 0,
   children,
 }: {
   awaken: SharedValue<number>;
   index: number;
   animateIn: boolean;
+  /** Delay before the cascade starts, so it lands on the celebration peak. */
+  startDelay?: number;
   children: ReactNode;
 }) {
   const style = useAnimatedStyle(() => ({
@@ -67,9 +70,9 @@ export function AwakeRow({
     <Animated.View
       entering={
         animateIn
-          ? FadeInDown.delay(index * 60)
+          ? FadeInDown.delay(startDelay + index * 70)
               .springify()
-              .damping(16)
+              .damping(14)
           : undefined
       }
       style={style}

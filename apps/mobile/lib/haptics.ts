@@ -7,17 +7,45 @@ const safely = (run: () => Promise<void>) => () => {
   run().catch(() => {});
 };
 
+const medium = safely(() =>
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium),
+);
+const rigid = safely(() =>
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Rigid),
+);
+const light = safely(() =>
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
+);
+const soft = safely(() =>
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft),
+);
+const success = safely(() =>
+  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
+);
+
+const later = (ms: number, run: () => void) => setTimeout(run, ms);
+
 export const haptics = {
   /** Picking up a control. */
-  engage: safely(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)),
+  engage: light,
   /** Passing a milestone mid-gesture. */
   tick: safely(() => Haptics.selectionAsync()),
-  /** Morning: an energetic double-beat. */
-  activate: safely(() =>
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
-  ),
-  /** Evening: one soft, settling tap. */
-  settle: safely(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft)),
+  /** The morning slider locking into place: crisp. */
+  snap: rigid,
+  /** The evening slider settling into place: cushioned. */
+  softSnap: soft,
+  /** Morning peak, timed to the burst: a warm bump, then the gentle success
+   * double-beat. Two beats, not a jolt. */
+  morningPeak: () => {
+    medium();
+    later(140, success);
+  },
+  /** Night peak: a slow exhale. Three soft taps, each lighter. */
+  eveningPeak: () => {
+    soft();
+    later(170, soft);
+    later(440, light);
+  },
   /** Something didn't save. */
   error: safely(() =>
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),

@@ -5,65 +5,77 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import {
+  useAnimatedReaction,
   useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 import { AwakeRow, DayGlow } from '@/components/day/Awakening';
-import { Burst, makeBurst, type Particle } from '@/components/day/Burst';
+import {
+  DURATION,
+  type Origin,
+  type Tone,
+} from '@/components/day/celebrationMath';
 import { DaySlider } from '@/components/day/DaySlider';
-import { useTheme, useThemedStyles } from '@/hooks/useTheme';
+import { useThemedStyles } from '@/hooks/useTheme';
+import { useCelebrationStore } from '@/stores/celebrationStore';
 import type { ThemeTokens } from '@/theme/tokens';
 
 const SAMPLE_ROWS = ['Shoulder CARs', 'Deadbugs', 'Split Squats with Slider'];
 const FAKE_SAVE_MS = 600;
-const RESET_AFTER_MS = 1800;
-
-type Tone = 'morning' | 'evening';
+// Sample text standing in for the real weekly-progress line stage 3 supplies.
+const SAMPLE_DETAIL = 'Sample: 4 of 5 weekly targets reached';
 
 export default function RitualPlayground() {
   const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
   const reducedMotion = useReducedMotion();
+  const celebrate = useCelebrationStore((s) => s.celebrate);
   const [tone, setTone] = useState<Tone>('morning');
   const [failSave, setFailSave] = useState(false);
   const [run, setRun] = useState(0);
   const [done, setDone] = useState(false);
-  const [burst, setBurst] = useState<Particle[] | null>(null);
   const [revealKey, setRevealKey] = useState(0);
+  // The slider writes its raw 0-1 drag progress here; `awaken` (how awake
+  // the screen looks) is derived from it per tone: morning brightens as you
+  // drag, evening winds down toward rest.
+  const gesture = useSharedValue(0);
   const awaken = useSharedValue(tone === 'morning' ? 0 : 1);
 
-  // Each run starts from the tone's resting state: dormant for morning,
-  // fully awake for evening (which winds down toward rest).
-  useEffect(() => {
-    awaken.set(withTiming(tone === 'morning' ? 0 : 1, { duration: 300 }));
-  }, [tone, run, awaken]);
+  useAnimatedReaction(
+    () => gesture.get(),
+    (g) => {
+      awaken.set(tone === 'morning' ? g : 1 - 0.6 * g);
+    },
+    [tone],
+  );
 
+  // Each run starts from the tone's resting state: dormant for morning,
+  // fully awake for evening.
+  useEffect(() => {
+    gesture.set(0);
+    awaken.set(withTiming(tone === 'morning' ? 0 : 1, { duration: 300 }));
+  }, [tone, run, awaken, gesture]);
+
+  // Reset once the celebration has had its full run.
   useEffect(() => {
     if (!done) return;
     const timer = setTimeout(() => {
       setDone(false);
-      setBurst(null);
       setRun((n) => n + 1);
-    }, RESET_AFTER_MS);
+    }, DURATION[tone] + 700);
     return () => clearTimeout(timer);
-  }, [done]);
+  }, [done, tone]);
 
-  async function fakeSave() {
+  async function fakeSave(origin: Origin) {
     await new Promise((resolve) => setTimeout(resolve, FAKE_SAVE_MS));
     if (failSave) throw new Error('Simulated failure');
     setDone(true);
-    if (tone === 'morning') {
-      setBurst(
-        makeBurst([
-          colors.primary,
-          colors.achievement,
-          colors.warm,
-          colors.chart[1],
-        ]),
-      );
-      setRevealKey((k) => k + 1);
-    }
+    celebrate({
+      tone,
+      origin,
+      detail: tone === 'evening' ? SAMPLE_DETAIL : undefined,
+    });
+    if (tone === 'morning') setRevealKey((k) => k + 1);
   }
 
   const title =
@@ -121,10 +133,9 @@ export default function RitualPlayground() {
             }
             doneLabel={tone === 'morning' ? 'Day started' : 'Rest well'}
             fallbackLabel={tone === 'morning' ? 'Start my day' : 'End my day'}
-            progress={awaken}
+            progress={gesture}
             onComplete={fakeSave}
           />
-          {burst && <Burst particles={burst} />}
         </View>
 
         <View style={styles.rows}>
@@ -134,6 +145,7 @@ export default function RitualPlayground() {
               awaken={awaken}
               index={index}
               animateIn={revealKey > 0 && !reducedMotion}
+              startDelay={260}
             >
               <View
                 style={[

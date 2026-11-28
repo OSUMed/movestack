@@ -9,6 +9,7 @@ import { ActivityIndicator, AppState, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
+import { CelebrationHost } from '@/components/day/Celebration';
 import { useTheme } from '@/hooks/useTheme';
 import { supabase } from '@/lib/supabaseClient';
 import { useAuthStore } from '@/stores/authStore';
@@ -129,7 +130,10 @@ export default function RootLayout() {
               {/* TEMP(dev-rehearsal): ritual playground, dev builds only. */}
               <Stack.Screen
                 name="dev-rituals"
-                options={{ presentation: 'modal', title: 'Ritual playground' }}
+                options={{
+                  title: 'Ritual playground',
+                  headerBackButtonDisplayMode: 'minimal',
+                }}
               />
               <Stack.Screen
                 name="exercises/[id]"
@@ -143,6 +147,8 @@ export default function RootLayout() {
               <Stack.Screen name="login" options={{ headerShown: false }} />
             </Stack.Protected>
           </Stack>
+          {/* Above the navigator, so celebrations cross headers and tab bar. */}
+          <CelebrationHost />
         </ThemeProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>
