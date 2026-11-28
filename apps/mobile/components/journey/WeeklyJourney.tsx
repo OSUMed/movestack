@@ -1,3 +1,5 @@
+import { ThemeLandscape } from '@/components/quiet/ThemeLandscape';
+import { useTheme } from '@/hooks/useTheme';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -14,7 +16,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
-import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { QuietSurface, useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { haptics } from '@/lib/haptics';
 import {
   PATH_D,
@@ -28,6 +30,7 @@ import {
 import { arrivalBurst, energyField } from '@/lib/journeyParticles';
 import { space, type, type QuietPalette } from '@/theme/quietJoy';
 import { Destination, Sparkle } from './destinations';
+import { OriginalJourneyLandscape } from './OriginalJourneyArt';
 import { Spark } from './Spark';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -76,7 +79,15 @@ export interface WeeklyJourneyProps {
  * The position is never sprung: only the traveler's scale and the effects
  * around it are. Everything animates on the UI thread from shared values.
  */
-export function WeeklyJourney({
+export function WeeklyJourney(props: WeeklyJourneyProps) {
+  return (
+    <QuietSurface context="immersive">
+      <Journey {...props} />
+    </QuietSurface>
+  );
+}
+
+function Journey({
   total,
   progress,
   previous,
@@ -86,7 +97,8 @@ export function WeeklyJourney({
   delay,
 }: WeeklyJourneyProps) {
   const styles = useQuietStyles(makeStyles);
-  const { q } = useQuiet();
+  const { q, dark } = useQuiet();
+  const { theme } = useTheme();
   const reduced = useReducedMotion();
   const [width, setWidth] = useState(0);
   const scale = width / VIEWBOX.width;
@@ -270,6 +282,16 @@ export function WeeklyJourney({
       >
         {width > 0 && (
           <View style={{ width, height: scale * VIEWBOX.height }}>
+            <View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                { opacity: 0.24, overflow: 'hidden', borderRadius: 12 },
+              ]}
+            >
+              <ThemeLandscape themeId={theme.id} dark={dark} />
+              <OriginalJourneyLandscape themeId={theme.id} q={q} dark={dark} />
+            </View>
             <Svg
               width={width}
               height={scale * VIEWBOX.height}
@@ -319,7 +341,7 @@ export function WeeklyJourney({
                 destStyle,
               ]}
             >
-              <Destination size={DEST_SIZE * scale} q={q} />
+              <Destination size={DEST_SIZE * scale} q={q} themeId={theme.id} />
             </Animated.View>
             <Animated.View
               pointerEvents="none"

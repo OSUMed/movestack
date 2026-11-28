@@ -24,7 +24,11 @@ export interface ContextMenu {
   groups: ContextMenuGroups;
   /** A copy of the long-pressed row, lifted above the dimmed screen. Absent
    * for pickers, which only anchor to their control. */
-  preview?: { content: ReactNode; style?: StyleProp<ViewStyle> };
+  preview?: {
+    content: ReactNode;
+    style?: StyleProp<ViewStyle>;
+    background?: string;
+  };
   /** Spoken when the menu opens, in place of a visible title. */
   label: string;
 }

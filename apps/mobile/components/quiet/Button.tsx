@@ -45,7 +45,7 @@ export function QuietButton({
         : q.strongAccent
       : variant === 'primary'
         ? q.onAccent
-        : q.text;
+        : q.strongAccent;
 
   return (
     <Pressable

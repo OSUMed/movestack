@@ -28,7 +28,7 @@ import { PillRow } from '@/components/quiet/PillRow';
 import { Segmented } from '@/components/quiet/Segmented';
 import { SectionHeader } from '@/components/quiet/SectionHeader';
 import { useEndReveal } from '@/hooks/useEndReveal';
-import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { QuietSurface, useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { dayCopy, greetingFor, motifFor, practiceMeta } from '@/lib/dayCopy';
 import { eveningSummary } from '@/lib/eveningSummary';
 import {
@@ -122,6 +122,14 @@ const wait = (ms: number) =>
  * many times as you like, with your chosen theme and celebration style.
  */
 export default function PracticeScreen() {
+  return (
+    <QuietSurface context="immersive">
+      <PracticeScreenContent />
+    </QuietSurface>
+  );
+}
+
+function PracticeScreenContent() {
   const styles = useQuietStyles(makeDayStyles);
   const practiceStyles = useQuietStyles(makePracticeStyles);
   const { gutter } = useQuiet();

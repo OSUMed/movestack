@@ -9,15 +9,23 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useTheme, useThemedStyles } from '@/hooks/useTheme';
+import { QuietSurface, useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { supabase } from '@/lib/supabaseClient';
-import type { ThemeTokens } from '@/theme/tokens';
+import type { QuietPalette } from '@/theme/quietJoy';
 
 /** Email/password sign-in - native counterpart to apps/web/src/app/login.
  * On success, onAuthStateChange in app/_layout.tsx flips the route guard. */
 export default function LoginScreen() {
-  const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
+  return (
+    <QuietSurface context="expressive">
+      <LoginForm />
+    </QuietSurface>
+  );
+}
+
+function LoginForm() {
+  const styles = useQuietStyles(makeStyles);
+  const { q } = useQuiet();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -75,7 +83,7 @@ export default function LoginScreen() {
           disabled={!canSubmit}
         >
           {submitting ? (
-            <ActivityIndicator color={colors.primaryForeground} />
+            <ActivityIndicator color={q.onAccent} />
           ) : (
             <Text style={styles.buttonText}>Log in</Text>
           )}
@@ -85,7 +93,7 @@ export default function LoginScreen() {
   );
 }
 
-const makeStyles = (c: ThemeTokens) =>
+const makeStyles = (c: QuietPalette) =>
   StyleSheet.create({
     container: {
       flex: 1,
@@ -94,27 +102,27 @@ const makeStyles = (c: ThemeTokens) =>
       padding: 24,
     },
     card: {
-      backgroundColor: c.card,
+      backgroundColor: c.elevated,
       borderRadius: 20,
       padding: 24,
       borderWidth: 1,
-      borderColor: c.border,
+      borderColor: c.divider,
       shadowColor: '#000',
       shadowOpacity: 0.06,
       shadowRadius: 16,
       shadowOffset: { width: 0, height: 6 },
       elevation: 3,
     },
-    title: { fontSize: 22, fontWeight: '700', color: c.foreground },
+    title: { fontSize: 22, fontWeight: '700', color: c.text },
     subtitle: {
       fontSize: 15,
-      color: c.mutedForeground,
+      color: c.secondary,
       marginTop: 4,
       marginBottom: 20,
     },
     error: {
-      color: c.destructive,
-      backgroundColor: c.destructiveSurface,
+      color: c.danger,
+      backgroundColor: c.surface,
       borderRadius: 10,
       padding: 12,
       marginBottom: 16,
@@ -122,26 +130,26 @@ const makeStyles = (c: ThemeTokens) =>
     label: {
       fontSize: 14,
       fontWeight: '600',
-      color: c.foreground,
+      color: c.text,
       marginBottom: 6,
     },
     input: {
       borderWidth: 1,
-      borderColor: c.input,
+      borderColor: c.secondary,
       borderRadius: 12,
       paddingHorizontal: 14,
       paddingVertical: 12,
       fontSize: 16,
-      color: c.foreground,
+      color: c.text,
       marginBottom: 16,
     },
     button: {
-      backgroundColor: c.primary,
+      backgroundColor: c.strongAccent,
       borderRadius: 12,
       paddingVertical: 14,
       alignItems: 'center',
       marginTop: 4,
     },
     buttonDisabled: { opacity: 0.5 },
-    buttonText: { fontSize: 16, fontWeight: '700', color: c.primaryForeground },
+    buttonText: { fontSize: 16, fontWeight: '700', color: c.onAccent },
   });

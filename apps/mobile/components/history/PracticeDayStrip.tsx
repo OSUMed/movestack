@@ -192,11 +192,11 @@ function DayCell({
                 ? q.strongAccent
                 : future
                   ? q.background
-                  : q.accentSoft,
+                  : q.surface,
               borderColor: failed
                 ? q.danger
                 : today
-                  ? q.focus
+                  ? q.strongAccent
                   : future
                     ? q.divider
                     : 'transparent',
@@ -204,7 +204,26 @@ function DayCell({
             },
           ]}
         >
-          <Text style={[type('body'), { color: count ? q.onAccent : q.text }]}>
+          {today && count > 0 && (
+            <View
+              pointerEvents="none"
+              style={{
+                position: 'absolute',
+                inset: 2,
+                borderWidth: 1,
+                borderRadius: radius.small - 2,
+                borderColor: q.onAccent,
+              }}
+            />
+          )}
+          <Text
+            style={[
+              type('body'),
+              {
+                color: count ? q.onAccent : disabled ? q.muted : q.strongAccent,
+              },
+            ]}
+          >
             {failed
               ? '!'
               : unavailable

@@ -16,6 +16,7 @@ import { useThemeStore } from '@/stores/themeStore';
 export interface CelebrationEvent {
   id: number;
   tone: Tone;
+  preview?: boolean;
   style: StyleId;
   origin: Origin;
   pieces: ConfettiPiece[];
@@ -31,6 +32,7 @@ interface CelebrationState {
   settledId: number | null;
   celebrate: (input: {
     tone: Tone;
+    preview?: boolean;
     origin: Origin;
     /** Forces a specific style (for testing); otherwise the saved choice
      * applies: by default the one that suits the active MoveStack theme. */
@@ -51,7 +53,7 @@ let counter = 0;
 export const useCelebrationStore = create<CelebrationState>((set) => ({
   event: null,
   settledId: null,
-  celebrate: ({ tone, origin, style, tally }) => {
+  celebrate: ({ tone, origin, style, tally, preview }) => {
     const { width, height } = Dimensions.get('window');
     const { celebrationStyle, themeId } = useThemeStore.getState();
     const resolved =
@@ -61,6 +63,7 @@ export const useCelebrationStore = create<CelebrationState>((set) => ({
       event: {
         id: ++counter,
         tone,
+        preview,
         style: resolved,
         origin,
         pieces:

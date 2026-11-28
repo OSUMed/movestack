@@ -1,8 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useWindowDimensions } from 'react-native';
-import { useThemeStore } from '@/stores/themeStore';
 import {
-  functionalPalette,
   gutterFor,
   quietPalette,
   type QuietContext,
@@ -10,45 +8,37 @@ import {
 } from '@/theme/quietJoy';
 import { useTheme } from './useTheme';
 
-const QuietContextCtx = createContext<QuietContext>('immersive');
+const QuietContextCtx = createContext({
+  context: 'functional' as QuietContext,
+  tinted: false,
+});
 
-/**
- * Declares a subtree's color context (see QuietContext in theme/quietJoy).
- * Wraps a screen's root once; every `useQuiet`/`useQuietStyles` call inside
- * it - its own and every shared component's - resolves against it with no
- * further plumbing. Defaults to `immersive`, so nothing has to opt in.
- */
 export function QuietSurface({
   context,
+  tinted = false,
   children,
 }: {
   context: QuietContext;
+  tinted?: boolean;
   children: ReactNode;
 }) {
+  const value = useMemo(() => ({ context, tinted }), [context, tinted]);
   return (
-    <QuietContextCtx.Provider value={context}>
+    <QuietContextCtx.Provider value={value}>
       {children}
     </QuietContextCtx.Provider>
   );
 }
 
-/** The Quiet Joy palette for the active theme and color context, plus the
- * screen gutter. */
 export function useQuiet() {
-  const { theme, colors } = useTheme();
-  const mode = useThemeStore((s) => s.mode);
-  const context = useContext(QuietContextCtx);
+  const { theme, colors, dark } = useTheme();
+  const { context, tinted } = useContext(QuietContextCtx);
   const { width } = useWindowDimensions();
-  const { palette, dark } = useMemo(
-    () => quietPalette(theme.id, mode, colors),
-    [theme.id, mode, colors],
+  const { palette: q, navigation } = useMemo(
+    () => quietPalette(theme.id, dark, colors, context, tinted),
+    [theme.id, dark, colors, context, tinted],
   );
-  const q = useMemo(
-    () =>
-      context === 'functional' ? functionalPalette(palette, dark) : palette,
-    [context, palette, dark],
-  );
-  return { q, dark, gutter: gutterFor(width), width };
+  return { q, navigation, dark, gutter: gutterFor(width), width };
 }
 
 /** Like useThemedStyles, for the Quiet Joy palette. `factory` should be

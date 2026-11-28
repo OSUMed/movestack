@@ -56,7 +56,7 @@ export default function RootLayout() {
   // iOS takes the status bar style from each native screen
   // (UIViewControllerBasedStatusBarAppearance), and every screen sits on the
   // Quiet Joy canvas, so the canvas decides: light text on dark palettes.
-  const { dark: canvasDark } = useQuiet();
+  const { dark: canvasDark, q } = useQuiet();
   // Lora and Inter ship inside the app; wait for them so no screen flashes
   // in a system font first. A load error falls through to system fonts
   // rather than blocking the app.
@@ -104,14 +104,14 @@ export default function RootLayout() {
       ...base,
       colors: {
         ...base.colors,
-        primary: colors.primary,
-        background: colors.background,
-        card: colors.chrome,
-        text: colors.chromeForeground,
-        border: colors.chromeBorder,
+        primary: q.strongAccent,
+        background: q.background,
+        card: q.elevated,
+        text: q.text,
+        border: q.divider,
       },
     };
-  }, [colors, dark]);
+  }, [q, dark]);
 
   if (loading || !themeReady || !(fontsLoaded || fontError)) {
     return (

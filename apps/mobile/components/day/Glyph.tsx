@@ -4,11 +4,24 @@ import type { PieceShape } from './celebrationMath';
 /** The shapes too detailed for a plain View, drawn as vector art. */
 export type GlyphShape = Extract<
   PieceShape,
-  'leaf' | 'maple' | 'snowflake' | 'blossom' | 'bubble' | 'star'
+  | 'leaf'
+  | 'maple'
+  | 'snowflake'
+  | 'blossom'
+  | 'bubble'
+  | 'star'
+  | 'brush-leaf'
+  | 'bamboo-leaf'
+  | 'alpine-crystal'
+  | 'rose-petal'
 >;
 
 export function isGlyph(shape: PieceShape): shape is GlyphShape {
   return (
+    shape === 'brush-leaf' ||
+    shape === 'bamboo-leaf' ||
+    shape === 'alpine-crystal' ||
+    shape === 'rose-petal' ||
     shape === 'leaf' ||
     shape === 'maple' ||
     shape === 'snowflake' ||
@@ -45,6 +58,33 @@ export function Glyph({
 }) {
   return (
     <Svg width={w} height={h} viewBox="0 0 24 24">
+      {shape === 'brush-leaf' && (
+        <Path
+          d="M3 22C6 9 13 3 22 1C20 12 14 19 3 22ZM2 24L8 16L10 17Z"
+          fill={color}
+        />
+      )}
+      {shape === 'bamboo-leaf' && (
+        <Path d="M2 23C6 11 11 6 23 1C17 14 9 20 2 23Z" fill={color} />
+      )}
+      {shape === 'rose-petal' && (
+        <Path
+          d="M11 23C6 20 2 13 4 7C5 2 11 1 16 3C24 5 22 12 19 17C17 20 14 23 11 23Z"
+          fill={color}
+        />
+      )}
+      {shape === 'alpine-crystal' && (
+        <G stroke={color} strokeWidth={1.7} strokeLinejoin="miter" fill="none">
+          {[0, 60, 120].map((angle) => (
+            <Path
+              key={angle}
+              rotation={angle}
+              origin="12, 12"
+              d="M12 1V23 M8 5L12 8L16 5 M8 19L12 16L16 19"
+            />
+          ))}
+        </G>
+      )}
       {shape === 'leaf' && (
         <>
           <Path d="M12 1 C19 6 20 15 12 23 C4 15 5 6 12 1 Z" fill={color} />
