@@ -152,12 +152,7 @@ export default function TodayScreen() {
       );
       throw error;
     }
-    // The message comes from what was actually recorded this week.
-    celebrate({
-      tone: 'evening',
-      origin,
-      ...eveningSummary(p.stats.data ?? []),
-    });
+    celebrate({ tone: 'evening', origin });
   }
 
   // TEMP(dev-rehearsal): a pretend start - no API call - so the morning
@@ -250,8 +245,10 @@ export default function TodayScreen() {
         ? 'Everything on today is done. Add more, or call it a day.'
         : 'Add an exercise whenever you like.';
   } else {
-    title = 'Done for today.';
-    subtitle = "There's nothing more you need to do. Rest well.";
+    // The closing note comes from what was actually recorded this week.
+    const summary = eveningSummary(p.stats.data ?? []);
+    title = summary.headline;
+    subtitle = summary.detail;
   }
 
   const header = (
