@@ -25,6 +25,7 @@ import {
   AWAKE,
   CELEBRATION_MS,
   CLOSING_MS,
+  LAYOUT_HOLD_MS,
   REFLECTION_MS,
 } from '@/components/day/dayTiming';
 import { makeDayStyles } from '@/components/day/dayStyles';
@@ -157,6 +158,8 @@ export default function PracticeScreen() {
   const [logs, setLogs] = useState<Record<string, Log[]>>({});
   const [celebrating, setCelebrating] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [holdActive, setHoldActive] = useState(false);
+  const listRef = useRef<FlatList>(null);
   const [revealKey, setRevealKey] = useState(0);
   const [stamped, setStamped] = useState(false);
   const [greeting] = useState(() => greetingFor(new Date().getHours()));
@@ -189,6 +192,20 @@ export default function PracticeScreen() {
     return () => clearTimeout(timer);
   }, [closing]);
 
+  // While the closing plays (the slider commits, the ring and checks land, the
+  // slider folds) the screen keeps its active layout, so nothing reflows under
+  // the celebration. Then it settles into the ended layout and scrolls up so
+  // the reflection arrives in view.
+  useEffect(() => {
+    if (!holdActive) return;
+    const timer = setTimeout(() => {
+      setHoldActive(false);
+      useCelebrationStore.getState().settle();
+      listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    }, LAYOUT_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [holdActive]);
+
   useEffect(
     () => () => {
       stampTimers.current.forEach(clearTimeout);
@@ -201,12 +218,10 @@ export default function PracticeScreen() {
     rows.map((item) => logsFor(item.exerciseId).length > 0);
   const completedCount = doneFlags().filter(Boolean).length;
   const firstUp = rows.find((item) => logsFor(item.exerciseId).length === 0);
+  // The layout's status: held at active while the closing plays.
+  const shown = holdActive ? 'active' : status;
   const mode: RowMode =
-    status === 'active'
-      ? 'active'
-      : status === 'completed'
-        ? 'rest'
-        : 'dormant';
+    shown === 'active' ? 'active' : shown === 'completed' ? 'rest' : 'dormant';
   const showSlider = status === 'not_started' || celebrating;
   const endReveal = useEndReveal(status === 'active');
   const showEndSlider = endReveal.revealed || closing;
@@ -256,6 +271,7 @@ export default function PracticeScreen() {
   async function endDay(origin: Origin, impact: Promise<void>) {
     endReveal.hide();
     setClosing(true);
+    if (!reducedMotion) setHoldActive(true);
     await wait(160);
     setStatus('completed');
     setStamped(true);
@@ -282,6 +298,7 @@ export default function PracticeScreen() {
 
   function startOver() {
     endReveal.hide();
+    setHoldActive(false);
     stampTimers.current.forEach(clearTimeout);
     setStatus('not_started');
     setRows(sampleRows());
@@ -318,7 +335,7 @@ export default function PracticeScreen() {
   }
 
   const { title, subtitle } = dayCopy({
-    status,
+    status: shown,
     sliderShowing: showSlider,
     count: rows.length,
     firstUpName: firstUp?.exercise.name,
@@ -396,7 +413,7 @@ export default function PracticeScreen() {
           date={today}
           title={title}
           subtitle={subtitle}
-          motif={motifFor(status, greeting)}
+          motif={motifFor(shown, greeting)}
         />
       </View>
 
@@ -413,7 +430,7 @@ export default function PracticeScreen() {
         </View>
       </Dismissable>
 
-      {status === 'completed' && (
+      {shown === 'completed' && (
         <View style={styles.section}>
           <WeekReflection
             reflection={{
@@ -428,7 +445,7 @@ export default function PracticeScreen() {
         </View>
       )}
 
-      {status === 'completed' && (
+      {shown === 'completed' && (
         <View style={styles.reopen}>
           <QuietButton
             label="Reopen today"
@@ -445,7 +462,7 @@ export default function PracticeScreen() {
         <SectionHeader
           title="Your practice"
           meta={
-            status === 'active' && rows.length > 0
+            shown === 'active' && rows.length > 0
               ? `${completedCount} of ${rows.length} done`
               : practiceMeta(rows.length)
           }
@@ -457,6 +474,7 @@ export default function PracticeScreen() {
   return (
     <View style={styles.screen}>
       <FlatList
+        ref={listRef}
         alwaysBounceVertical
         onScrollEndDrag={endReveal.onScrollEndDrag}
         data={rows}

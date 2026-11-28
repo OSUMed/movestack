@@ -28,6 +28,7 @@ import {
   AWAKE,
   CELEBRATION_MS,
   CLOSING_MS,
+  LAYOUT_HOLD_MS,
   REFLECTION_MS,
 } from '@/components/day/dayTiming';
 import { WeekReflection } from '@/components/day/WeekReflection';
@@ -65,6 +66,8 @@ export default function TodayScreen() {
   const [adding, setAdding] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [holdActive, setHoldActive] = useState(false);
+  const listRef = useRef<FlatList>(null);
   const [revealKey, setRevealKey] = useState(0);
   // The stamps belong to one closing: they show while the server's `endedAt`
   // still matches the one we just saved, so they never replay on reload.
@@ -76,6 +79,8 @@ export default function TodayScreen() {
   // with it (the morning slider writes `awaken` directly, brightening).
   const nightGesture = useSharedValue(0);
   const status = state?.status;
+  // The layout's status: held at active while the closing plays.
+  const shown = holdActive ? 'active' : status;
 
   // Follow the server's state (another device, a day reset, an app
   // restart). During a drag the slider drives `awaken` directly.
@@ -113,6 +118,20 @@ export default function TodayScreen() {
     return () => clearTimeout(timer);
   }, [closing]);
 
+  // While the closing plays (the slider commits, the ring and checks land, the
+  // slider folds) the screen keeps its active layout, so nothing reflows under
+  // the celebration. Then it settles into the ended layout and scrolls up so
+  // the reflection arrives in view.
+  useEffect(() => {
+    if (!holdActive) return;
+    const timer = setTimeout(() => {
+      setHoldActive(false);
+      useCelebrationStore.getState().settle();
+      listRef.current?.scrollToOffset({ offset: 0, animated: true });
+    }, LAYOUT_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [holdActive]);
+
   const rows = p.today.data;
   const logsByExercise = useMemo(
     () => new Map((p.stats.data ?? []).map((s) => [s.exerciseId, s.todayLogs])),
@@ -127,11 +146,7 @@ export default function TodayScreen() {
   );
   const busy = p.complete.isPending || p.undo.isPending || p.remove.isPending;
   const mode: RowMode =
-    status === 'active'
-      ? 'active'
-      : status === 'completed'
-        ? 'rest'
-        : 'dormant';
+    shown === 'active' ? 'active' : shown === 'completed' ? 'rest' : 'dormant';
   // This week, per exercise, for the closing reflection.
   const weekStats = useMemo<WeekExercise[]>(() => {
     const names = new Map(
@@ -193,11 +208,13 @@ export default function TodayScreen() {
   async function endDay(origin: Origin, impact: Promise<void>) {
     endReveal.hide();
     setClosing(true);
+    if (!reducedMotion) setHoldActive(true);
     try {
       const closed = await end.mutateAsync(state!.behavioralDate);
       setStampedEndedAt(closed.endedAt);
     } catch (error) {
       setClosing(false);
+      setHoldActive(false);
       Alert.alert(
         'Could not end your day',
         'Check your connection and try again.',
@@ -263,7 +280,7 @@ export default function TodayScreen() {
   }
 
   const { title, subtitle } = dayCopy({
-    status: state.status,
+    status: shown ?? state.status,
     sliderShowing: showSlider,
     count: rows?.length ?? 0,
     firstUpName: firstUp?.exercise.name,
@@ -280,7 +297,7 @@ export default function TodayScreen() {
         date={state.behavioralDate}
         title={title}
         subtitle={subtitle}
-        motif={motifFor(state.status, greeting)}
+        motif={motifFor(shown ?? state.status, greeting)}
         onSettings={() => router.push('/settings')}
       />
 
@@ -297,7 +314,7 @@ export default function TodayScreen() {
         </View>
       </Dismissable>
 
-      {status === 'completed' && p.stats.data && (
+      {shown === 'completed' && p.stats.data && (
         <View style={styles.section}>
           <WeekReflection
             reflection={{
@@ -312,7 +329,7 @@ export default function TodayScreen() {
         </View>
       )}
 
-      {status === 'completed' && (
+      {shown === 'completed' && (
         <View style={styles.reopen}>
           <QuietButton
             label="Reopen today"
@@ -331,7 +348,7 @@ export default function TodayScreen() {
         <SectionHeader
           title="Your practice"
           meta={
-            status === 'active' && total > 0
+            shown === 'active' && total > 0
               ? `${completedCount} of ${total} done`
               : practiceMeta(total)
           }
@@ -352,6 +369,7 @@ export default function TodayScreen() {
     <View style={styles.screen}>
       {focused && <StatusBar style={dark ? 'light' : 'dark'} />}
       <FlatList
+        ref={listRef}
         alwaysBounceVertical
         onScrollEndDrag={endReveal.onScrollEndDrag}
         data={rows ?? []}
@@ -368,7 +386,7 @@ export default function TodayScreen() {
         ListHeaderComponent={header}
         ListFooterComponent={
           <>
-            {status !== 'completed' && (
+            {shown !== 'completed' && (
               <View style={styles.reopen}>
                 <QuietButton
                   label="Add exercises"
@@ -407,7 +425,7 @@ export default function TodayScreen() {
             <View style={styles.empty}>
               <Text style={styles.emptyTitle}>Nothing scheduled for today</Text>
               <Text style={styles.emptyBody}>
-                {status === 'completed'
+                {shown === 'completed'
                   ? 'Rest is part of the process.'
                   : 'Add an exercise to start your practice.'}
               </Text>

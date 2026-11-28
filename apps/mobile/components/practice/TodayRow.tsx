@@ -1,13 +1,20 @@
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Animated, { ZoomIn, useReducedMotion } from 'react-native-reanimated';
+import Animated, {
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
 import { QuietButton } from '@/components/quiet/Button';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import type { PracticeStats, TodayItem } from '@/lib/types';
 import {
   component,
+  stroke,
   layout,
   space,
   type,
@@ -58,6 +65,7 @@ export function TodayRow({
   const reducedMotion = useReducedMotion();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const pulse = useSharedValue(0);
   const completed = todayLogs.length > 0;
   // The API returns today's logs newest first.
   const latestLogId = todayLogs[0]?.id;
@@ -69,6 +77,24 @@ export function TodayRow({
       ? `Done · ${todayLogs.length} today`
       : notes;
   const canAct = mode === 'active' && !busy;
+
+  // When the day closes, each done row's check answers the night ring with a
+  // small bump and an outward ring, at its own moment. It is a pulse on a
+  // check that was already true, so it never implies anything new was done.
+  useEffect(() => {
+    if (stampDelay === null || !completed || reducedMotion) return;
+    pulse.set(0);
+    pulse.set(withDelay(stampDelay, withTiming(1, { duration: 750 })));
+  }, [stampDelay, completed, reducedMotion, pulse]);
+  const bumpStyle = useAnimatedStyle(() => ({
+    transform: [
+      { scale: 1 + 0.18 * Math.sin(Math.PI * Math.min(1, pulse.get() * 2.2)) },
+    ],
+  }));
+  const pulseRing = useAnimatedStyle(() => ({
+    opacity: pulse.get() > 0 && pulse.get() < 1 ? 0.6 * (1 - pulse.get()) : 0,
+    transform: [{ scale: 1 + 0.9 * pulse.get() }],
+  }));
 
   function onCircle() {
     if (!canAct) return;
@@ -114,23 +140,20 @@ export function TodayRow({
         >
           <View style={styles.ring} />
           {completed && (
-            // Mounting plays the entrance, so on a closing it lands once, in
-            // step with the night ring, and never replays on reload.
-            <Animated.View
-              entering={
-                stampDelay !== null && !reducedMotion
-                  ? ZoomIn.delay(stampDelay).springify().damping(11)
-                  : undefined
-              }
-              style={styles.fill}
-            >
-              <SymbolView
-                name={{ ios: 'checkmark', android: 'check', web: 'check' }}
-                size={component.exercise.checkIcon}
-                weight="semibold"
-                tintColor={q.onAccent}
+            <>
+              <Animated.View
+                pointerEvents="none"
+                style={[styles.pulseRing, { borderColor: q.focus }, pulseRing]}
               />
-            </Animated.View>
+              <Animated.View style={[styles.fill, bumpStyle]}>
+                <SymbolView
+                  name={{ ios: 'checkmark', android: 'check', web: 'check' }}
+                  size={component.exercise.checkIcon}
+                  weight="semibold"
+                  tintColor={q.onAccent}
+                />
+              </Animated.View>
+            </>
           )}
         </Pressable>
       </View>
@@ -201,6 +224,13 @@ const makeStyles = (q: QuietPalette) => {
       borderRadius: d / 2,
       borderWidth: component.exercise.checkStroke,
       borderColor: q.secondary,
+    },
+    pulseRing: {
+      position: 'absolute',
+      width: d,
+      height: d,
+      borderRadius: d / 2,
+      borderWidth: stroke.focus,
     },
     fill: {
       width: d,

@@ -85,6 +85,16 @@ function Celebration({
     );
   }, [clock, total, onDone, tone, reduced]);
 
+  // The ripple, night ring and inward sparkles are drawn where the slider
+  // was. When the screen scrolls away from it they fade out together,
+  // leaving only the falling celebration.
+  const settled = useCelebrationStore((s) => s.settledId === event.id);
+  const anchored = useSharedValue(1);
+  useEffect(() => {
+    if (settled) anchored.set(withTiming(0, { duration: 350 }));
+  }, [settled, anchored]);
+  const anchoredStyle = useAnimatedStyle(() => ({ opacity: anchored.get() }));
+
   if (reduced) return null;
 
   const palette = paletteFor(event.style, colors, dark);
@@ -97,33 +107,51 @@ function Celebration({
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Ripple
-        clock={clock}
-        origin={event.origin}
-        color={tone === 'morning' ? colors.primary : colors.achievement}
-        length={tone === 'morning' ? 900 : 1500}
-        endScale={tone === 'morning' ? 2.6 : 2.2}
-        peak={tone === 'morning' ? 0.3 : 0.22}
-      />
-      {event.tally && (
-        <TallyRing
+      {event.pieces
+        .filter((p) => p.layer === 'celebration')
+        .map((p) => (
+          <Piece
+            key={p.id}
+            p={p}
+            clock={clock}
+            color={(p.layer === 'energy' ? energy : palette)[p.colorIndex]}
+            accent={palette[(p.colorIndex + 2) % palette.length]}
+          />
+        ))}
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, anchoredStyle]}
+      >
+        <Ripple
           clock={clock}
           origin={event.origin}
-          tally={event.tally}
-          doneColor={colors.achievement}
-          calmColor={colors.primary}
-          quietColor={colors.mutedForeground}
+          color={tone === 'morning' ? colors.primary : colors.achievement}
+          length={tone === 'morning' ? 900 : 1500}
+          endScale={tone === 'morning' ? 2.6 : 2.2}
+          peak={tone === 'morning' ? 0.3 : 0.22}
         />
-      )}
-      {event.pieces.map((p) => (
-        <Piece
-          key={p.id}
-          p={p}
-          clock={clock}
-          color={(p.layer === 'energy' ? energy : palette)[p.colorIndex]}
-          accent={palette[(p.colorIndex + 2) % palette.length]}
-        />
-      ))}
+        {event.tally && (
+          <TallyRing
+            clock={clock}
+            origin={event.origin}
+            tally={event.tally}
+            doneColor={colors.achievement}
+            calmColor={colors.primary}
+            quietColor={colors.mutedForeground}
+          />
+        )}
+        {event.pieces
+          .filter((p) => p.layer === 'energy')
+          .map((p) => (
+            <Piece
+              key={p.id}
+              p={p}
+              clock={clock}
+              color={(p.layer === 'energy' ? energy : palette)[p.colorIndex]}
+              accent={palette[(p.colorIndex + 2) % palette.length]}
+            />
+          ))}
+      </Animated.View>
     </View>
   );
 }

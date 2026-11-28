@@ -28,11 +28,11 @@ const BAR = 8;
 
 /** Offsets, in ms after the reflection appears: each beat waits for the
  * one before it, so the eye is led from the week, to today, to the total. */
-const DOTS_AT = 150;
-const DOT_STEP = 70;
-const TODAY_AT = 650;
-const BAR_AT = 1150;
-const INSIGHT_AT = 1900;
+const DOTS_AT = 100;
+const DOT_STEP = 50;
+const TODAY_AT = 450;
+const BAR_AT = 800;
+const INSIGHT_AT = 1350;
 
 export interface Reflection {
   days: WeekDay[];

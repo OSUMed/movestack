@@ -25,6 +25,10 @@ export interface CelebrationEvent {
 
 interface CelebrationState {
   event: CelebrationEvent | null;
+  /** The event whose slider-anchored parts (ripple, ring, inward sparkles)
+   * have been told to fade, because the screen has moved on from the
+   * slider. The falling celebration is unaffected. */
+  settledId: number | null;
   celebrate: (input: {
     tone: Tone;
     origin: Origin;
@@ -35,6 +39,7 @@ interface CelebrationState {
     tally?: boolean[];
   }) => void;
   clear: (id: number) => void;
+  settle: () => void;
 }
 
 let counter = 0;
@@ -45,6 +50,7 @@ let counter = 0;
  * a little different without randomness during render. */
 export const useCelebrationStore = create<CelebrationState>((set) => ({
   event: null,
+  settledId: null,
   celebrate: ({ tone, origin, style, tally }) => {
     const { width, height } = Dimensions.get('window');
     const { celebrationStyle, themeId } = useThemeStore.getState();
@@ -64,4 +70,5 @@ export const useCelebrationStore = create<CelebrationState>((set) => ({
     });
   },
   clear: (id) => set((s) => (s.event?.id === id ? { event: null } : s)),
+  settle: () => set((s) => ({ settledId: s.event?.id ?? null })),
 }));

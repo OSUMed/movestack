@@ -12,6 +12,12 @@ export const CELEBRATION_MS = 1500;
 /** The night slider lingers through its slower celebration before the
  * completed-day state takes over. */
 export const CLOSING_MS = 2800;
-/** After the night slider commits, the tally ring and card stamps play first;
- * the week reflection waits for them, then arrives as the quiet payoff. */
-export const REFLECTION_MS = 2000;
+/** The slider folds away over this long once the closing note is due. */
+export const FOLD_MS = 520;
+/** How long the active layout is held after the night slider commits: the
+ * tally ring, check pulses and the slider's fold all play before the screen
+ * settles into the ended layout. */
+export const LAYOUT_HOLD_MS = CLOSING_MS + FOLD_MS;
+/** After the ended layout appears (and the list has scrolled up), the week
+ * reflection waits this long, then plays. */
+export const REFLECTION_MS = 700;
