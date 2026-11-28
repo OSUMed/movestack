@@ -1,77 +1,140 @@
 import { create } from 'zustand';
+import * as t from '@/lib/timer';
 
-interface ExerciseProgress {
-  /** Time spent on it this session, committed when moving away from it. */
-  elapsedMs: number;
-  completed: boolean;
-  skipped: boolean;
+export interface ExerciseTimer {
+  state: t.TimerState;
+  mode: t.TimerMode;
+  durationMs: number;
 }
 
+export const DEFAULT_COUNTDOWN_MS = 2 * 60_000;
+export const defaultTimer = (): ExerciseTimer => ({
+  state: t.idleTimer(),
+  mode: 'countdown',
+  durationMs: DEFAULT_COUNTDOWN_MS,
+});
+
 /**
- * A focus session in progress: a snapshot of the basket's order, where you
- * are in it, and how each exercise went. The same model as the web's
- * focusStore session; kept in memory for the session itself.
+ * A focus session in progress. The queue itself is the Focus basket (so
+ * reordering persists through the basket's own storage); this store holds
+ * which exercise is active - by id, never by position - which ones are
+ * done, and each exercise's own timer, so switching away pauses it and
+ * coming back resumes exactly where it was. Only one timer runs at a time.
  */
 interface FocusSessionState {
   active: boolean;
-  ids: string[];
-  index: number;
-  progress: Record<string, ExerciseProgress>;
-  begin: (ids: string[]) => void;
+  activeId: string | null;
+  completed: Record<string, boolean>;
+  timers: Record<string, ExerciseTimer>;
+  /** Increments once per countdown that runs out, to trigger feedback. */
+  finishes: number;
+  begin: (firstId: string | null) => void;
   end: () => void;
-  goTo: (index: number) => void;
+  /** Make another exercise active, pausing whatever was running. */
+  select: (id: string, now: number) => void;
   markCompleted: (id: string) => void;
-  markSkipped: (id: string) => void;
-  addElapsed: (id: string, ms: number) => void;
+  start: (id: string, now: number) => void;
+  pause: (id: string, now: number) => void;
+  /** Pause any running timer (opening reference material). */
+  pauseAll: (now: number) => void;
+  reset: (id: string) => void;
+  setMode: (id: string, mode: t.TimerMode) => void;
+  /** Countdown +/-: a minute more or less, never below one minute. */
+  adjust: (id: string, deltaMs: number, now: number) => void;
+  /** Called while running: finish a countdown that has run out, once. */
+  settle: (id: string, now: number) => void;
 }
 
-const empty = (): ExerciseProgress => ({
-  elapsedMs: 0,
-  completed: false,
-  skipped: false,
-});
+const timerOf = (s: FocusSessionState, id: string) =>
+  s.timers[id] ?? defaultTimer();
+
+function pauseRunning(timers: Record<string, ExerciseTimer>, now: number) {
+  const next: Record<string, ExerciseTimer> = {};
+  for (const [id, timer] of Object.entries(timers)) {
+    next[id] =
+      timer.state.status === 'running'
+        ? { ...timer, state: t.pause(timer.state, now) }
+        : timer;
+  }
+  return next;
+}
 
 export const useFocusSessionStore = create<FocusSessionState>((set) => ({
   active: false,
-  ids: [],
-  index: 0,
-  progress: {},
-  begin: (ids) =>
-    set({
-      active: true,
-      ids: [...ids],
-      index: 0,
-      progress: Object.fromEntries(ids.map((id) => [id, empty()])),
-    }),
-  end: () => set({ active: false, ids: [], index: 0, progress: {} }),
-  goTo: (index) =>
-    set((s) => ({ index: Math.max(0, Math.min(index, s.ids.length - 1)) })),
+  activeId: null,
+  completed: {},
+  timers: {},
+  finishes: 0,
+  begin: (firstId) =>
+    set({ active: true, activeId: firstId, completed: {}, timers: {} }),
+  end: () => set({ active: false, activeId: null, completed: {}, timers: {} }),
+  select: (id, now) =>
+    set((s) =>
+      s.activeId === id
+        ? s
+        : { activeId: id, timers: pauseRunning(s.timers, now) },
+    ),
   markCompleted: (id) =>
-    set((s) => ({
-      progress: {
-        ...s.progress,
-        [id]: {
-          ...(s.progress[id] ?? empty()),
-          completed: true,
-          skipped: false,
+    set((s) => ({ completed: { ...s.completed, [id]: true } })),
+  start: (id, now) =>
+    set((s) => {
+      const timers = pauseRunning(s.timers, now);
+      const timer = timerOf({ ...s, timers }, id);
+      return {
+        timers: {
+          ...timers,
+          [id]: { ...timer, state: t.start(timer.state, now) },
         },
-      },
-    })),
-  markSkipped: (id) =>
-    set((s) => ({
-      progress: {
-        ...s.progress,
-        [id]: { ...(s.progress[id] ?? empty()), skipped: true },
-      },
-    })),
-  addElapsed: (id, ms) =>
-    set((s) => ({
-      progress: {
-        ...s.progress,
-        [id]: {
-          ...(s.progress[id] ?? empty()),
-          elapsedMs: (s.progress[id]?.elapsedMs ?? 0) + ms,
+      };
+    }),
+  pause: (id, now) =>
+    set((s) => {
+      const timer = timerOf(s, id);
+      return {
+        timers: {
+          ...s.timers,
+          [id]: { ...timer, state: t.pause(timer.state, now) },
         },
+      };
+    }),
+  pauseAll: (now) => set((s) => ({ timers: pauseRunning(s.timers, now) })),
+  reset: (id) =>
+    set((s) => ({
+      timers: {
+        ...s.timers,
+        [id]: { ...timerOf(s, id), state: t.idleTimer() },
       },
     })),
+  setMode: (id, mode) =>
+    set((s) => ({
+      timers: {
+        ...s.timers,
+        [id]: { ...timerOf(s, id), mode, state: t.idleTimer() },
+      },
+    })),
+  adjust: (id, deltaMs, now) =>
+    set((s) => {
+      const timer = timerOf(s, id);
+      const elapsed = t.elapsedMs(timer.state, now);
+      const durationMs = Math.max(
+        60_000,
+        Math.min(60 * 60_000, timer.durationMs + deltaMs),
+      );
+      // A finished countdown given more time waits, paused, to be resumed.
+      const state: t.TimerState =
+        timer.state.status === 'completed' && durationMs > elapsed
+          ? { status: 'paused', baseMs: elapsed, startedAt: null }
+          : timer.state;
+      return { timers: { ...s.timers, [id]: { ...timer, durationMs, state } } };
+    }),
+  settle: (id, now) =>
+    set((s) => {
+      const timer = timerOf(s, id);
+      const state = t.settle(timer.state, now, timer.mode, timer.durationMs);
+      if (state === timer.state) return s;
+      return {
+        timers: { ...s.timers, [id]: { ...timer, state } },
+        finishes: s.finishes + 1,
+      };
+    }),
 }));

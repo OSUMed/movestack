@@ -97,7 +97,7 @@ export default function FocusScreen() {
           <View style={styles.start}>
             <QuietButton
               label={`Start focus with ${count} ${count === 1 ? 'exercise' : 'exercises'}`}
-              onPress={() => begin(items.map((e) => e.id))}
+              onPress={() => begin(items[0]?.id ?? null)}
             />
           </View>
         )}
