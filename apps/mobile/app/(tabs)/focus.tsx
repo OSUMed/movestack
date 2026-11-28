@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FocusSession } from '@/components/focus/FocusSession';
 import { QuietButton } from '@/components/quiet/Button';
 import { MenuButton } from '@/components/quiet/MenuButton';
 import { SwipeRow, closeOpenRow } from '@/components/quiet/SwipeRow';
@@ -18,6 +19,7 @@ import { useFocusBasket } from '@/hooks/useFocusBasket';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { showActions } from '@/lib/actions';
 import { haptics } from '@/lib/haptics';
+import { useFocusSessionStore } from '@/stores/focusSessionStore';
 import { useLibraryStore } from '@/stores/libraryStore';
 import {
   layout,
@@ -42,6 +44,8 @@ export default function FocusScreen() {
   const { data, isPending } = useExercises(undefined, 'all');
   const setLibrary = useLibraryStore((s) => s.set);
   const [reordering, setReordering] = useState(false);
+  const sessionActive = useFocusSessionStore((s) => s.active);
+  const begin = useFocusSessionStore((s) => s.begin);
 
   const byId = useMemo(
     () => new Map((data ?? []).map((e) => [e.id, e])),
@@ -58,6 +62,8 @@ export default function FocusScreen() {
   }, [data, prune]);
 
   const count = items.length;
+
+  if (sessionActive) return <FocusSession />;
 
   return (
     <View style={styles.screen}>
@@ -87,6 +93,14 @@ export default function FocusScreen() {
             ? 'Set aside the exercises for a focused practice.'
             : `${count} ${count === 1 ? 'exercise' : 'exercises'}, in the order you'll do them.`}
         </Text>
+        {count > 0 && !reordering && (
+          <View style={styles.start}>
+            <QuietButton
+              label={`Start focus with ${count} ${count === 1 ? 'exercise' : 'exercises'}`}
+              onPress={() => begin(items.map((e) => e.id))}
+            />
+          </View>
+        )}
       </View>
 
       {isPending && focus.ids.length > 0 ? (
@@ -272,6 +286,7 @@ const makeStyles = (q: QuietPalette) =>
     },
     subtitle: { ...type('body'), color: q.secondary },
     loading: { marginTop: space[8] },
+    start: { marginTop: space[3] },
     divider: { height: stroke.divider, backgroundColor: q.divider },
     row: {
       flexDirection: 'row',
