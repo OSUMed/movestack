@@ -152,6 +152,26 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="focus-instructions"
+                options={{
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: [0.65, 0.95],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 24,
+                  headerShown: false,
+                }}
+              />
+              <Stack.Screen
+                name="focus-video"
+                options={{
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: [0.65, 0.95],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 24,
+                  headerShown: false,
+                }}
+              />
+              <Stack.Screen
                 name="menu"
                 options={{ presentation: 'modal', headerShown: false }}
               />

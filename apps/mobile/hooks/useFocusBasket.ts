@@ -53,6 +53,15 @@ export function useFocusBasket() {
     move: (id: string, direction: -1 | 1) =>
       write(basket.move(read(), id, direction)),
     clear,
+    /** The new order after a drag (same ids, rearranged). */
+    setOrder: (next: string[]) => {
+      const current = read();
+      if (
+        next.length === current.length &&
+        next.every((id) => current.includes(id))
+      )
+        write(next);
+    },
     /** Quietly drops one id (its exercise was deleted). */
     forget: (id: string) => write(read().filter((x) => x !== id)),
     /** Drops ids whose exercises no longer exist. */
