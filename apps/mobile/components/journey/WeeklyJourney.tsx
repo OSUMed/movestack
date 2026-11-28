@@ -15,7 +15,6 @@ import Animated, {
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
-import { useTheme } from '@/hooks/useTheme';
 import { haptics } from '@/lib/haptics';
 import {
   PATH_D,
@@ -28,7 +27,7 @@ import {
 } from '@/lib/journeyGeometry';
 import { arrivalBurst, energyField } from '@/lib/journeyParticles';
 import { space, type, type QuietPalette } from '@/theme/quietJoy';
-import { Destination, Sparkle, destinationFor } from './destinations';
+import { Destination, Sparkle } from './destinations';
 import { Spark } from './Spark';
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -88,7 +87,6 @@ export function WeeklyJourney({
 }: WeeklyJourneyProps) {
   const styles = useQuietStyles(makeStyles);
   const { q } = useQuiet();
-  const { theme } = useTheme();
   const reduced = useReducedMotion();
   const [width, setWidth] = useState(0);
   const scale = width / VIEWBOX.width;
@@ -321,11 +319,7 @@ export function WeeklyJourney({
                 destStyle,
               ]}
             >
-              <Destination
-                kind={destinationFor(theme.id)}
-                size={DEST_SIZE * scale}
-                q={q}
-              />
+              <Destination size={DEST_SIZE * scale} q={q} />
             </Animated.View>
             <Animated.View
               pointerEvents="none"

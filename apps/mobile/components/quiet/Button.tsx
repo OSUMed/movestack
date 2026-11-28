@@ -50,7 +50,7 @@ export function QuietButton({
         variant === 'primary' && styles.primary,
         variant === 'secondary' && styles.secondary,
         variant === 'text' && styles.text,
-        disabled && styles.disabled,
+        disabled && variant !== 'text' && styles.disabled,
         pressed && !reduced && { transform: [{ scale: motion.pressScale }] },
       ]}
     >

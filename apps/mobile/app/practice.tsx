@@ -86,6 +86,17 @@ const localDate = () => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
+/** The sample exercises a scenario has done today, as practice logs. */
+function scenarioLogs(id: string): Record<string, Log[]> {
+  const at = new Date().toISOString();
+  return Object.fromEntries(
+    scenarioById(id).done.map((i) => [
+      `practice-exercise-${i}`,
+      [{ id: `practice-log-${i}`, performedAt: at }],
+    ]),
+  );
+}
+
 function sampleRows(): TodayItem[] {
   return SAMPLES.map((sample, index) => {
     const exercise: Exercise = {
@@ -140,6 +151,8 @@ export default function PracticeScreen() {
   // Under the translucent header the list rests at minus the inset, so "back
   // to the top" is that, not zero.
   const insetTop = useRef(0);
+  // Bumped to replay the journey in place when the stepper moves.
+  const [journeyKey, setJourneyKey] = useState(0);
   const [revealKey, setRevealKey] = useState(0);
   const [stamped, setStamped] = useState(false);
   const [greeting] = useState(() => greetingFor(new Date().getHours()));
@@ -298,22 +311,47 @@ export default function PracticeScreen() {
     setTab(next);
     setScenario(id);
     if (next === 'evening') {
-      const fresh = sampleRows();
-      const at = new Date().toISOString();
       setStatus('active');
       setRevealKey(1);
-      setLogs(
-        Object.fromEntries(
-          scenarioById(id)
-            .done.map((i) => fresh[i])
-            .map((item, i) => [
-              item.exerciseId,
-              [{ id: `practice-log-${i}`, performedAt: at }],
-            ]),
-        ),
-      );
+      setLogs(scenarioLogs(id));
     }
   }
+
+  // The stepper sits by the journey: once the day has ended it changes the
+  // week in place and replays the journey; before that it sets up the evening.
+  function setDone(n: number) {
+    const id = `custom:${n}`;
+    if (status === 'completed') {
+      setScenario(id);
+      setLogs(scenarioLogs(id));
+      setStamped(true);
+      setJourneyKey((k) => k + 1);
+    } else {
+      pick('evening', id);
+    }
+  }
+
+  const stepper = (
+    <View style={practiceStyles.stepper}>
+      <Text style={practiceStyles.stepperLabel}>
+        Done this week: {doneAfter(week)} of {SAMPLE_TOTAL}
+      </Text>
+      <View style={practiceStyles.stepperButtons}>
+        <QuietButton
+          label="Fewer"
+          variant="text"
+          disabled={doneAfter(week) <= 0}
+          onPress={() => setDone(doneAfter(week) - 1)}
+        />
+        <QuietButton
+          label="More"
+          variant="text"
+          disabled={doneAfter(week) >= SAMPLE_TOTAL}
+          onPress={() => setDone(doneAfter(week) + 1)}
+        />
+      </View>
+    </View>
+  );
 
   const { title, subtitle } = dayCopy({
     status: shown,
@@ -389,27 +427,7 @@ export default function PracticeScreen() {
         </ScrollView>
       )}
 
-      {tab === 'evening' && (
-        <View style={practiceStyles.stepper}>
-          <Text style={practiceStyles.stepperLabel}>
-            Done this week: {doneAfter(week)} of {SAMPLE_TOTAL}
-          </Text>
-          <View style={practiceStyles.stepperButtons}>
-            <QuietButton
-              label="Fewer"
-              variant="text"
-              disabled={doneAfter(week) <= 0}
-              onPress={() => pick('evening', `custom:${doneAfter(week) - 1}`)}
-            />
-            <QuietButton
-              label="More"
-              variant="text"
-              disabled={doneAfter(week) >= SAMPLE_TOTAL}
-              onPress={() => pick('evening', `custom:${doneAfter(week) + 1}`)}
-            />
-          </View>
-        </View>
-      )}
+      {tab === 'evening' && shown !== 'completed' && stepper}
 
       <View style={practiceStyles.heading}>
         <DayHeader
@@ -436,14 +454,16 @@ export default function PracticeScreen() {
       {shown === 'completed' && (
         <View style={styles.section}>
           <WeeklyJourney
+            key={journeyKey}
             total={goal?.total ?? 0}
             progress={goal?.after ?? 0}
             previous={goal?.before ?? 0}
             insight={summary.insight}
             milestone={summary.milestone}
             animate={stamped}
-            delay={REFLECTION_MS}
+            delay={journeyKey > 0 ? 150 : REFLECTION_MS}
           />
+          {tab === 'evening' && stepper}
         </View>
       )}
 
