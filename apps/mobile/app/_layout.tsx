@@ -125,7 +125,17 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen
                 name="settings"
-                options={{ presentation: 'modal', title: 'Settings' }}
+                options={{
+                  title: 'Settings',
+                  headerBackButtonDisplayMode: 'minimal',
+                }}
+              />
+              <Stack.Screen
+                name="practice"
+                options={{
+                  title: 'Practice',
+                  headerBackButtonDisplayMode: 'minimal',
+                }}
               />
               <Stack.Screen
                 name="exercises/[id]"

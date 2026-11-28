@@ -12,33 +12,63 @@ import {
 } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
+  Easing,
   Extrapolation,
   interpolate,
+  interpolateColor,
+  useAnimatedProps,
   useAnimatedStyle,
+  useDerivedValue,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withRepeat,
+  withSequence,
   withSpring,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useTheme, useThemedStyles } from '@/hooks/useTheme';
 import { haptics } from '@/lib/haptics';
+import { mix } from '@/theme/color';
 import type { ThemeTokens } from '@/theme/tokens';
-import type { Origin, Tone } from './celebrationMath';
+import { clamp01, type Origin, type Tone } from './celebrationMath';
+import {
+  CHECK_DELAY_MS,
+  CHECK_DRAW_MS,
+  CHECK_LENGTH,
+  CHECK_PATH,
+  CHECK_SPRING,
+  COMMIT_AT,
+  DRIFT_DECAY_MS,
+  DRIFT_HOLD_MS,
+  FLICK_AT,
+  FLICK_VELOCITY,
+  HANDLE,
+  ICON_OUT_MS,
+  IMPACT_DELAY_MS,
+  IMPACT_SPRING,
+  IMPACT_SQUASH_MS,
+  PAD,
+  PRESS_IN,
+  PRESS_OUT,
+  QUICK,
+  RETURN,
+  SNAP,
+  STRETCH_SPRING,
+  TENSION_SPRING,
+  fillWidth,
+  stretchTarget,
+  tensionTarget,
+  thumbShape,
+} from './sliderMotion';
 
-const HANDLE = 56;
-const PAD = 4;
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+
 const CUES_WIDTH = 24;
 const CUES_GAP = 6;
-// Release past this fraction (or flick past the halfway-ish mark) to commit.
-const COMMIT_AT = 0.72;
-const FLICK_AT = 0.35;
-const FLICK_VELOCITY = 900;
-const SNAP = { damping: 18, stiffness: 260, mass: 0.9 };
-const RETURN = { damping: 20, stiffness: 220 };
-const QUICK = { duration: 160 };
 
 const ICONS: Record<Tone, SymbolViewProps['name']> = {
   morning: { ios: 'sunrise.fill', android: 'wb_twilight', web: 'wb_twilight' },
@@ -48,7 +78,7 @@ const ICONS: Record<Tone, SymbolViewProps['name']> = {
 interface DaySliderProps {
   tone: Tone;
   label: string;
-  /** Shown with a check while saving and after success. */
+  /** Read aloud and shown once the slide has been committed. */
   doneLabel: string;
   /** Plain button text for people who can't or prefer not to swipe. */
   fallbackLabel: string;
@@ -56,15 +86,21 @@ interface DaySliderProps {
    * drag as it happens (and reverse if it's abandoned). */
   progress: SharedValue<number>;
   /** Persists the transition and plays the celebration from `origin`. If it
-   * rejects, the slider springs back. */
-  onComplete: (origin: Origin) => Promise<unknown>;
+   * rejects, the slider springs back. `impact` resolves when the thumb has
+   * hit the end of the track: wait for it before celebrating, so the
+   * confetti reads as the slider's release and never lands before it. */
+  onComplete: (origin: Origin, impact: Promise<void>) => Promise<unknown>;
 }
 
 /**
- * The swipe-to-start / swipe-to-end control. The drag runs entirely on the
- * UI thread; JS is only reached for haptics and the save. Morning and
- * evening share every mechanic and differ only in color, icon, and the
- * completion haptic.
+ * The swipe-to-start / swipe-to-end control, built to feel like a small
+ * physical object. The drag runs entirely on the UI thread and the thumb
+ * follows the finger exactly; everything else is spring-driven deformation
+ * layered on top: it compresses when pressed, stretches with the finger's
+ * speed (keeping its volume), coils in the last stretch of travel, and
+ * squashes and rebounds at the end. All the tunable numbers live in
+ * sliderMotion.ts. Morning and evening share every mechanic and differ only
+ * in color, icon, and the completion haptic.
  */
 export function DaySlider({
   tone,
@@ -77,15 +113,24 @@ export function DaySlider({
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
   const reducedMotion = useReducedMotion();
+  const motion = reducedMotion ? 0 : 1;
   const [phase, setPhase] = useState<'idle' | 'saving' | 'done'>('idle');
   const [screenReader, setScreenReader] = useState(false);
   const trackRef = useRef<HostInstance>(null);
 
+  // Position: the finger, exactly.
   const x = useSharedValue(0);
   const maxX = useSharedValue(0);
-  const pressed = useSharedValue(0);
   const lastTick = useSharedValue(0);
   const velocity = useSharedValue(0);
+  // Deformation inputs: each springs independently of position.
+  const press = useSharedValue(0);
+  const drift = useSharedValue(0);
+  const impact = useSharedValue(0);
+  // Completion: the icon turns away while the check draws itself in.
+  const iconOut = useSharedValue(0);
+  const checkDraw = useSharedValue(0);
+  const checkPop = useSharedValue(0);
   const shimmer = useSharedValue(0);
 
   useEffect(() => {
@@ -106,11 +151,67 @@ export function DaySlider({
   }, [reducedMotion, shimmer]);
 
   const fill = tone === 'morning' ? colors.primary : colors.focus.bgFrom;
+  // The fill gains richness as the gesture advances: pale at the start,
+  // fully the theme's color at the end.
+  const softFill = mix(fill, colors.muted, 60);
+  const iconTint = tone === 'morning' ? colors.foreground : fill;
+
+  // How far along the track, 0-1, read straight from the thumb.
+  const ratio = useDerivedValue(() => {
+    const max = maxX.get();
+    return max > 0 ? clamp01(x.get() / max) : 0;
+  });
+  // Sprung deformation: these lag the finger a touch, which is the point.
+  const stretch = useDerivedValue(() =>
+    withSpring(stretchTarget(drift.get()), STRETCH_SPRING),
+  );
+  const tension = useDerivedValue(() =>
+    withSpring(tensionTarget(ratio.get()), TENSION_SPRING),
+  );
+  const shape = useDerivedValue(() =>
+    thumbShape(
+      {
+        stretch: stretch.get(),
+        tension: tension.get(),
+        impact: impact.get(),
+        press: press.get(),
+      },
+      motion,
+    ),
+  );
 
   function settleBack() {
     x.set(reducedMotion ? withTiming(0, QUICK) : withSpring(0, RETURN));
     progress.set(reducedMotion ? withTiming(0, QUICK) : withSpring(0, RETURN));
     lastTick.set(0);
+  }
+
+  // The arrow-to-check moment. The icon turns away as the check draws itself
+  // in, then pops and settles.
+  function playDone() {
+    if (reducedMotion) {
+      iconOut.set(1);
+      checkDraw.set(1);
+      checkPop.set(1);
+      return;
+    }
+    iconOut.set(withTiming(1, { duration: ICON_OUT_MS }));
+    checkDraw.set(
+      withDelay(
+        CHECK_DELAY_MS,
+        withTiming(1, {
+          duration: CHECK_DRAW_MS,
+          easing: Easing.out(Easing.cubic),
+        }),
+      ),
+    );
+    checkPop.set(withDelay(CHECK_DELAY_MS, withSpring(1, CHECK_SPRING)));
+  }
+
+  function undoDone() {
+    iconOut.set(withTiming(0, { duration: 160 }));
+    checkDraw.set(withTiming(0, { duration: 160 }));
+    checkPop.set(withTiming(0, { duration: 160 }));
   }
 
   // Where the handle lands, in window coordinates: the celebration bursts
@@ -134,12 +235,19 @@ export function DaySlider({
     // fires later, with the visuals, once the save has succeeded.
     (tone === 'morning' ? haptics.snap : haptics.softSnap)();
     setPhase('saving');
+    playDone();
+    // Resolves once the thumb has hit the end of the track, so the
+    // celebration follows the slider's release instead of racing it.
+    const impactReady = new Promise<void>((resolve) =>
+      setTimeout(resolve, motion ? IMPACT_DELAY_MS + IMPACT_SQUASH_MS : 0),
+    );
     try {
-      await onComplete(await measureOrigin());
+      await onComplete(await measureOrigin(), impactReady);
       setPhase('done');
     } catch {
       haptics.error();
       setPhase('idle');
+      undoDone();
       settleBack();
     }
   }
@@ -149,6 +257,17 @@ export function DaySlider({
     const max = maxX.get();
     x.set(reducedMotion ? withTiming(max, QUICK) : withSpring(max, SNAP));
     progress.set(reducedMotion ? withTiming(1, QUICK) : withSpring(1, SNAP));
+    if (motion) {
+      impact.set(
+        withDelay(
+          IMPACT_DELAY_MS,
+          withSequence(
+            withTiming(1, { duration: IMPACT_SQUASH_MS }),
+            withSpring(0, IMPACT_SPRING),
+          ),
+        ),
+      );
+    }
     void commit();
   }
 
@@ -158,7 +277,8 @@ export function DaySlider({
     failOffsetY: [-16, 16],
     onBegin: () => {
       'worklet';
-      pressed.set(withSpring(1, SNAP));
+      // Pressing in: an immediate, springy compression.
+      press.set(withSpring(1, PRESS_IN));
       scheduleOnRN(haptics.engage);
     },
     onUpdate: (event) => {
@@ -171,15 +291,27 @@ export function DaySlider({
       else if (next > max) next = max + (next - max) * 0.2;
       x.set(next);
       velocity.set(event.velocityX);
-      const p = Math.min(1, Math.max(0, next / max));
+      // The deformation reads the finger's speed, then lets it fall away
+      // shortly after the finger stops, which springs the thumb back.
+      drift.set(
+        withSequence(
+          withTiming(event.velocityX, { duration: 0 }),
+          withDelay(DRIFT_HOLD_MS, withTiming(0, { duration: DRIFT_DECAY_MS })),
+        ),
+      );
+      const p = clamp01(next / max);
       progress.set(p);
-      const step = p >= 0.66 ? 2 : p >= 0.33 ? 1 : 0;
+      // A tick a third of the way, and another as the commit point is
+      // passed: that second one says "armed".
+      const step = p >= COMMIT_AT ? 2 : p >= 0.33 ? 1 : 0;
       if (step > lastTick.get()) scheduleOnRN(haptics.tick);
       lastTick.set(step);
     },
     onFinalize: () => {
       'worklet';
-      pressed.set(withSpring(0, SNAP));
+      // Letting go: the thumb restores with a bouncy overshoot.
+      press.set(withSpring(0, PRESS_OUT));
+      drift.set(withTiming(0, { duration: DRIFT_DECAY_MS }));
       const max = maxX.get();
       const p = max > 0 ? x.get() / max : 0;
       const flicked = p > FLICK_AT && velocity.get() > FLICK_VELOCITY;
@@ -187,8 +319,21 @@ export function DaySlider({
       if (p > COMMIT_AT || flicked) {
         x.set(withSpring(max, SNAP));
         progress.set(withSpring(1, SNAP));
+        if (motion) {
+          // Squash against the end of the track, then rebound and settle.
+          impact.set(
+            withDelay(
+              IMPACT_DELAY_MS,
+              withSequence(
+                withTiming(1, { duration: IMPACT_SQUASH_MS }),
+                withSpring(0, IMPACT_SPRING),
+              ),
+            ),
+          );
+        }
         scheduleOnRN(commit);
       } else {
+        // Abandoned: spring home. No success, no state change.
         x.set(withSpring(0, RETURN));
         progress.set(withSpring(0, RETURN));
         lastTick.set(0);
@@ -200,15 +345,43 @@ export function DaySlider({
     maxX.set(event.nativeEvent.layout.width - HANDLE - PAD * 2);
   }
 
+  const handleStyle = useAnimatedStyle(() => {
+    const { scaleX, scaleY, offset } = shape.get();
+    return {
+      transform: [{ translateX: x.get() + offset }, { scaleX }, { scaleY }],
+    };
+  });
+  // The fill ends exactly at the thumb's leading edge, deformation included,
+  // so the two move as one object.
   const fillStyle = useAnimatedStyle(() => ({
-    width: Math.max(0, x.value) + HANDLE + PAD * 2,
-    opacity: interpolate(progress.value, [0, 1], [0.35, 1]),
-  }));
-  const handleStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.value }, { scale: 1 + pressed.value * 0.06 }],
+    width: fillWidth(x.get(), shape.get()),
+    backgroundColor: interpolateColor(ratio.get(), [0, 1], [softFill, fill]),
   }));
   const labelStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.value, [0, 0.6], [1, 0], Extrapolation.CLAMP),
+    opacity: interpolate(ratio.get(), [0, 0.6], [1, 0], Extrapolation.CLAMP),
+  }));
+  const iconStyle = useAnimatedStyle(() => {
+    const out = clamp01(iconOut.get() * 3);
+    return {
+      opacity: 1 - out,
+      transform: [
+        { rotate: `${iconOut.get() * -70}deg` },
+        { scale: 1 - 0.5 * out },
+      ],
+    };
+  });
+  const checkStyle = useAnimatedStyle(() => {
+    const pop = checkPop.get();
+    return {
+      opacity: clamp01(checkDraw.get() * 4),
+      transform: [
+        { rotate: `${(1 - pop) * -14}deg` },
+        { scale: 0.5 + 0.5 * pop },
+      ],
+    };
+  });
+  const checkProps = useAnimatedProps(() => ({
+    strokeDashoffset: CHECK_LENGTH * (1 - checkDraw.get()),
   }));
 
   const busy = phase !== 'idle';
@@ -230,9 +403,7 @@ export function DaySlider({
             if (e.nativeEvent.actionName === 'activate') commitWithoutGesture();
           }}
         >
-          <Animated.View
-            style={[styles.fill, { backgroundColor: fill }, fillStyle]}
-          />
+          <Animated.View style={[styles.fill, fillStyle]} />
           {busy ? (
             <Text
               style={[
@@ -252,16 +423,31 @@ export function DaySlider({
             </Animated.View>
           )}
           <Animated.View style={[styles.handle, handleStyle]}>
-            <SymbolView
-              name={
-                busy
-                  ? { ios: 'checkmark', android: 'check', web: 'check' }
-                  : ICONS[tone]
-              }
-              size={22}
-              weight="semibold"
-              tintColor={tone === 'morning' ? colors.foreground : fill}
-            />
+            <Animated.View style={iconStyle}>
+              <SymbolView
+                name={ICONS[tone]}
+                size={22}
+                weight="semibold"
+                tintColor={iconTint}
+              />
+            </Animated.View>
+            <Animated.View
+              pointerEvents="none"
+              style={[styles.checkWrap, checkStyle]}
+            >
+              <Svg width={24} height={24} viewBox="0 0 24 24">
+                <AnimatedPath
+                  d={CHECK_PATH}
+                  stroke={iconTint}
+                  strokeWidth={2.6}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  fill="none"
+                  strokeDasharray={[CHECK_LENGTH, CHECK_LENGTH]}
+                  animatedProps={checkProps}
+                />
+              </Svg>
+            </Animated.View>
           </Animated.View>
         </View>
       </GestureDetector>
@@ -376,6 +562,15 @@ const makeStyles = (c: ThemeTokens) =>
       shadowRadius: 8,
       shadowOffset: { width: 0, height: 3 },
       elevation: 4,
+    },
+    checkWrap: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: 0,
+      bottom: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
     fallback: {
       alignSelf: 'center',
