@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
 import { CelebrationHost } from '@/components/day/Celebration';
 import { UndoToastHost } from '@/components/quiet/UndoToast';
+import { useQuiet } from '@/hooks/useQuiet';
 import { useTheme } from '@/hooks/useTheme';
 import { supabase } from '@/lib/supabaseClient';
 import { useAuthStore } from '@/stores/authStore';
@@ -50,6 +51,10 @@ export default function RootLayout() {
   const setSession = useAuthStore((s) => s.setSession);
   const setLoading = useAuthStore((s) => s.setLoading);
   const { colors, dark } = useTheme();
+  // iOS takes the status bar style from each native screen
+  // (UIViewControllerBasedStatusBarAppearance), and every screen sits on the
+  // Quiet Joy canvas, so the canvas decides: light text on dark palettes.
+  const { dark: canvasDark } = useQuiet();
   // Lora and Inter ship inside the app; wait for them so no screen flashes
   // in a system font first. A load error falls through to system fonts
   // rather than blocking the app.
@@ -126,8 +131,10 @@ export default function RootLayout() {
       <QueryClientProvider client={queryClient}>
         <ThemeProvider value={navigationTheme}>
           {/* Signed in, the dark header sits under the status bar. */}
-          <StatusBar style={session || dark ? 'light' : 'dark'} />
-          <Stack>
+          <StatusBar style={canvasDark ? 'light' : 'dark'} />
+          <Stack
+            screenOptions={{ statusBarStyle: canvasDark ? 'light' : 'dark' }}
+          >
             <Stack.Protected guard={!!session}>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
               <Stack.Screen

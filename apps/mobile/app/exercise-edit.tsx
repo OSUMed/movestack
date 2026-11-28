@@ -367,13 +367,7 @@ const makeStyles = (q: QuietPalette) =>
     },
     title: { ...type('title'), color: q.text },
     body: { gap: space[5], paddingTop: space[3] },
-    section: {
-      ...type('section'),
-      fontSize: 22,
-      lineHeight: 30,
-      color: q.text,
-      marginTop: space[3],
-    },
+    section: { ...type('milestone'), color: q.text, marginTop: space[3] },
     label: { ...type('label'), color: q.text },
     inline: {
       flexDirection: 'row',

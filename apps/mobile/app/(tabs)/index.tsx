@@ -35,7 +35,6 @@ import { WeeklyJourney } from '@/components/journey/WeeklyJourney';
 import { AddExercisesModal } from '@/components/practice/AddExercisesModal';
 import { TodayRow, type RowMode } from '@/components/practice/TodayRow';
 import { QuietButton } from '@/components/quiet/Button';
-import { ScreenStatusBar } from '@/components/quiet/ScreenStatusBar';
 import { SectionHeader } from '@/components/quiet/SectionHeader';
 import { useDay } from '@/hooks/useDay';
 import { usePractice } from '@/hooks/usePractice';
@@ -365,7 +364,6 @@ export default function TodayScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScreenStatusBar />
       <FlatList
         ref={listRef}
         alwaysBounceVertical

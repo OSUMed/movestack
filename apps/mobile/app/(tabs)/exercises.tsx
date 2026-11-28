@@ -1,9 +1,9 @@
 import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { BulkEditView } from '@/components/exercises/BulkEditView';
 import { LibraryView } from '@/components/exercises/LibraryView';
 import { QuietButton } from '@/components/quiet/Button';
-import { ScreenStatusBar } from '@/components/quiet/ScreenStatusBar';
 import { Segmented } from '@/components/quiet/Segmented';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { useLibraryStore, type ExercisesSegment } from '@/stores/libraryStore';
@@ -30,7 +30,6 @@ export default function ExercisesScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScreenStatusBar />
       <View
         style={[
           styles.top,
@@ -57,7 +56,9 @@ export default function ExercisesScreen() {
       <View style={[styles.body, segment !== 'library' && styles.hidden]}>
         <LibraryView />
       </View>
-      <View style={[styles.body, segment !== 'edit' && styles.hidden]} />
+      <View style={[styles.body, segment !== 'edit' && styles.hidden]}>
+        <BulkEditView />
+      </View>
       <View style={[styles.body, segment !== 'collections' && styles.hidden]} />
     </View>
   );
