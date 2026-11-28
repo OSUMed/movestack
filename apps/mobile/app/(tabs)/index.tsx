@@ -18,6 +18,7 @@ import { AwakeRow, DayGlow } from '@/components/day/Awakening';
 import { TALLY_START_MS, TALLY_STEP_MS } from '@/components/day/Celebration';
 import type { Origin } from '@/components/day/celebrationMath';
 import { DaySlider } from '@/components/day/DaySlider';
+import { Dismissable } from '@/components/day/Dismissable';
 import { AWAKE, CELEBRATION_MS, CLOSING_MS } from '@/components/day/dayTiming';
 import { makeDayStyles } from '@/components/day/dayStyles';
 import { AddExercisesModal } from '@/components/practice/AddExercisesModal';
@@ -243,18 +244,16 @@ export default function TodayScreen() {
         <Text style={styles.subtitle}>{subtitle}</Text>
       </View>
 
-      {showSlider && (
-        <View>
-          <DaySlider
-            tone="morning"
-            label="Slide to start your day"
-            doneLabel="Day started"
-            fallbackLabel="Start my day"
-            progress={awaken}
-            onComplete={startDay}
-          />
-        </View>
-      )}
+      <Dismissable visible={showSlider} gap={16}>
+        <DaySlider
+          tone="morning"
+          label="Slide to start your day"
+          doneLabel="Day started"
+          fallbackLabel="Start my day"
+          progress={awaken}
+          onComplete={startDay}
+        />
+      </Dismissable>
 
       {status === 'completed' && (
         <Pressable
@@ -305,8 +304,8 @@ export default function TodayScreen() {
         contentContainerStyle={styles.list}
         ListHeaderComponent={header}
         ListFooterComponent={
-          showEndSlider ? (
-            <View style={styles.footer}>
+          <Dismissable visible={showEndSlider}>
+            <View style={{ paddingTop: 24 }}>
               <DaySlider
                 tone="evening"
                 label="Slide to end your day"
@@ -316,7 +315,7 @@ export default function TodayScreen() {
                 onComplete={endDay}
               />
             </View>
-          ) : undefined
+          </Dismissable>
         }
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         refreshControl={
