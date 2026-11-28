@@ -10,7 +10,7 @@ export interface Origin {
 }
 
 /** Total life of each celebration, in ms. Night is slower and softer. */
-export const DURATION: Record<Tone, number> = { morning: 3400, evening: 4000 };
+export const DURATION: Record<Tone, number> = { morning: 3400, evening: 5700 };
 
 const TAU = Math.PI * 2;
 
@@ -384,27 +384,36 @@ export function eveningConfetti(
   field: Field,
   rng: Rng = Math.random,
 ): ConfettiPiece[] {
-  const { width, origin } = field;
+  const { width, height, origin } = field;
   const spec = STYLES[field.style];
   const scale = 0.9 * spec.scale;
   const pieces: ConfettiPiece[] = [];
 
   for (let i = 0; i < CASCADE_EVENING; i++) {
     const shape = pickShape(spec.evening, rng);
-    const vt = (70 + rng() * 70) * spec.speed;
+    const y0 = -(12 + rng() * 90);
+    const drag = 1 + rng() * 0.8;
+    const launch = 0.3 + rng() * 0.4;
+    // Time to cross the whole screen: calm, but always all the way down.
+    // Snow takes a little longer than confetti.
+    const fallMs = (3200 + rng() * 800) / (0.6 + 0.4 * spec.speed);
+    // y(t) is roughly y0 + vt*t - (vt - vy0)/drag once the piece has eased
+    // up to speed, so solve for the vt that lands at the bottom on time.
+    const travel = height + 140 - y0;
+    const vt = travel / (fallMs / 1000 - (1 - launch) / drag);
     pieces.push({
       id: i,
       shape,
       ...dimensions(shape, scale, rng),
       x0: ((i + rng()) / CASCADE_EVENING) * width,
-      y0: -(12 + rng() * 90),
+      y0,
       vx0: (rng() - 0.5) * 40,
-      vy0: vt * (0.3 + rng() * 0.4),
+      vy0: vt * launch,
       vt,
-      drag: 1 + rng() * 0.8,
+      drag,
       colorIndex: Math.floor(rng() * PALETTE_SIZE),
       delay: rng() * 700,
-      life: 2400 + rng() * 800,
+      life: fallMs + 150,
       sway: (20 + rng() * 40) * spec.sway,
       swayHz: 0.22 + rng() * 0.35,
       swayPhase: rng() * TAU,
@@ -426,7 +435,7 @@ export function eveningConfetti(
       y0: origin.y,
       vx0: Math.cos(angle) * speed,
       vy0: Math.sin(angle) * speed,
-      vt: (60 + rng() * 40) * spec.speed,
+      vt: (110 + rng() * 70) * spec.speed,
       drag: 1.2 + rng() * 0.8,
       colorIndex: Math.floor(rng() * PALETTE_SIZE),
       delay: rng() * 250,

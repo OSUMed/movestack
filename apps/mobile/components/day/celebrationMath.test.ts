@@ -215,10 +215,21 @@ describe.each(STYLE_IDS)('%s style', (style) => {
     }
   });
 
-  it('night is much slower and softer than morning', () => {
-    expect(mean(evening.map((p) => p.vt))).toBeLessThan(
-      mean(morning.map((p) => p.vt)) / 3,
+  it('night is slower and softer than morning', () => {
+    const cascade = (pieces: ConfettiPiece[]) => pieces.filter((p) => p.y0 < 0);
+    expect(mean(cascade(evening).map((p) => p.vt))).toBeLessThan(
+      mean(cascade(morning).map((p) => p.vt)),
     );
+    expect(mean(evening.map((p) => Math.abs(p.spin)))).toBeLessThan(
+      mean(morning.map((p) => Math.abs(p.spin))),
+    );
+  });
+
+  it('night pieces fall all the way down: each reaches the bottom of the screen', () => {
+    for (const p of evening.filter((piece) => piece.y0 < 0)) {
+      // Just before its fade finishes, the piece has crossed the full screen.
+      expect(pieceY(p, (p.life - 150) / 1000)).toBeGreaterThan(f.height + 100);
+    }
   });
 
   it('every piece moves differently', () => {
