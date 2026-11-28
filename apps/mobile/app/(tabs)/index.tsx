@@ -1,5 +1,4 @@
 import { useRouter } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -36,11 +35,11 @@ import { WeeklyJourney } from '@/components/journey/WeeklyJourney';
 import { AddExercisesModal } from '@/components/practice/AddExercisesModal';
 import { TodayRow, type RowMode } from '@/components/practice/TodayRow';
 import { QuietButton } from '@/components/quiet/Button';
+import { ScreenStatusBar } from '@/components/quiet/ScreenStatusBar';
 import { SectionHeader } from '@/components/quiet/SectionHeader';
 import { useDay } from '@/hooks/useDay';
 import { usePractice } from '@/hooks/usePractice';
 import { useEndReveal } from '@/hooks/useEndReveal';
-import { useIsFocused } from '@/hooks/useIsFocused';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { layout, space } from '@/theme/quietJoy';
 import { dayCopy, greetingFor, motifFor, practiceMeta } from '@/lib/dayCopy';
@@ -54,10 +53,9 @@ import { useCelebrationStore } from '@/stores/celebrationStore';
  * Settings) is where the sliders can be tried again and again. */
 export default function TodayScreen() {
   const styles = useQuietStyles(makeDayStyles);
-  const { q, dark, gutter } = useQuiet();
+  const { q, gutter } = useQuiet();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const focused = useIsFocused();
   const reducedMotion = useReducedMotion();
   const celebrate = useCelebrationStore((s) => s.celebrate);
   const { day, start, end, reopen } = useDay();
@@ -367,7 +365,7 @@ export default function TodayScreen() {
 
   return (
     <View style={styles.screen}>
-      {focused && <StatusBar style={dark ? 'light' : 'dark'} />}
+      <ScreenStatusBar />
       <FlatList
         ref={listRef}
         alwaysBounceVertical
