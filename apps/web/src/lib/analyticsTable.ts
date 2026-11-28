@@ -22,8 +22,6 @@ export interface AnalyticsExercise {
   goalFulfillment: number | null;
   previousGoalFulfillment: number | null;
   insufficientHistory: boolean;
-  /** Measured against the default weekly target (see withDefaultTarget). */
-  defaultTarget?: boolean;
 }
 
 export interface AnalyticsCollection {
@@ -33,6 +31,10 @@ export interface AnalyticsCollection {
   score: number | null;
   previousScore: number | null;
   deltaPp: number | null;
+  /** With a collection target (see withCollectionTarget): practices done
+   * in the window, and the target for it. */
+  practices?: number;
+  target?: number;
 }
 
 export interface AnalyticsResponse {
@@ -145,64 +147,42 @@ export function nextSort(
     : { key, asc: key === 'name' };
 }
 
-/** Practice days a week assumed for exercises without a target of their own,
- * where a screen opts in (mobile Analytics, for now). */
-export const DEFAULT_WEEKLY_TARGET = 5;
+/** Weekly practices each collection aims for, where a screen opts in
+ * (mobile Analytics, for now). */
+export const COLLECTION_WEEKLY_TARGET = 5;
 
-const fulfillment = (actual: number, expected: number) =>
-  Math.min(actual / expected, 1) * 100;
-const average = (values: number[]) =>
-  values.length === 0
-    ? null
-    : values.reduce((a, b) => a + b, 0) / values.length;
+const percent = (done: number, target: number) =>
+  Math.min(done / target, 1) * 100;
 
 /**
- * Gives exercises with no target a default of `perWeek` practice days a
- * week, scaled to the window, and recomputes the collection scores the same
- * way the API does: each exercise capped at 100%, then averaged, ignoring
- * any still without a target, and previous windows only for exercises with
- * enough history.
+ * Measures every collection against the same weekly target of practices,
+ * scaled to the window (5 a week is 10 over 14 days). A practice is one
+ * exercise practiced on one day, so the collection's count is the sum of its
+ * exercises' practice days. Exercises keep their own numbers.
  */
-export function withDefaultTarget(
+export function withCollectionTarget(
   res: AnalyticsResponse,
   perWeek: number,
   collectionsOf: (exerciseId: string) => readonly { id: string }[],
 ): AnalyticsResponse {
-  const expected = Math.round((perWeek * res.days) / 7);
-  if (expected <= 0) return res;
-  const exercises = res.exercises.map((e): AnalyticsExercise => {
-    if (e.pace !== 'no_target') return e;
-    return {
-      ...e,
-      expected,
-      pace: e.current >= expected ? 'good' : 'behind',
-      goalFulfillment: fulfillment(e.current, expected),
-      previousGoalFulfillment: fulfillment(e.previous, expected),
-      defaultTarget: true,
-    };
-  });
+  const target = Math.round((perWeek * res.days) / 7);
+  if (target <= 0) return res;
   const collections = res.collections.map((c): AnalyticsCollection => {
-    const members = exercises.filter((e) =>
+    const members = res.exercises.filter((e) =>
       collectionsOf(e.exerciseId).some((m) => m.id === c.id),
     );
-    const score = average(
-      members
-        .map((e) => e.goalFulfillment)
-        .filter((v): v is number => v != null),
-    );
-    const previousScore = average(
-      members
-        .filter((e) => !e.insufficientHistory)
-        .map((e) => e.previousGoalFulfillment)
-        .filter((v): v is number => v != null),
-    );
+    const practices = members.reduce((sum, e) => sum + e.current, 0);
+    const previous = members.reduce((sum, e) => sum + e.previous, 0);
+    const score = percent(practices, target);
+    const previousScore = percent(previous, target);
     return {
       ...c,
+      practices,
+      target,
       score,
       previousScore,
-      deltaPp:
-        score != null && previousScore != null ? score - previousScore : null,
+      deltaPp: score - previousScore,
     };
   });
-  return { ...res, exercises, collections };
+  return { ...res, collections };
 }

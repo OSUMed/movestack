@@ -3,7 +3,7 @@ import {
   filterAnalytics,
   nextSort,
   sortAnalytics,
-  withDefaultTarget,
+  withCollectionTarget,
   type AnalyticsExercise,
 } from './analyticsTable';
 
@@ -100,62 +100,50 @@ describe('analytics table', () => {
   });
 });
 
-describe('default weekly target', () => {
-  it('scales 5 a week to the window and scores no-target exercises against it', () => {
-    const res = withDefaultTarget(
+describe('collection target', () => {
+  it('gives every collection 5 practices a week, scaled to the window', () => {
+    const res = withCollectionTarget(
       {
         days: 14,
         exercises: [
-          row('a', 'A', {
-            expected: 0,
-            current: 5,
-            previous: 10,
-            pace: 'no_target',
-            goalFulfillment: null,
-            previousGoalFulfillment: null,
-          }),
-          row('b', 'B', {
-            expected: 6,
-            current: 6,
-            pace: 'good',
-            goalFulfillment: 100,
-            previousGoalFulfillment: 50,
-          }),
-          row('c', 'C', {
-            expected: 0,
-            current: 20,
-            pace: 'no_target',
-            goalFulfillment: null,
-            insufficientHistory: true,
-          }),
+          row('a', 'A', { current: 4, previous: 2 }),
+          row('b', 'B', { current: 3, previous: 1 }),
+          row('c', 'C', { current: 12, previous: 9 }),
         ],
         collections: [
           {
             id: 'hips',
             name: 'Hips',
-            exerciseCount: 3,
-            score: 100,
-            previousScore: 50,
-            deltaPp: 50,
+            exerciseCount: 2,
+            score: null,
+            previousScore: null,
+            deltaPp: null,
+          },
+          {
+            id: 'core',
+            name: 'Core',
+            exerciseCount: 1,
+            score: null,
+            previousScore: null,
+            deltaPp: null,
           },
         ],
       },
       5,
-      () => [{ id: 'hips' }],
+      (id) => (id === 'c' ? [{ id: 'core' }] : [{ id: 'hips' }]),
     );
-    const [a, b, c] = res.exercises;
-    expect(a).toMatchObject({
-      expected: 10,
-      pace: 'behind',
-      goalFulfillment: 50,
-      previousGoalFulfillment: 100,
-      defaultTarget: true,
+    const [hips, core] = res.collections;
+    // 7 of 10 practices over 14 days; 3 of 10 before.
+    expect(hips).toMatchObject({
+      practices: 7,
+      target: 10,
+      score: 70,
+      previousScore: 30,
+      deltaPp: 40,
     });
-    expect(b.defaultTarget).toBeUndefined();
-    // Capped at 100%, even with 20 days against 10.
-    expect(c.goalFulfillment).toBe(100);
-    // Current: (50 + 100 + 100) / 3. Previous: (100 + 50) / 2, skipping c (new).
-    expect(res.collections[0].score).toBeCloseTo(83.33, 1);
-    expect(res.collections[0].previousScore).toBe(75);
+    // Capped at 100%.
+    expect(core.score).toBe(100);
+    // Exercises keep their own numbers.
+    expect(res.exercises[0].expected).toBe(6);
   });
 });

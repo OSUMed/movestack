@@ -46,6 +46,13 @@ export const haptics = {
     later(170, soft);
     later(440, light);
   },
+  /** A countdown has run out: three firm, evenly spaced buzzes, clear enough
+   * to notice mid-stretch without being an alarm. */
+  timesUp: () => {
+    success();
+    later(450, medium);
+    later(900, medium);
+  },
   /** Something didn't save. */
   error: safely(() =>
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error),

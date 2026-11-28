@@ -22,8 +22,8 @@ import { showActions } from '@/lib/actions';
 import {
   ANALYTICS_PERIODS,
   ANALYTICS_SORTS,
-  DEFAULT_WEEKLY_TARGET,
-  withDefaultTarget,
+  COLLECTION_WEEKLY_TARGET,
+  withCollectionTarget,
   PACE_LABEL,
   collectionsIn,
   filterAnalytics,
@@ -104,13 +104,13 @@ export default function AnalyticsScreen() {
     () => collectionsIn(exercises.data),
     [exercises.data],
   );
-  // For now, exercises without a target count as five practice days a week.
+  // For now, every collection aims for five practices a week.
   const data = useMemo(
     () =>
       raw
-        ? withDefaultTarget(
+        ? withCollectionTarget(
             raw,
-            DEFAULT_WEEKLY_TARGET,
+            COLLECTION_WEEKLY_TARGET,
             (id) => memberships.get(id) ?? [],
           )
         : undefined,
@@ -181,8 +181,7 @@ export default function AnalyticsScreen() {
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Collections</Text>
         <Text style={styles.note}>
-          Exercises without their own target count as {DEFAULT_WEEKLY_TARGET}{' '}
-          practice days a week.
+          Each collection aims for {COLLECTION_WEEKLY_TARGET} practices a week.
         </Text>
         {collectionCards.length === 0 ? (
           <Text style={styles.muted}>No collections yet.</Text>
@@ -322,7 +321,9 @@ function CollectionRow({ c, days }: { c: AnalyticsCollection; days: number }) {
       accessibilityLabel={`${c.name}: ${
         c.score == null
           ? 'no target'
-          : `${Math.round(c.score)} percent of goals`
+          : c.target != null
+            ? `${c.practices} of ${c.target} practices`
+            : `${Math.round(c.score)} percent of goals`
       }${c.deltaPp != null ? `, ${signed(c.deltaPp)} points versus the previous ${days} days` : ''}`}
     >
       <View style={styles.collectionTop}>
@@ -330,7 +331,11 @@ function CollectionRow({ c, days }: { c: AnalyticsCollection; days: number }) {
           {c.name}
         </Text>
         <Text style={styles.value}>
-          {c.score == null ? 'No target' : `${Math.round(c.score)}%`}
+          {c.target != null
+            ? `${c.practices} of ${c.target}`
+            : c.score == null
+              ? 'No target'
+              : `${Math.round(c.score)}%`}
         </Text>
       </View>
       <View style={styles.bar}>
@@ -362,7 +367,7 @@ function ExerciseRow({
   const line =
     e.pace === 'no_target'
       ? `${e.current} ${e.current === 1 ? 'day' : 'days'} · No target`
-      : `${e.current} of ${e.expected} days · ${PACE_LABEL[e.pace]}${e.defaultTarget ? ' · default target' : ''}`;
+      : `${e.current} of ${e.expected} days · ${PACE_LABEL[e.pace]}`;
   const change = e.insufficientHistory ? 'New' : signed(e.delta);
   return (
     <Pressable
