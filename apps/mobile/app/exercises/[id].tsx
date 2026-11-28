@@ -11,6 +11,8 @@ import {
   View,
 } from 'react-native';
 import { QuietButton } from '@/components/quiet/Button';
+import { ExerciseHistory } from '@/components/history/ExerciseHistory';
+import { gridGutter } from '@/lib/practiceHistory';
 import { useDay } from '@/hooks/useDay';
 import {
   useDeleteExercise,
@@ -42,7 +44,7 @@ import {
  */
 export default function ExerciseDetailScreen() {
   const styles = useQuietStyles(makeStyles);
-  const { q, gutter } = useQuiet();
+  const { q, gutter, width } = useQuiet();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: exercise, isPending, isError, failureCount } = useExercise(id);
@@ -118,7 +120,10 @@ export default function ExerciseDetailScreen() {
   return (
     <ScrollView
       style={styles.screen}
-      contentContainerStyle={[styles.content, { paddingHorizontal: gutter }]}
+      contentContainerStyle={[
+        styles.content,
+        { paddingHorizontal: gridGutter(width, gutter) },
+      ]}
       contentInsetAdjustmentBehavior="automatic"
     >
       <Stack.Screen
@@ -252,6 +257,8 @@ export default function ExerciseDetailScreen() {
           </View>
         )}
       </View>
+
+      <ExerciseHistory id={exercise.id} name={exercise.name} />
 
       {exercise.description ? (
         <View style={styles.gap8}>

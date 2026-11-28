@@ -19,12 +19,25 @@ import {
   completeSchema,
   contextSchema,
   dateSchema,
+  historicalSchema,
   reorderSchema,
   scheduleSchema,
 } from './practice.schemas.js';
 @Controller('practice')
 export class PracticeController {
   constructor(private readonly service: PracticeService) {}
+  @Get('week') week(
+    @CurrentUser() u: SupabaseUser,
+    @Query({ schema: contextSchema }) q: z.infer<typeof contextSchema>,
+  ) {
+    return this.service.week(u.id, q.date, q.timezone);
+  }
+  @Post('historical') historical(
+    @CurrentUser() u: SupabaseUser,
+    @Body({ schema: historicalSchema }) d: z.infer<typeof historicalSchema>,
+  ) {
+    return this.service.historical(u.id, d);
+  }
   @Post('logs') complete(
     @CurrentUser() u: SupabaseUser,
     @Body({ schema: completeSchema }) d: z.infer<typeof completeSchema>,

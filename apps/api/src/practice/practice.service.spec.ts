@@ -225,3 +225,121 @@ it('analytics: collection score averages capped per-exercise fulfillment and exc
   await prisma.collection.delete({ where: { id: collection.id } });
   await prisma.exercise.delete({ where: { id: asNeeded } });
 });
+
+it('logs a past date idempotently without starting a day or changing assignments', async () => {
+  const input = {
+    exerciseId: a,
+    date: '2020-03-08',
+    timezone: 'America/Los_Angeles',
+    requestId: randomUUID(),
+  };
+  const [first, retry] = await Promise.all([
+    service.historical(owner, input),
+    service.historical(owner, input),
+  ]);
+  expect(first.log?.id).toBe(retry.log?.id);
+  expect(first.log?.behavioralDate?.toISOString().slice(0, 10)).toBe(
+    input.date,
+  );
+  expect(first.log?.performedAt.toISOString()).toBe('2020-03-08T19:00:00.000Z');
+  expect(await service.schedule(owner, input.date)).toEqual([]);
+  expect(
+    await prisma.dailySession.count({
+      where: { ownerId: owner, behavioralDate: new Date(input.date) },
+    }),
+  ).toBe(0);
+  await expect(
+    service.historical(owner, { ...input, date: '2020-03-09' }),
+  ).rejects.toThrow('already used');
+  await service.undo(owner, first.log!.id);
+  expect((await service.historical(owner, input)).log).toBeNull();
+});
+
+it('rejects future dates and other owners, retaining sleeping status and existing logs', async () => {
+  const input = {
+    exerciseId: a,
+    date: '2020-11-01',
+    timezone: 'America/Los_Angeles',
+    requestId: randomUUID(),
+  };
+  await expect(
+    service.historical(owner, { ...input, date: '9999-01-01' }),
+  ).rejects.toThrow('future');
+  await expect(service.historical(other, input)).rejects.toThrow(
+    'Exercise not found',
+  );
+  await prisma.exercise.update({
+    where: { id: a },
+    data: { archivedAt: new Date() },
+  });
+  try {
+    const first = await service.historical(owner, input);
+    expect(first.log).not.toBeNull();
+    expect(
+      (await service.historical(owner, { ...input, requestId: randomUUID() }))
+        .log,
+    ).toBeNull();
+    expect(
+      (await prisma.exercise.findUniqueOrThrow({ where: { id: a } }))
+        .archivedAt,
+    ).not.toBeNull();
+    expect(await service.week(other, '2020-10-26', input.timezone)).toEqual([]);
+    const rows = (await service.week(owner, '2020-10-26', input.timezone)) as {
+      date: string;
+      id: string;
+    }[];
+    expect(rows).toEqual([
+      expect.objectContaining({ date: input.date, id: first.log!.id }),
+    ]);
+  } finally {
+    await prisma.exercise.update({
+      where: { id: a },
+      data: { archivedAt: null },
+    });
+  }
+});
+
+it('batch history groups legacy timestamps locally but preserves fixed behavioral dates and multiple records', async () => {
+  await prisma.practiceLog.createMany({
+    data: [
+      {
+        ownerId: owner,
+        exerciseId: a,
+        performedAt: new Date('2020-03-09T06:30:00Z'),
+      },
+      {
+        ownerId: owner,
+        exerciseId: a,
+        performedAt: new Date('2020-03-09T06:45:00Z'),
+      },
+      {
+        ownerId: owner,
+        exerciseId: b,
+        performedAt: new Date('2020-03-10T12:00:00Z'),
+        behavioralDate: new Date('2020-03-08'),
+      },
+      {
+        ownerId: owner,
+        exerciseId: b,
+        performedAt: new Date('2020-03-09T07:00:00Z'),
+      },
+    ],
+  });
+  const rows = (await service.week(
+    owner,
+    '2020-03-02',
+    'America/Los_Angeles',
+  )) as { date: string }[];
+  expect(rows).toHaveLength(3);
+  expect(rows.every((r) => r.date === '2020-03-08')).toBe(true);
+  expect(
+    (
+      await service.historical(owner, {
+        exerciseId: a,
+        date: '2020-03-08',
+        timezone: 'America/Los_Angeles',
+        requestId: randomUUID(),
+      })
+    ).log,
+  ).toBeNull();
+});
