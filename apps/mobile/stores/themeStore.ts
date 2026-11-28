@@ -11,7 +11,8 @@ export type ColorMode = 'system' | 'light' | 'dark';
 interface ThemeState {
   themeId: string;
   mode: ColorMode;
-  /** What falls when the day starts or ends: 'auto' follows the season. */
+  /** What falls when the day starts or ends: by default, whatever suits the
+   * active theme (leaves for Autumn Cafe, bubbles for Coastal Night...). */
   celebrationStyle: StyleChoice;
   setTheme: (id: string) => void;
   setMode: (mode: ColorMode) => void;
@@ -23,11 +24,23 @@ export const useThemeStore = create<ThemeState>()(
     (set) => ({
       themeId: DEFAULT_THEME_ID,
       mode: 'system',
-      celebrationStyle: 'auto',
+      celebrationStyle: 'theme',
       setTheme: (themeId) => set({ themeId }),
       setMode: (mode) => set({ mode }),
       setCelebrationStyle: (celebrationStyle) => set({ celebrationStyle }),
     }),
-    { name: 'movestack:theme', storage: createJSONStorage(() => AsyncStorage) },
+    {
+      name: 'movestack:theme',
+      storage: createJSONStorage(() => AsyncStorage),
+      // v1 renamed the old 'auto' celebration choice to 'theme'/'seasonal'.
+      version: 1,
+      migrate: (persisted) => {
+        const state = persisted as Partial<ThemeState>;
+        if ((state.celebrationStyle as string) === 'auto') {
+          state.celebrationStyle = 'theme';
+        }
+        return state as ThemeState;
+      },
+    },
   ),
 );

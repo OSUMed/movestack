@@ -27,7 +27,7 @@ import {
   type Origin,
   type Tally,
 } from './celebrationMath';
-import { paletteFor } from './celebrationPalette';
+import { energyPaletteFor, paletteFor } from './celebrationPalette';
 import { Glyph, isGlyph } from './Glyph';
 
 /**
@@ -87,7 +87,8 @@ function Celebration({
 
   if (reduced) return null;
 
-  const palette = paletteFor(event.style, tone, colors, dark);
+  const palette = paletteFor(event.style, colors, dark);
+  const energy = energyPaletteFor(event.style, colors, dark);
 
   return (
     <View
@@ -119,7 +120,7 @@ function Celebration({
           key={p.id}
           p={p}
           clock={clock}
-          color={palette[p.colorIndex]}
+          color={(p.layer === 'energy' ? energy : palette)[p.colorIndex]}
           accent={palette[(p.colorIndex + 2) % palette.length]}
         />
       ))}
@@ -288,14 +289,26 @@ function Piece({
       : 0;
     // A soft pop-in so pieces unfold instead of appearing.
     const pop = 0.6 + 0.4 * easeOutSoft(clamp01(ms / 220));
+    // Twinkle: brightness breathes between (1 - twinkle) and 1.
+    const shimmer =
+      p.twinkle > 0
+        ? 1 -
+          p.twinkle +
+          p.twinkle *
+            (0.5 +
+              0.5 * Math.sin(t * p.twinkleHz * 2 * Math.PI + p.twinklePhase))
+        : 1;
+    // Bubbles squish a little as they rise.
+    const squish =
+      p.shape === 'bubble' ? 1 + 0.06 * Math.sin(p.swayPhase + 3 * t) : 1;
     return {
-      opacity: fade,
+      opacity: fade * p.alpha * shimmer,
       transform: [
         { translateX: pieceX(p, t) },
         { translateY: pieceY(p, t) },
         { rotate: `${p.spin * t}rad` },
-        { scaleX: pop },
-        { scaleY: pop * flip },
+        { scaleX: pop * squish },
+        { scaleY: (pop * flip) / squish },
         { skewX: `${wave}rad` },
       ],
     };
@@ -316,35 +329,10 @@ function Piece({
         style,
       ]}
     >
-      {isGlyph(p.shape) ? (
+      {p.layer === 'energy' ? (
+        <Energy p={p} color={color} />
+      ) : isGlyph(p.shape) ? (
         <Glyph shape={p.shape} w={p.w} h={p.h} color={color} accent={accent} />
-      ) : p.shape === 'sparkle' ? (
-        <>
-          <View
-            style={[
-              styles.bar,
-              {
-                top: p.h / 2 - 0.75,
-                left: 0,
-                right: 0,
-                height: 1.5,
-                backgroundColor: color,
-              },
-            ]}
-          />
-          <View
-            style={[
-              styles.bar,
-              {
-                left: p.w / 2 - 0.75,
-                top: 0,
-                bottom: 0,
-                width: 1.5,
-                backgroundColor: color,
-              },
-            ]}
-          />
-        </>
       ) : (
         <View
           style={{
@@ -361,6 +349,68 @@ function Piece({
         />
       )}
     </Animated.View>
+  );
+}
+
+/** A gesture-energy particle: a tiny bright core inside a soft halo, or a
+ * thin cross for glints. Small and delicate on purpose. */
+function Energy({ p, color }: { p: ConfettiPiece; color: string }) {
+  if (p.shape === 'glint') {
+    return (
+      <>
+        <View
+          style={[
+            styles.bar,
+            {
+              top: p.h / 2 - 0.5,
+              left: 0,
+              right: 0,
+              height: 1,
+              backgroundColor: color,
+            },
+          ]}
+        />
+        <View
+          style={[
+            styles.bar,
+            {
+              left: p.w / 2 - 0.5,
+              top: 0,
+              bottom: 0,
+              width: 1,
+              backgroundColor: color,
+            },
+          ]}
+        />
+      </>
+    );
+  }
+  const round = p.shape === 'mote';
+  const halo = Math.max(p.w, p.h) * (1 + 1.6 * p.glow);
+  return (
+    <>
+      {p.glow > 0.05 && (
+        <View
+          style={{
+            position: 'absolute',
+            width: halo,
+            height: halo,
+            left: (p.w - halo) / 2,
+            top: (p.h - halo) / 2,
+            borderRadius: halo / 2,
+            backgroundColor: color,
+            opacity: 0.22,
+          }}
+        />
+      )}
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: color,
+          borderRadius: round ? Math.min(p.w, p.h) / 2 : 1,
+        }}
+      />
+    </>
   );
 }
 

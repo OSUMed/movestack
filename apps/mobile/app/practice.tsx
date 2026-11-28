@@ -94,6 +94,7 @@ export default function PracticeScreen() {
   const reducedMotion = useReducedMotion();
   const celebrate = useCelebrationStore((s) => s.celebrate);
 
+  const [tab, setTab] = useState<'morning' | 'evening'>('morning');
   const [status, setStatus] = useState<DayStatus>('not_started');
   const [rows, setRows] = useState<TodayItem[]>(sampleRows);
   const [logs, setLogs] = useState<Record<string, Log[]>>({});
@@ -221,6 +222,29 @@ export default function PracticeScreen() {
     nightGesture.set(0);
   }
 
+  // Jump straight to either ritual: a fresh morning, or an evening with two
+  // exercises already done so the closing tally has something to show.
+  function pick(next: 'morning' | 'evening') {
+    startOver();
+    setTab(next);
+    if (next === 'evening') {
+      const fresh = sampleRows();
+      const at = new Date().toISOString();
+      setStatus('active');
+      setRevealKey(1);
+      setLogs(
+        Object.fromEntries(
+          fresh
+            .slice(0, 2)
+            .map((item, i) => [
+              item.exerciseId,
+              [{ id: `practice-log-${i}`, performedAt: at }],
+            ]),
+        ),
+      );
+    }
+  }
+
   const { title, subtitle } = dayCopy({
     status,
     sliderShowing: showSlider,
@@ -237,9 +261,34 @@ export default function PracticeScreen() {
         <Text style={practiceStyles.bannerText}>
           Practice. Nothing here is saved.
         </Text>
-        <Pressable onPress={startOver} accessibilityRole="button" hitSlop={8}>
+        <Pressable
+          onPress={() => pick(tab)}
+          accessibilityRole="button"
+          hitSlop={8}
+        >
           <Text style={practiceStyles.startOver}>Start over</Text>
         </Pressable>
+      </View>
+
+      <View style={practiceStyles.tabs}>
+        {(['morning', 'evening'] as const).map((value) => (
+          <Pressable
+            key={value}
+            onPress={() => pick(value)}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tab === value }}
+            style={[practiceStyles.tab, tab === value && practiceStyles.tabOn]}
+          >
+            <Text
+              style={[
+                practiceStyles.tabText,
+                tab === value && practiceStyles.tabTextOn,
+              ]}
+            >
+              {value === 'morning' ? 'Start day' : 'End day'}
+            </Text>
+          </Pressable>
+        ))}
       </View>
 
       <View>
@@ -358,6 +407,17 @@ const makePracticeStyles = (c: ThemeTokens) =>
       paddingHorizontal: 12,
       paddingVertical: 8,
     },
+    tabs: {
+      flexDirection: 'row',
+      backgroundColor: c.muted,
+      borderRadius: 12,
+      padding: 4,
+      gap: 4,
+    },
+    tab: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 9 },
+    tabOn: { backgroundColor: c.card },
+    tabText: { fontSize: 14, fontWeight: '500', color: c.mutedForeground },
+    tabTextOn: { color: c.foreground, fontWeight: '600' },
     bannerText: { flex: 1, fontSize: 13, color: c.mutedForeground },
     startOver: { fontSize: 14, fontWeight: '600', color: c.foreground },
   });

@@ -4,7 +4,7 @@ import type { PieceShape } from './celebrationMath';
 /** The shapes too detailed for a plain View, drawn as vector art. */
 export type GlyphShape = Extract<
   PieceShape,
-  'leaf' | 'maple' | 'snowflake' | 'blossom'
+  'leaf' | 'maple' | 'snowflake' | 'blossom' | 'bubble' | 'star'
 >;
 
 export function isGlyph(shape: PieceShape): shape is GlyphShape {
@@ -12,15 +12,24 @@ export function isGlyph(shape: PieceShape): shape is GlyphShape {
     shape === 'leaf' ||
     shape === 'maple' ||
     shape === 'snowflake' ||
-    shape === 'blossom'
+    shape === 'blossom' ||
+    shape === 'bubble' ||
+    shape === 'star'
   );
 }
+
+// Five outer points and five inner ones, alternating, around the centre.
+const STAR_POINTS = Array.from({ length: 10 }, (_, i) => {
+  const angle = (i * 36 - 90) * (Math.PI / 180);
+  const radius = i % 2 === 0 ? 11 : 4.8;
+  return `${(12 + radius * Math.cos(angle)).toFixed(2)},${(12.6 + radius * Math.sin(angle)).toFixed(2)}`;
+}).join(' ');
 
 // A soft shadow-green line that reads as a vein or stem on any leaf color.
 const VEIN = 'rgba(0,0,0,0.22)';
 
-/** Autumn leaves, winter snowflakes, and spring blossoms. `accent` is the
- * contrasting centre of a blossom. */
+/** Autumn leaves, winter snowflakes, spring blossoms, ocean bubbles, and
+ * night stars. `accent` is the contrasting centre of a blossom. */
 export function Glyph({
   shape,
   w,
@@ -69,6 +78,29 @@ export function Glyph({
             </G>
           ))}
         </G>
+      )}
+      {shape === 'bubble' && (
+        <>
+          <Circle
+            cx={12}
+            cy={12}
+            r={10}
+            fill={color}
+            fillOpacity={0.12}
+            stroke={color}
+            strokeWidth={1.5}
+          />
+          <Path
+            d="M7.2 9 A5.6 5.6 0 0 1 11.6 6"
+            stroke="rgba(255,255,255,0.85)"
+            strokeWidth={1.6}
+            strokeLinecap="round"
+            fill="none"
+          />
+        </>
+      )}
+      {shape === 'star' && (
+        <Polygon points={STAR_POINTS} fill={color} strokeLinejoin="round" />
       )}
       {shape === 'blossom' && (
         <>

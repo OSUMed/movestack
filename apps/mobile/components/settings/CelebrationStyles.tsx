@@ -20,8 +20,19 @@ const SEASON_LABEL: Record<Season, string> = {
   summer: 'Summer',
 };
 
+const STYLE_LABEL: Record<StyleId, string> = {
+  confetti: 'classic confetti',
+  autumn: 'autumn leaves',
+  winter: 'winter snow',
+  spring: 'spring blossoms',
+  summer: 'summer glitter',
+  ocean: 'ocean bubbles',
+  night: 'night stars',
+};
+
 const OPTIONS: { choice: StyleChoice; title: string; blurb: string }[] = [
-  { choice: 'auto', title: 'Seasonal', blurb: '' },
+  { choice: 'theme', title: 'Match my theme', blurb: '' },
+  { choice: 'seasonal', title: 'Seasonal', blurb: '' },
   {
     choice: 'confetti',
     title: 'Classic confetti',
@@ -30,17 +41,27 @@ const OPTIONS: { choice: StyleChoice; title: string; blurb: string }[] = [
   {
     choice: 'autumn',
     title: 'Autumn leaves',
-    blurb: 'Maple and oak leaves drifting down.',
-  },
-  {
-    choice: 'winter',
-    title: 'Winter snow',
-    blurb: 'Slow snowflakes that hang in the air.',
+    blurb: 'Maple and oak leaves, with amber sparks.',
   },
   {
     choice: 'spring',
     title: 'Spring blossoms',
-    blurb: 'Petals and blossoms on the breeze.',
+    blurb: 'Petals and blossoms, with soft motes.',
+  },
+  {
+    choice: 'winter',
+    title: 'Winter snow',
+    blurb: 'Slow snowflakes, with crystal glints.',
+  },
+  {
+    choice: 'ocean',
+    title: 'Ocean bubbles',
+    blurb: 'Bubbles rising, with aqua light.',
+  },
+  {
+    choice: 'night',
+    title: 'Night stars',
+    blurb: 'Falling stars, with stardust.',
   },
   {
     choice: 'summer',
@@ -56,17 +77,22 @@ export function CelebrationStyles() {
   const styles = useThemedStyles(makeStyles);
   const choice = useThemeStore((s) => s.celebrationStyle);
   const setChoice = useThemeStore((s) => s.setCelebrationStyle);
-  const today = resolveStyle('auto', new Date()) as Season;
+  const themeId = useThemeStore((s) => s.themeId);
+  const now = new Date();
+  const seasonNow = resolveStyle('seasonal', themeId, now) as Season;
+  const themeStyle = resolveStyle('theme', themeId, now);
 
   return (
     <View style={styles.list}>
       {OPTIONS.map((option) => {
         const selected = option.choice === choice;
-        const previewStyle = resolveStyle(option.choice, new Date());
+        const previewStyle = resolveStyle(option.choice, themeId, now);
         const blurb =
-          option.choice === 'auto'
-            ? `Follows the calendar. Right now: ${SEASON_LABEL[today]}.`
-            : option.blurb;
+          option.choice === 'seasonal'
+            ? `Follows the calendar. Right now: ${SEASON_LABEL[seasonNow]}.`
+            : option.choice === 'theme'
+              ? `Picks the look that suits your theme. Right now: ${STYLE_LABEL[themeStyle]}.`
+              : option.blurb;
         return (
           <Pressable
             key={option.choice}
@@ -96,7 +122,7 @@ export function CelebrationStyles() {
 /** A few of the style's pieces, in the active theme's colors. */
 function Shapes({ style }: { style: StyleId }) {
   const { colors, dark } = useTheme();
-  const palette = paletteFor(style, 'morning', colors, dark);
+  const palette = paletteFor(style, colors, dark);
   const shapes = [...new Set(shapesFor(style, 'morning'))].slice(0, 4);
   return (
     <>
@@ -125,13 +151,6 @@ function Mini({
     return <Glyph shape={shape} w={20} h={20} color={color} accent={accent} />;
   }
   switch (shape) {
-    case 'sparkle':
-      return (
-        <View style={miniStyles.box}>
-          <View style={[miniStyles.barH, { backgroundColor: color }]} />
-          <View style={[miniStyles.barV, { backgroundColor: color }]} />
-        </View>
-      );
     case 'rect':
       return <View style={[miniStyles.rect, { backgroundColor: color }]} />;
     case 'streamer':
@@ -146,9 +165,6 @@ function Mini({
 }
 
 const miniStyles = StyleSheet.create({
-  box: { width: 18, height: 18 },
-  barH: { position: 'absolute', top: 8.25, left: 0, right: 0, height: 1.5 },
-  barV: { position: 'absolute', left: 8.25, top: 0, bottom: 0, width: 1.5 },
   rect: { width: 11, height: 15, borderRadius: 2 },
   streamer: { width: 5, height: 22, borderRadius: 2 },
   diamond: {

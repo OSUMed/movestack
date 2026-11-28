@@ -47,7 +47,11 @@ export default function SettingsScreen() {
   const router = useRouter();
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
+    >
       <Text style={styles.sectionLabel}>APPEARANCE</Text>
       <View style={styles.segmented}>
         {MODES.map((option) => {

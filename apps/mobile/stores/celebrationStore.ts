@@ -28,8 +28,8 @@ interface CelebrationState {
   celebrate: (input: {
     tone: Tone;
     origin: Origin;
-    /** Forces a specific style (for testing); otherwise the saved
-     * choice applies, with 'auto' following the season. */
+    /** Forces a specific style (for testing); otherwise the saved choice
+     * applies: by default the one that suits the active MoveStack theme. */
     style?: StyleId;
     /** Per-exercise "done" flags for today, in list order. Night only. */
     tally?: boolean[];
@@ -47,9 +47,9 @@ export const useCelebrationStore = create<CelebrationState>((set) => ({
   event: null,
   celebrate: ({ tone, origin, style, tally }) => {
     const { width, height } = Dimensions.get('window');
+    const { celebrationStyle, themeId } = useThemeStore.getState();
     const resolved =
-      style ??
-      resolveStyle(useThemeStore.getState().celebrationStyle, new Date());
+      style ?? resolveStyle(celebrationStyle, themeId, new Date());
     const field = { width, height, origin, style: resolved };
     set({
       event: {
