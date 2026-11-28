@@ -38,7 +38,9 @@ export function dayCopy(i: DayCopyInput): { title: string; subtitle: string } {
         ? `Start with ${i.firstUpName}.`
         : i.count > 0
           ? 'Everything on today is done. Add more, or call it a day.'
-          : 'Add an exercise whenever you like.',
+          : // Nothing scheduled: the list below already says so - no need
+            // to say it twice.
+            '',
     };
   }
   return { title: i.summary.headline, subtitle: i.summary.detail };

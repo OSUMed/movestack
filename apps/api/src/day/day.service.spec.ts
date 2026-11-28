@@ -88,9 +88,9 @@ describe('DayService', () => {
 
     await day.restart(alice, TZ, state.behavioralDate);
     const stats = await practice.stats(alice, state.behavioralDate, TZ);
-    expect(stats.find((r) => r.exerciseId === exercise.id)?.todayLogs).toHaveLength(
-      1,
-    );
+    expect(
+      stats.find((r) => r.exerciseId === exercise.id)?.todayLogs,
+    ).toHaveLength(1);
     await prisma.exercise.delete({ where: { id: exercise.id } });
   });
 
@@ -98,9 +98,9 @@ describe('DayService', () => {
     const { behavioralDate } = await day.get(alice, TZ);
     const restarted = await day.restart(alice, TZ, behavioralDate);
     expect(restarted.status).toBe('not_started');
-    expect(
-      await prisma.dailySession.count({ where: { ownerId: alice } }),
-    ).toBe(0);
+    expect(await prisma.dailySession.count({ where: { ownerId: alice } })).toBe(
+      0,
+    );
   });
 
   it('remembers the timezone the client reported', async () => {
