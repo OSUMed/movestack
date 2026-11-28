@@ -15,6 +15,7 @@ import {
   signTokenWithWrongSecret,
 } from './support/fake-jwt-auth.js';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
+import { randomUUID } from 'node:crypto';
 
 // Full stack: real guard, real controller, real service, real local database.
 // Only the JWT verification key source is swapped (FakeJwtAuth), so the
@@ -49,6 +50,73 @@ describe('Authentication (e2e)', () => {
 
   it('rejects a request with no Authorization header', async () => {
     await request(app.getHttpServer()).get('/exercises').expect(401);
+  });
+
+  it('validates and scopes batch history and date-specific logging', async () => {
+    const headers = { Authorization: `Bearer ${signTestToken(aliceId)}` };
+    const exercise = await prisma.exercise.create({
+      data: { ownerId: aliceId, name: 'Historical API test' },
+    });
+    const input = {
+      exerciseId: exercise.id,
+      date: '2020-03-08',
+      timezone: 'America/Los_Angeles',
+      requestId: randomUUID(),
+    };
+    await request(app.getHttpServer())
+      .post('/practice/historical')
+      .send(input)
+      .expect(401);
+    await request(app.getHttpServer())
+      .post('/practice/historical')
+      .set(headers)
+      .send({ ...input, date: '2020-02-30' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post('/practice/historical')
+      .set(headers)
+      .send({ ...input, timezone: 'invalid' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post('/practice/historical')
+      .set(headers)
+      .send({ ...input, date: '9999-01-01' })
+      .expect(400);
+    await request(app.getHttpServer())
+      .post('/practice/historical')
+      .set('Authorization', `Bearer ${signTestToken(bobId)}`)
+      .send(input)
+      .expect(404);
+    const first = await request(app.getHttpServer())
+      .post('/practice/historical')
+      .set(headers)
+      .send(input)
+      .expect(201);
+    const retry = await request(app.getHttpServer())
+      .post('/practice/historical')
+      .set(headers)
+      .send(input)
+      .expect(201);
+    const firstLog = (first.body as { log: { id: string } }).log;
+    expect((retry.body as { log: { id: string } }).log.id).toBe(firstLog.id);
+    const history = await request(app.getHttpServer())
+      .get('/practice/week')
+      .query({ date: '2020-03-02', timezone: input.timezone })
+      .set(headers)
+      .expect(200);
+    expect(history.body).toEqual([
+      expect.objectContaining({
+        id: firstLog.id,
+        date: input.date,
+        exerciseId: exercise.id,
+      }),
+    ]);
+    const other = await request(app.getHttpServer())
+      .get('/practice/week')
+      .query({ date: '2020-03-02', timezone: input.timezone })
+      .set('Authorization', `Bearer ${signTestToken(bobId)}`)
+      .expect(200);
+    expect(other.body).toEqual([]);
   });
 
   it('rejects a syntactically-invalid token', async () => {

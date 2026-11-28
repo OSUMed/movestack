@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { SymbolView } from 'expo-symbols';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BulkEditView } from './BulkEditView';
 import { CollectionsView } from './CollectionsView';
@@ -31,7 +32,7 @@ const TITLES: Record<ExercisesSegment, string> = {
  */
 export function ExercisesScreen({ pinned }: { pinned?: ExercisesSegment }) {
   const styles = useQuietStyles(makeStyles);
-  const { gutter } = useQuiet();
+  const { gutter, q } = useQuiet();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const chosen = useLibraryStore((s) => s.segment);
@@ -51,6 +52,27 @@ export function ExercisesScreen({ pinned }: { pinned?: ExercisesSegment }) {
             {TITLES[pinned ?? 'library']}
           </Text>
           <View style={styles.actions}>
+            <Pressable
+              onPress={() => router.push('/past-practice')}
+              accessibilityRole="button"
+              accessibilityLabel="Past practice"
+              style={{
+                width: 44,
+                height: 44,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <SymbolView
+                name={{
+                  ios: 'clock.arrow.circlepath',
+                  android: 'history',
+                  web: 'history',
+                }}
+                size={22}
+                tintColor={q.secondary}
+              />
+            </Pressable>
             <MenuButton />
             <QuietButton
               label="Add"

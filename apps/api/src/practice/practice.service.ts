@@ -2,10 +2,12 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { Prisma } from '../generated/prisma/client.js';
 import { DayService } from '../day/day.service.js';
+import { wallClock, wallClockToInstant } from '../day/day.util.js';
 import {
   addDays,
   adherenceTargets,
@@ -96,6 +98,83 @@ export class PracticeService {
   undo(ownerId: string, id: string) {
     return this.locked(ownerId, async (tx) => {
       await tx.practiceLog.deleteMany({ where: { ownerId, id } });
+    });
+  }
+  /** A bounded batch, including sleeping exercises. Behavioral dates win
+   * over timestamps, matching stats and analytics for legacy logs too. */
+  week(ownerId: string, date: string, timezone: string) {
+    return this.prisma.$queryRaw`
+      SELECT l.id, l.exercise_id AS "exerciseId", l.performed_at AS "performedAt",
+        to_char(${logDay(timezone)}, 'YYYY-MM-DD') AS "date"
+      FROM practice_logs l
+      WHERE l.owner_id=${ownerId}::uuid
+        AND ${logDay(timezone)} BETWEEN ${date}::date AND ${date}::date + 6
+      ORDER BY l.performed_at, l.id`;
+  }
+
+  /** Date-only corrections never start/end a day or change its plan. The
+   * request ledger survives Undo, so a delayed retry cannot recreate a log.
+   * Historical requests use a tagged JSON signature; normal completions
+   * retain their existing array signature and reject cross-route reuse. */
+  async historical(
+    ownerId: string,
+    input: {
+      exerciseId: string;
+      date: string;
+      timezone: string;
+      requestId: string;
+    },
+  ) {
+    const { exerciseId, date, timezone, requestId } = input;
+    if (date > wallClock(new Date(), timezone).date)
+      throw new BadRequestException('Cannot log a future date');
+    return this.locked(ownerId, async (tx) => {
+      await this.own(tx, ownerId, [exerciseId]);
+      const signature = { kind: 'historical', exerciseId, date, timezone };
+      const previous = await tx.practiceRequest.findUnique({
+        where: { ownerId_id: { ownerId, id: requestId } },
+      });
+      if (previous) {
+        const saved = previous.exerciseIds as typeof signature;
+        if (
+          saved.kind !== signature.kind ||
+          saved.exerciseId !== exerciseId ||
+          saved.date !== date ||
+          saved.timezone !== timezone
+        )
+          throw new ConflictException(
+            'Request ID already used for another completion',
+          );
+        const logs = await tx.practiceLog.findMany({
+          where: { ownerId, id: { in: previous.logIds as string[] } },
+        });
+        return { log: logs[0] ? { ...logs[0], date } : null };
+      }
+      const existing = await tx.$queryRaw<{ id: string }[]>`
+        SELECT l.id FROM practice_logs l WHERE l.owner_id=${ownerId}::uuid
+          AND l.exercise_id=${exerciseId}::uuid AND ${logDay(timezone)}=${date}::date
+        LIMIT 1`;
+      // A stale client may think this square is empty. Never add a second
+      // log in that case, and never replace or delete an existing record.
+      const log = existing.length
+        ? null
+        : await tx.practiceLog.create({
+            data: {
+              ownerId,
+              exerciseId,
+              behavioralDate: new Date(date),
+              performedAt: wallClockToInstant(date, 12, timezone),
+            },
+          });
+      await tx.practiceRequest.create({
+        data: {
+          ownerId,
+          id: requestId,
+          exerciseIds: signature,
+          logIds: log ? [log.id] : [],
+        },
+      });
+      return { log: log ? { ...log, date } : null };
     });
   }
   async history(ownerId: string, exerciseId: string) {
