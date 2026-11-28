@@ -10,3 +10,4 @@ export {
   runQuickAdd,
   type QuickAddProgress,
 } from '../../web/src/lib/quickAdd';
+export * from '../../web/src/lib/analyticsTable';
