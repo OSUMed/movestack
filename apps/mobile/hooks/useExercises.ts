@@ -9,6 +9,7 @@ import {
 } from '@/lib/library';
 import type { Exercise, ExerciseInput } from '@/lib/types';
 import { useAuthStore } from '@/stores/authStore';
+import { toast } from '@/stores/toastStore';
 
 export type { ExerciseInput };
 export type ExerciseStatus = 'active' | 'sleeping' | 'all';
@@ -95,6 +96,35 @@ export function useBulkUpdateExercises() {
       apiClient.patch('/exercises/bulk/update', body),
     onSuccess: invalidate,
   });
+}
+
+/** Sleep or wake one exercise (sleeping hides it from the library without
+ * deleting anything), through the same atomic bulk endpoint the Edit
+ * screen uses, with an Undo that reverses it. */
+export function useSleepExercise() {
+  const invalidate = useInvalidate();
+  const setArchived = async (id: string, archived: boolean) => {
+    await apiClient.patch('/exercises/bulk/update', {
+      newCollections: [],
+      updates: [{ id, archived }],
+    });
+    await invalidate();
+  };
+  return async (exercise: { id: string; name: string }, archived = true) => {
+    try {
+      await setArchived(exercise.id, archived);
+      toast(
+        archived ? `${exercise.name} is sleeping` : `${exercise.name} is awake`,
+        () => setArchived(exercise.id, !archived),
+      );
+    } catch {
+      toast(
+        archived
+          ? 'Could not sleep that exercise'
+          : 'Could not wake that exercise',
+      );
+    }
+  };
 }
 
 /** Quick Add, using the web's resumable save sequence: a retry after a

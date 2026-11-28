@@ -38,6 +38,7 @@ export function ExerciseRow({
   onAddToday,
   onToggleFocus,
   onLog,
+  onSleep,
 }: {
   exercise: Exercise;
   stats: LibraryStats | undefined;
@@ -49,6 +50,7 @@ export function ExerciseRow({
   onAddToday: () => void;
   onToggleFocus: () => void;
   onLog: () => void;
+  onSleep: () => void;
 }) {
   const styles = useQuietStyles(makeStyles);
   const { q } = useQuiet();
@@ -80,6 +82,7 @@ export function ExerciseRow({
           params: { id: exercise.id, focus: 'collections' },
         }),
     },
+    { label: 'Sleep', onPress: onSleep },
   ];
 
   const left: SwipeAction[] = onToday

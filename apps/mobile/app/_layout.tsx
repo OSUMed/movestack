@@ -145,6 +145,21 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="quick-add"
+                options={{ presentation: 'modal', headerShown: false }}
+              />
+              <Stack.Screen
+                name="exercise-edit"
+                options={{ presentation: 'modal', headerShown: false }}
+              />
+              <Stack.Screen
+                name="collections/[id]"
+                options={{
+                  title: 'Collection',
+                  headerBackButtonDisplayMode: 'minimal',
+                }}
+              />
+              <Stack.Screen
                 name="exercises/[id]"
                 options={{
                   title: 'Exercise',

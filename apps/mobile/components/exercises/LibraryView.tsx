@@ -17,7 +17,7 @@ import { QuietButton } from '@/components/quiet/Button';
 import { PillRow } from '@/components/quiet/PillRow';
 import { closeOpenRow } from '@/components/quiet/SwipeRow';
 import { useDay } from '@/hooks/useDay';
-import { useExercises } from '@/hooks/useExercises';
+import { useExercises, useSleepExercise } from '@/hooks/useExercises';
 import { useFocusBasket } from '@/hooks/useFocusBasket';
 import { usePractice } from '@/hooks/usePractice';
 import { usePracticeActions } from '@/hooks/usePracticeActions';
@@ -69,6 +69,7 @@ export function LibraryView() {
   const p = usePractice(day.data?.behavioralDate);
   const actions = usePracticeActions();
   const focus = useFocusBasket();
+  const sleep = useSleepExercise();
 
   const stat = useMemo(() => statsLookup(p.stats.data), [p.stats.data]);
   const collections = useMemo(() => collectionsIn(data), [data]);
@@ -228,7 +229,11 @@ export function LibraryView() {
               variant="text"
               onPress={() => s.set({ selected: allFilteredIds })}
             />
-            <QuietButton label="Done" variant="text" onPress={endSelect} />
+            <QuietButton
+              label="Clear"
+              variant="text"
+              onPress={() => s.set({ selected: [] })}
+            />
           </View>
         ) : (
           <View style={styles.tools}>
@@ -315,7 +320,7 @@ export function LibraryView() {
         onScrollBeginDrag={closeOpenRow}
         contentContainerStyle={{
           paddingHorizontal: gutter,
-          paddingBottom: s.selectMode ? 120 : space[6],
+          paddingBottom: s.selectMode ? 160 : space[6],
         }}
         ListHeaderComponent={header}
         ListEmptyComponent={empty}
@@ -370,23 +375,37 @@ export function LibraryView() {
             onAddToday={() => void actions.addToToday([item.id])}
             onToggleFocus={() => focus.toggle(item.id)}
             onLog={() => void actions.log([item.id])}
+            onSleep={() => void sleep(item)}
           />
         )}
       />
 
-      {s.selectMode && s.selected.length > 0 && (
+      {s.selectMode && (
         <View style={[styles.bar, { paddingHorizontal: gutter }]}>
-          <Text style={styles.barCount}>{s.selected.length} selected</Text>
+          <View style={styles.barTop}>
+            <Text style={styles.barCount}>
+              {s.selected.length === 0
+                ? 'Tap exercises to select'
+                : `${s.selected.length} selected`}
+            </Text>
+            <QuietButton label="Done" variant="text" onPress={endSelect} />
+          </View>
           <View style={styles.barActions}>
-            <QuietButton label="Today" onPress={() => void bulk('today')} />
+            <QuietButton
+              label="Add to Today"
+              disabled={s.selected.length === 0}
+              onPress={() => void bulk('today')}
+            />
             <QuietButton
               label="Focus"
               variant="secondary"
+              disabled={s.selected.length === 0}
               onPress={() => void bulk('focus')}
             />
             <QuietButton
               label="Log"
               variant="secondary"
+              disabled={s.selected.length === 0}
               onPress={() => void bulk('log')}
             />
           </View>
@@ -473,11 +492,13 @@ const makeStyles = (q: QuietPalette) =>
       backgroundColor: q.elevated,
       borderTopWidth: stroke.divider,
       borderTopColor: q.divider,
+      gap: space[2],
+    },
+    barTop: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      columnGap: space[3],
     },
     barCount: { ...type('label'), color: q.text },
-    barActions: { flexDirection: 'row', columnGap: space[2] },
+    barActions: { flexDirection: 'row', columnGap: space[2], flexWrap: 'wrap' },
   });
