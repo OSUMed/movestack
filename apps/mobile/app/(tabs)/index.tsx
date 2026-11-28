@@ -43,7 +43,8 @@ import { useFocusBasket } from '@/hooks/useFocusBasket';
 import { usePracticeActions } from '@/hooks/usePracticeActions';
 import { closeOpenRow } from '@/components/quiet/SwipeRow';
 import { MENU_ICONS, exerciseMenuGroups } from '@/lib/exerciseMenu';
-import { statsLookup, suggestionsFor } from '@/lib/library';
+import { todaySuggestions } from '@/lib/todaySuggestions';
+import { type } from '@/theme/quietJoy';
 import { usePractice } from '@/hooks/usePractice';
 import { useEndReveal } from '@/hooks/useEndReveal';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
@@ -411,6 +412,49 @@ export default function TodayScreen() {
                 )}
               </View>
             )}
+            {status === 'active' &&
+              todaySuggestions(
+                library.data ?? [],
+                p.stats.data ?? [],
+                (rows ?? []).map((r) => r.exerciseId),
+              ).length > 0 && (
+                <View style={{ marginTop: space[8], gap: space[3] }}>
+                  <SectionHeader title="Suggested exercises" />
+                  {todaySuggestions(
+                    library.data ?? [],
+                    p.stats.data ?? [],
+                    (rows ?? []).map((r) => r.exerciseId),
+                  ).map(({ exercise, reasons }) => (
+                    <View
+                      key={exercise.id}
+                      style={{
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        gap: space[3],
+                        paddingVertical: space[3],
+                        borderBottomWidth: 1,
+                        borderBottomColor: q.divider,
+                      }}
+                    >
+                      <View style={{ flex: 1, gap: space[1] }}>
+                        <Text style={[type('title'), { color: q.text }]}>
+                          {exercise.name}
+                        </Text>
+                        <Text style={[type('meta'), { color: q.secondary }]}>
+                          {reasons.join(' · ')}
+                        </Text>
+                      </View>
+                      <QuietButton
+                        label="Add"
+                        variant="text"
+                        accessibilityLabel={`Add ${exercise.name} to Today`}
+                        disabled={actions.adding}
+                        onPress={() => void actions.addToToday([exercise.id])}
+                      />
+                    </View>
+                  ))}
+                </View>
+              )}
             <Dismissable visible={status === 'active' && !showEndSlider}>
               <EndHint onPress={endReveal.reveal} />
             </Dismissable>
@@ -554,10 +598,10 @@ export default function TodayScreen() {
           })();
         }}
         presentIds={(rows ?? []).map((item) => item.exerciseId)}
-        suggestions={suggestionsFor(
+        suggestions={todaySuggestions(
           library.data ?? [],
-          statsLookup(p.stats.data),
-          { exclude: (rows ?? []).map((item) => item.exerciseId) },
+          p.stats.data ?? [],
+          (rows ?? []).map((item) => item.exerciseId),
         )}
         addLabel={(n) => (n === 0 ? 'Add to Today' : `Add ${n} to Today`)}
         saving={p.add.isPending || p.remove.isPending}
