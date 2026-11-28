@@ -12,6 +12,7 @@ import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
 import { CelebrationHost } from '@/components/day/Celebration';
 import { ContextMenuHost } from '@/components/quiet/ContextMenu';
+import { ConfirmHost } from '@/components/quiet/ConfirmSheet';
 import { UndoToastHost } from '@/components/quiet/UndoToast';
 import { useQuiet } from '@/hooks/useQuiet';
 import { useTheme } from '@/hooks/useTheme';
@@ -196,6 +197,13 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="analytics/exercises"
+                options={{
+                  title: '',
+                  headerBackButtonDisplayMode: 'minimal',
+                }}
+              />
+              <Stack.Screen
                 name="exercises/[id]"
                 options={{
                   title: 'Exercise',
@@ -211,6 +219,7 @@ export default function RootLayout() {
           <CelebrationHost />
           {session && <UndoToastHost />}
           <ContextMenuHost />
+          <ConfirmHost />
         </ThemeProvider>
       </QueryClientProvider>
     </GestureHandlerRootView>

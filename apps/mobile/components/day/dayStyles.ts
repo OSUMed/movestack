@@ -30,4 +30,11 @@ export const makeDayStyles = (q: QuietPalette) =>
     emptyTitle: { ...type('milestone'), color: q.text },
     emptyBody: { ...type('body'), color: q.secondary },
     reopen: { alignSelf: 'stretch', marginTop: space[4], gap: space[6] },
+    // Keeps End Day visually apart from exercise management above it.
+    endSeparator: {
+      height: stroke.divider,
+      backgroundColor: q.divider,
+      marginTop: space[6],
+      marginBottom: space[4],
+    },
   });

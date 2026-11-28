@@ -69,6 +69,54 @@ export function quietPalette(
     : { palette, dark: nativeDark };
 }
 
+/**
+ * Quiet Joy v1.1: every screen is one of three color contexts.
+ *
+ * - `immersive` (the default): the theme's own tinted palette, unchanged
+ *   from v1.0 - the Start/End Day rituals, Weekly Journey and celebrations.
+ * - `functional`: a neutral canvas (white or near-black charcoal, shared
+ *   across every theme) with that theme's accent, strongAccent, accentSoft
+ *   and motif preserved exactly - everyday working screens (Library, Bulk
+ *   Edit, Collections, Past Practice, Analytics, Plan, Settings) and the
+ *   expressive ones that keep the theme alive through typography,
+ *   illustration and accents rather than a tinted background (Today,
+ *   Focus, Analytics' overview, Authentication).
+ *
+ * `functional` is a palette resolution, not a visual style - Expressive
+ * screens use the same neutral colors as purely Functional ones and differ
+ * only in how much editorial type, illustration and motion they layer on
+ * top. See docs/design/quiet-joy v1.1.
+ */
+export type QuietContext = 'immersive' | 'functional';
+
+const NEUTRAL = raw.neutral;
+
+/** The neutral foundation for this appearance - same for every theme that
+ * shares it, so it's computed once rather than duplicated per theme. */
+function neutralFoundation(dark: boolean) {
+  const n = dark ? NEUTRAL.dark : NEUTRAL.light;
+  return {
+    background: n.canvas,
+    surface: n.surface,
+    elevated: n.elevated,
+    text: n.textPrimary,
+    secondary: n.textSecondary,
+    muted: n.textMuted,
+    divider: n.divider,
+    onAccent: n.onAccent,
+  };
+}
+
+/** `palette` with its neutral surfaces swapped for the shared functional
+ * foundation; accent, strongAccent, accentSoft, motif and the semantic
+ * success/danger/focus tokens are preserved exactly from the theme. */
+export function functionalPalette(
+  palette: QuietPalette,
+  dark: boolean,
+): QuietPalette {
+  return { ...palette, ...neutralFoundation(dark) };
+}
+
 const FAMILY: Record<string, string> = {
   'Lora-400': 'Lora_400Regular',
   'Inter-400': 'Inter_400Regular',

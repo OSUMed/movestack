@@ -30,7 +30,10 @@ it('keeps the Suggested exercises surface and direct add action wired into Today
     new URL('../app/(tabs)/index.tsx', import.meta.url),
     'utf8',
   );
-  expect(source).toContain('title="Suggested exercises"');
+  // Collapsed by default into a compact row (Quiet Joy's "possibilities on
+  // demand"); the heading text changed but the surface and the add action
+  // must stay.
+  expect(source).toContain('Suggested for you');
   expect(source).toContain('actions.addToToday([exercise.id])');
   expect(source).toContain('todaySuggestions(');
 });

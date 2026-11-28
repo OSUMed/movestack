@@ -57,7 +57,9 @@ const makeStyles = (q: QuietPalette) =>
       borderRadius: radius.pill,
       backgroundColor: q.surface,
     },
-    pillOn: { backgroundColor: q.strongAccent },
+    // Soft emphasis, not a filled control: accentSoft reads as "selected"
+    // without competing with the screen's one strongAccent action.
+    pillOn: { backgroundColor: q.accentSoft },
     label: { ...type('label'), fontSize: 14, color: q.secondary },
-    labelOn: { color: q.onAccent },
+    labelOn: { color: q.strongAccent },
   });

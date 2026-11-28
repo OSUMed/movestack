@@ -20,6 +20,8 @@ export const MENU_ICONS = {
   removeCollection: icon('folder.badge.minus', 'folder_off'),
   sleep: icon('moon', 'bedtime'),
   wake: icon('sunrise', 'wb_twilight'),
+  spotlightOn: icon('star.fill', 'star'),
+  spotlightOff: icon('star', 'star_border'),
   open: icon('arrow.up.right', 'open_in_new'),
   up: icon('arrow.up', 'arrow_upward'),
   down: icon('arrow.down', 'arrow_downward'),
@@ -41,6 +43,10 @@ export interface ExerciseMenuOptions {
   /** Only when the exercise isn't on Today yet. */
   onAddToday?: () => void;
   onSleep?: () => void;
+  /** A personal analytics visibility preference, independent of practice
+   * and scheduling - omit to leave it out of the menu entirely. */
+  spotlighted?: boolean;
+  onToggleSpotlight?: () => void;
   /** Screen-specific actions (e.g. Remove from Today), in their own group. */
   extra?: ContextMenuItem[];
 }
@@ -86,6 +92,17 @@ export function exerciseMenuGroups(o: ExerciseMenuOptions): ContextMenuGroups {
       icon: MENU_ICONS.collections,
       onPress: o.onCollections,
     },
+    ...(o.onToggleSpotlight
+      ? [
+          {
+            label: o.spotlighted ? 'Remove from Spotlight' : 'Add to Spotlight',
+            icon: o.spotlighted
+              ? MENU_ICONS.spotlightOn
+              : MENU_ICONS.spotlightOff,
+            onPress: o.onToggleSpotlight,
+          },
+        ]
+      : []),
   ];
   const availability: ContextMenuItem[] = o.onSleep
     ? [

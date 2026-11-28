@@ -69,9 +69,10 @@ describe('dayCopy', () => {
     expect(dayCopy({ ...base, firstUpName: undefined }).subtitle).toBe(
       'Everything on today is done. Add more, or call it a day.',
     );
+    // Nothing scheduled: the empty state below says so; no subtitle here.
     expect(
       dayCopy({ ...base, firstUpName: undefined, count: 0 }).subtitle,
-    ).toBe('Add an exercise whenever you like.');
+    ).toBe('');
   });
 
   it('closes with a short, warm message once the day is over', () => {

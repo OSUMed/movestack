@@ -74,6 +74,17 @@ export function useDay() {
     onSuccess,
     onError,
   });
+  // Clears today's own start/end timestamps so the start slider shows
+  // again; practice already logged today is a separate record and stays.
+  const restart = useMutation({
+    mutationFn: (behavioralDate: string) =>
+      apiClient.post<DayState>('/day/restart', {
+        timezone: deviceTimezone(),
+        behavioralDate,
+      }),
+    onSuccess,
+    onError,
+  });
 
-  return { day, start, end, reopen };
+  return { day, start, end, reopen, restart };
 }

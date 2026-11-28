@@ -21,6 +21,7 @@ import { useExercises, useSleepExercise } from '@/hooks/useExercises';
 import { useFocusBasket } from '@/hooks/useFocusBasket';
 import { usePractice } from '@/hooks/usePractice';
 import { usePracticeActions } from '@/hooks/usePracticeActions';
+import { useSpotlight } from '@/hooks/useSpotlight';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { pickOne } from '@/lib/actions';
 import {
@@ -70,6 +71,7 @@ export function LibraryView() {
   const actions = usePracticeActions();
   const focus = useFocusBasket();
   const sleep = useSleepExercise();
+  const spotlight = useSpotlight();
 
   const stat = useMemo(() => statsLookup(p.stats.data), [p.stats.data]);
   const collections = useMemo(() => collectionsIn(data), [data]);
@@ -382,6 +384,8 @@ export function LibraryView() {
             onToggleFocus={() => focus.toggle(item.id)}
             onLog={() => void actions.log([item.id])}
             onSleep={() => void sleep(item)}
+            spotlighted={spotlight.hasExercise(item.id)}
+            onToggleSpotlight={() => spotlight.toggleExercise(item.id)}
           />
         )}
       />
