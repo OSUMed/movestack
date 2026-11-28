@@ -10,13 +10,16 @@ import {
   Text,
   View,
 } from 'react-native';
-import {
+import Animated, {
+  FadeIn,
+  FadeOut,
   useAnimatedReaction,
   useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SymbolView } from 'expo-symbols';
 import { AwakeRow } from '@/components/day/Awakening';
 import { TALLY_START_MS, TALLY_STEP_MS } from '@/components/day/Celebration';
 import type { Origin } from '@/components/day/celebrationMath';
@@ -45,11 +48,10 @@ import { usePracticeActions } from '@/hooks/usePracticeActions';
 import { closeOpenRow } from '@/components/quiet/SwipeRow';
 import { MENU_ICONS, exerciseMenuGroups } from '@/lib/exerciseMenu';
 import { todaySuggestions } from '@/lib/todaySuggestions';
-import { type } from '@/theme/quietJoy';
 import { usePractice } from '@/hooks/usePractice';
 import { useEndReveal } from '@/hooks/useEndReveal';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
-import { layout, space } from '@/theme/quietJoy';
+import { layout, motion, radius, space, type } from '@/theme/quietJoy';
 import { dayCopy, greetingFor, motifFor, practiceMeta } from '@/lib/dayCopy';
 import { eveningSummary } from '@/lib/eveningSummary';
 import { weeklyGoal, type WeekExercise } from '@/lib/weekReflection';
@@ -73,6 +75,9 @@ export default function TodayScreen() {
   const spotlight = useSpotlight();
   const library = useExercises();
   const [adding, setAdding] = useState(false);
+  // Possibilities on demand: collapsed by default, so Today stays about
+  // what's committed. Expanding is a this-visit choice, not a preference.
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
   const [closing, setClosing] = useState(false);
   const [holdActive, setHoldActive] = useState(false);
@@ -142,6 +147,15 @@ export default function TodayScreen() {
   }, [holdActive]);
 
   const rows = p.today.data;
+  const suggestions = useMemo(
+    () =>
+      todaySuggestions(
+        library.data ?? [],
+        p.stats.data ?? [],
+        (rows ?? []).map((r) => r.exerciseId),
+      ),
+    [library.data, p.stats.data, rows],
+  );
   const logsByExercise = useMemo(
     () => new Map((p.stats.data ?? []).map((s) => [s.exerciseId, s.todayLogs])),
     [p.stats.data],
@@ -414,49 +428,105 @@ export default function TodayScreen() {
                 )}
               </View>
             )}
-            {status === 'active' &&
-              todaySuggestions(
-                library.data ?? [],
-                p.stats.data ?? [],
-                (rows ?? []).map((r) => r.exerciseId),
-              ).length > 0 && (
-                <View style={{ marginTop: space[8], gap: space[3] }}>
-                  <SectionHeader title="Suggested exercises" />
-                  {todaySuggestions(
-                    library.data ?? [],
-                    p.stats.data ?? [],
-                    (rows ?? []).map((r) => r.exerciseId),
-                  ).map(({ exercise, reasons }) => (
-                    <View
-                      key={exercise.id}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: space[3],
-                        paddingVertical: space[3],
-                        borderBottomWidth: 1,
-                        borderBottomColor: q.divider,
-                      }}
-                    >
-                      <View style={{ flex: 1, gap: space[1] }}>
-                        <Text style={[type('title'), { color: q.text }]}>
-                          {exercise.name}
-                        </Text>
-                        <Text style={[type('meta'), { color: q.secondary }]}>
-                          {reasons.join(' · ')}
-                        </Text>
+            {status === 'active' && suggestions.length > 0 && (
+              <View style={{ marginTop: space[8] }}>
+                <Pressable
+                  onPress={() => {
+                    haptics.tick();
+                    setSuggestionsOpen((v) => !v);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: suggestionsOpen }}
+                  accessibilityLabel={`Suggested for you, ${suggestions.length} ${suggestions.length === 1 ? 'exercise' : 'exercises'}`}
+                  accessibilityHint={
+                    suggestionsOpen ? 'Collapses the list' : 'Shows the list'
+                  }
+                  style={({ pressed }) => [
+                    {
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      minHeight: layout.hitTarget,
+                      columnGap: space[2],
+                      borderRadius: radius.field,
+                    },
+                    pressed && { backgroundColor: q.surface },
+                  ]}
+                >
+                  <SymbolView
+                    name={{
+                      ios: 'sparkles',
+                      android: 'auto_awesome',
+                      web: 'auto_awesome',
+                    }}
+                    size={16}
+                    tintColor={q.secondary}
+                  />
+                  <Text
+                    style={[type('title'), { color: q.text, flex: 1 }]}
+                    numberOfLines={1}
+                  >
+                    Suggested for you
+                  </Text>
+                  <Text style={[type('meta'), { color: q.secondary }]}>
+                    {suggestions.length}{' '}
+                    {suggestions.length === 1 ? 'exercise' : 'exercises'}
+                  </Text>
+                  <SymbolView
+                    name={{
+                      ios: suggestionsOpen ? 'chevron.down' : 'chevron.right',
+                      android: suggestionsOpen
+                        ? 'expand_less'
+                        : 'chevron_right',
+                      web: suggestionsOpen ? 'expand_less' : 'chevron_right',
+                    }}
+                    size={14}
+                    tintColor={q.secondary}
+                  />
+                </Pressable>
+
+                {suggestionsOpen && (
+                  <Animated.View
+                    entering={reducedMotion ? undefined : FadeIn}
+                    exiting={reducedMotion ? undefined : FadeOut}
+                    style={{ gap: space[3], marginTop: space[3] }}
+                  >
+                    {suggestions.map(({ exercise, reasons }) => (
+                      <View
+                        key={exercise.id}
+                        style={{
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          gap: space[3],
+                          paddingVertical: space[3],
+                          borderBottomWidth: 1,
+                          borderBottomColor: q.divider,
+                        }}
+                      >
+                        <View style={{ flex: 1, gap: space[1] }}>
+                          <Text style={[type('title'), { color: q.text }]}>
+                            {exercise.name}
+                          </Text>
+                          <Text
+                            style={[type('meta'), { color: q.secondary }]}
+                          >
+                            {reasons.join(' · ')}
+                          </Text>
+                        </View>
+                        <QuietButton
+                          label="Add"
+                          variant="text"
+                          accessibilityLabel={`Add ${exercise.name} to Today`}
+                          disabled={actions.adding}
+                          onPress={() =>
+                            void actions.addToToday([exercise.id])
+                          }
+                        />
                       </View>
-                      <QuietButton
-                        label="Add"
-                        variant="text"
-                        accessibilityLabel={`Add ${exercise.name} to Today`}
-                        disabled={actions.adding}
-                        onPress={() => void actions.addToToday([exercise.id])}
-                      />
-                    </View>
-                  ))}
-                </View>
-              )}
+                    ))}
+                  </Animated.View>
+                )}
+              </View>
+            )}
             <Dismissable visible={status === 'active' && !showEndSlider}>
               <EndHint onPress={endReveal.reveal} />
             </Dismissable>

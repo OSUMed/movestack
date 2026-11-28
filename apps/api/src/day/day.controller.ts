@@ -51,6 +51,15 @@ export class DayController {
     return this.day.reopen(user.id, d.timezone, d.behavioralDate);
   }
 
+  @Post('restart')
+  restart(
+    @CurrentUser() user: SupabaseUser,
+    @Body({ schema: dayTransitionSchema })
+    d: z.infer<typeof dayTransitionSchema>,
+  ) {
+    return this.day.restart(user.id, d.timezone, d.behavioralDate);
+  }
+
   @Post('extend')
   extend(
     @CurrentUser() user: SupabaseUser,
