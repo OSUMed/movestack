@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SheetContext } from '@/components/focus/SheetContext';
+import { VideoPlayer } from '@/components/focus/VideoPlayer';
 import { QuietButton } from '@/components/quiet/Button';
 import { useExercise } from '@/hooks/useExercises';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
@@ -18,9 +19,10 @@ const PROVIDER: Record<string, string> = {
 };
 
 /**
- * The exercise's videos as a sheet over the session. Each plays in the
- * in-app browser, which opens on top of the app, so the session, queue and
- * paused timer are exactly where you left them when you come back.
+ * The exercise's videos as a sheet over the session. YouTube and Vimeo play
+ * right here in a 16:9 player (removed when the sheet closes, which stops
+ * playback); anything else opens in the in-app browser. Either way the
+ * session, queue and paused timer are exactly where you left them.
  */
 export default function FocusVideoSheet() {
   const styles = useQuietStyles(makeStyles);
@@ -49,35 +51,39 @@ export default function FocusVideoSheet() {
       </View>
       {videos.map((v) => (
         <View key={v.url} style={styles.video}>
-          <Pressable
-            onPress={() => openLink(v.url)}
-            accessibilityRole="button"
-            accessibilityLabel={`Play ${v.title}`}
-            style={({ pressed }) => [
-              styles.player,
-              pressed && { opacity: 0.85 },
-            ]}
-          >
-            {v.thumbnail && (
-              <Image
-                source={v.thumbnail}
-                style={StyleSheet.absoluteFill}
-                contentFit="cover"
-                transition={150}
-              />
-            )}
-            <View style={[styles.play, { backgroundColor: q.strongAccent }]}>
-              <SymbolView
-                name={{
-                  ios: 'play.fill',
-                  android: 'play_arrow',
-                  web: 'play_arrow',
-                }}
-                size={22}
-                tintColor={q.onAccent}
-              />
-            </View>
-          </Pressable>
+          {v.embedUrl ? (
+            <VideoPlayer embedUrl={v.embedUrl} url={v.url} />
+          ) : (
+            <Pressable
+              onPress={() => openLink(v.url)}
+              accessibilityRole="button"
+              accessibilityLabel={`Open ${v.title}`}
+              style={({ pressed }) => [
+                styles.player,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              {v.thumbnail && (
+                <Image
+                  source={v.thumbnail}
+                  style={StyleSheet.absoluteFill}
+                  contentFit="cover"
+                  transition={150}
+                />
+              )}
+              <View style={[styles.play, { backgroundColor: q.strongAccent }]}>
+                <SymbolView
+                  name={{
+                    ios: 'arrow.up.right',
+                    android: 'open_in_new',
+                    web: 'open_in_new',
+                  }}
+                  size={22}
+                  tintColor={q.onAccent}
+                />
+              </View>
+            </Pressable>
+          )}
           <Text style={styles.name} numberOfLines={2}>
             {v.title}
           </Text>

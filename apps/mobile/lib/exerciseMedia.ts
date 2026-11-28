@@ -1,4 +1,5 @@
 import type { Exercise } from '@/lib/types';
+import { getVideoEmbedUrl } from '../../web/src/lib/video-embed';
 import { getYoutubeId } from '../../web/src/lib/youtube';
 
 export interface VideoRef {
@@ -7,6 +8,8 @@ export interface VideoRef {
   provider: 'youtube' | 'vimeo' | 'instagram' | 'external';
   /** A still to show before playing, when the provider offers one. */
   thumbnail: string | null;
+  /** A trusted player URL for in-app playback, or null (open externally). */
+  embedUrl: string | null;
 }
 
 const URL_RE = /https?:\/\/[^\s)<>"']+/gi;
@@ -53,6 +56,7 @@ export function videosOf(exercise: Exercise): VideoRef[] {
           v.title?.trim() ||
           (provider === 'youtube' ? 'YouTube video' : 'Video'),
         thumbnail: id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null,
+        embedUrl: getVideoEmbedUrl(v.url),
       };
     });
 }
