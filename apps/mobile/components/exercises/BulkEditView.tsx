@@ -248,9 +248,13 @@ export function BulkEditView() {
                   onChange={(v) => edit(item.id, { priority: v })}
                 />
                 <Pressable
-                  onPress={() =>
-                    pickOne('Frequency', FREQUENCIES, frequency ?? '', (v) =>
-                      edit(item.id, { frequency: v }),
+                  onPress={(e) =>
+                    pickOne(
+                      e.currentTarget,
+                      'Frequency',
+                      FREQUENCIES,
+                      frequency ?? '',
+                      (v) => edit(item.id, { frequency: v }),
                     )
                   }
                   accessibilityRole="button"

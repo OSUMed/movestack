@@ -21,6 +21,7 @@ import { Stepper } from '@/components/quiet/Stepper';
 import { useCollections, useCreateCollection } from '@/hooks/useCollections';
 import { useQuickAddExercise } from '@/hooks/useExercises';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { ContextMenuHost } from '@/components/quiet/ContextMenu';
 import { pickOne } from '@/lib/actions';
 import { haptics } from '@/lib/haptics';
 import { CADENCE_OPTIONS, cadenceToInput, type Cadence } from '@/lib/library';
@@ -159,8 +160,14 @@ export default function QuickAddScreen() {
           value={
             cadence === 'custom' ? `${customTarget} per week` : cadenceLabel
           }
-          onPress={() =>
-            pickOne('Times per week', CADENCE_OPTIONS, cadence, setCadence)
+          onPress={(e) =>
+            pickOne(
+              e.currentTarget,
+              'Times per week',
+              CADENCE_OPTIONS,
+              cadence,
+              setCadence,
+            )
           }
         />
         {cadence === 'custom' && (
@@ -254,8 +261,14 @@ export default function QuickAddScreen() {
                 DIFFICULTIES.find((d) => d.value === difficulty)?.label ??
                 'Not set'
               }
-              onPress={() =>
-                pickOne('Difficulty', DIFFICULTIES, difficulty, setDifficulty)
+              onPress={(e) =>
+                pickOne(
+                  e.currentTarget,
+                  'Difficulty',
+                  DIFFICULTIES,
+                  difficulty,
+                  setDifficulty,
+                )
               }
             />
             <Field
@@ -340,6 +353,8 @@ export default function QuickAddScreen() {
         onCreate={(n) => void create(n)}
         onClose={() => setPicking(false)}
       />
+      {/* Pickers can't use the root Modal over this native modal screen. */}
+      <ContextMenuHost inline />
     </KeyboardAvoidingView>
   );
 }

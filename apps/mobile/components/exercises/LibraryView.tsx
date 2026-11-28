@@ -238,9 +238,13 @@ export function LibraryView() {
         ) : (
           <View style={styles.tools}>
             <Pressable
-              onPress={() =>
-                pickOne('Show', STATUS_OPTIONS, s.status, (status) =>
-                  s.set({ status }),
+              onPress={(e) =>
+                pickOne(
+                  e.currentTarget,
+                  'Show',
+                  STATUS_OPTIONS,
+                  s.status,
+                  (status) => s.set({ status }),
                 )
               }
               accessibilityRole="button"
@@ -255,8 +259,10 @@ export function LibraryView() {
               </Text>
             </Pressable>
             <Pressable
-              onPress={() =>
-                pickOne('Sort by', SORTS, s.sort, (sort) => s.set({ sort }))
+              onPress={(e) =>
+                pickOne(e.currentTarget, 'Sort by', SORTS, s.sort, (sort) =>
+                  s.set({ sort }),
+                )
               }
               accessibilityRole="button"
               accessibilityLabel={`Sort: ${sortLabel}`}

@@ -6,6 +6,7 @@ import {
   Text,
   TextInput,
   View,
+  type GestureResponderEvent,
   type TextInputProps,
 } from 'react-native';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
@@ -65,7 +66,7 @@ export function SelectField({
 }: {
   label: string;
   value: string;
-  onPress: () => void;
+  onPress: (e: GestureResponderEvent) => void;
 }) {
   const styles = useQuietStyles(makeStyles);
   const { q } = useQuiet();

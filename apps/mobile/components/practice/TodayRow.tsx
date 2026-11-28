@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   useAnimatedStyle,
@@ -11,7 +11,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { QuietButton } from '@/components/quiet/Button';
 import { SwipeRow, type SwipeAction } from '@/components/quiet/SwipeRow';
-import { showActions, type MenuAction } from '@/lib/actions';
+import {
+  useContextMenu,
+  type MenuAnchor,
+} from '@/components/quiet/ContextMenu';
+import type { ContextMenuGroups } from '@/stores/contextMenuStore';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import type { PracticeStats, TodayItem } from '@/lib/types';
 import {
@@ -44,7 +48,8 @@ interface TodayRowProps {
   onRemove: () => void;
   /** Long-press actions and swipe shortcuts, once the day has started.
    * Practice passes none. */
-  menu?: MenuAction[];
+  /** Long-press menu, built when opened. */
+  menu?: () => ContextMenuGroups;
   swipeLeft?: SwipeAction[];
   swipeRight?: SwipeAction[];
 }
@@ -75,6 +80,8 @@ export function TodayRow({
   const reducedMotion = useReducedMotion();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const lineRef = useRef<MenuAnchor>(null);
+  const { open: openMenu, hidden: menuHidden } = useContextMenu(lineRef);
   const pulse = useSharedValue(0);
   const completed = todayLogs.length > 0;
   // The API returns today's logs newest first.
@@ -115,70 +122,92 @@ export function TodayRow({
     else if (!completed) onComplete();
   }
 
-  const line = (
-    <View style={styles.line}>
-      <Pressable
-        onPress={() => setOpen((v) => !v)}
-        onLongPress={
-          menu && !locked ? () => showActions(name, menu) : undefined
-        }
-        delayLongPress={450}
-        disabled={locked}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open, disabled: locked }}
-        accessibilityLabel={name}
-        accessibilityHint={
-          locked
-            ? 'Start your day to use this'
-            : open
-              ? 'Hides details'
-              : 'Shows details'
-        }
-        style={styles.text}
-      >
-        <Text style={styles.title}>{name}</Text>
-        {meta ? (
-          <Text
-            style={[styles.meta, highlight && { color: q.strongAccent }]}
-            numberOfLines={open ? undefined : 1}
-          >
-            {meta}
-          </Text>
-        ) : null}
-      </Pressable>
+  // The whole line lifts with its menu, so it is drawn by one function in
+  // both places.
+  const canMenu = !!menu && !locked;
+  function showMenu() {
+    if (menu && !locked)
+      void openMenu(name, menu(), {
+        content: lineContent(),
+        style: styles.line,
+      });
+  }
 
-      <Pressable
-        onPress={onCircle}
-        disabled={!canAct}
-        accessibilityRole={mode === 'active' ? 'checkbox' : 'image'}
-        accessibilityLabel={
-          completed
-            ? `${name}, done. Undo latest completion`
-            : mode === 'active'
-              ? `Mark ${name} done`
-              : `${name}, not done`
-        }
-        accessibilityState={{ checked: completed, disabled: !canAct }}
-        style={styles.hit}
-      >
-        <View style={styles.ring} />
-        {completed && (
-          <>
-            <Animated.View
-              pointerEvents="none"
-              style={[styles.pulseRing, { borderColor: q.focus }, pulseRing]}
-            />
-            <Animated.View style={[styles.fill, bumpStyle]}>
-              <SymbolView
-                name={{ ios: 'checkmark', android: 'check', web: 'check' }}
-                size={component.exercise.checkIcon}
-                weight="semibold"
-                tintColor={q.onAccent}
+  function lineContent() {
+    return (
+      <>
+        <Pressable
+          onPress={() => setOpen((v) => !v)}
+          onLongPress={canMenu ? showMenu : undefined}
+          delayLongPress={450}
+          accessibilityActions={
+            canMenu ? [{ name: 'longpress', label: 'More actions' }] : undefined
+          }
+          onAccessibilityAction={(e) => {
+            if (e.nativeEvent.actionName === 'longpress') showMenu();
+          }}
+          disabled={locked}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open, disabled: locked }}
+          accessibilityLabel={name}
+          accessibilityHint={
+            locked
+              ? 'Start your day to use this'
+              : open
+                ? 'Hides details'
+                : 'Shows details'
+          }
+          style={styles.text}
+        >
+          <Text style={styles.title}>{name}</Text>
+          {meta ? (
+            <Text
+              style={[styles.meta, highlight && { color: q.strongAccent }]}
+              numberOfLines={open ? undefined : 1}
+            >
+              {meta}
+            </Text>
+          ) : null}
+        </Pressable>
+
+        <Pressable
+          onPress={onCircle}
+          disabled={!canAct}
+          accessibilityRole={mode === 'active' ? 'checkbox' : 'image'}
+          accessibilityLabel={
+            completed
+              ? `${name}, done. Undo latest completion`
+              : mode === 'active'
+                ? `Mark ${name} done`
+                : `${name}, not done`
+          }
+          accessibilityState={{ checked: completed, disabled: !canAct }}
+          style={styles.hit}
+        >
+          <View style={styles.ring} />
+          {completed && (
+            <>
+              <Animated.View
+                pointerEvents="none"
+                style={[styles.pulseRing, { borderColor: q.focus }, pulseRing]}
               />
-            </Animated.View>
-          </>
-        )}
-      </Pressable>
+              <Animated.View style={[styles.fill, bumpStyle]}>
+                <SymbolView
+                  name={{ ios: 'checkmark', android: 'check', web: 'check' }}
+                  size={component.exercise.checkIcon}
+                  weight="semibold"
+                  tintColor={q.onAccent}
+                />
+              </Animated.View>
+            </>
+          )}
+        </Pressable>
+      </>
+    );
+  }
+  const line = (
+    <View ref={lineRef} style={[styles.line, menuHidden && { opacity: 0 }]}>
+      {lineContent()}
     </View>
   );
 
