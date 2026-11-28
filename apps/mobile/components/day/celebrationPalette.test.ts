@@ -27,6 +27,10 @@ const STYLES: StyleId[] = [
   'summer',
   'ocean',
   'night',
+  'ink-paper',
+  'kyoto',
+  'alpine',
+  'rosewood',
 ];
 const luminance = (hex: string) => {
   const n = parseInt(hex.slice(1), 16);
@@ -43,7 +47,7 @@ describe('paletteFor', () => {
         energyPaletteFor(style, tokens, dark),
       ]) {
         expect(palette).toHaveLength(PALETTE_SIZE);
-        for (const color of palette) expect(color).toMatch(/^#[0-9a-f]{6}$/);
+        for (const color of palette) expect(color).toMatch(/^#[0-9a-f]{6}$/i);
       }
     }
   });

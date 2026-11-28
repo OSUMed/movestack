@@ -1,6 +1,11 @@
 import { mix } from '@/theme/color';
 import type { ThemeTokens } from '@/theme/tokens';
-import type { StyleId } from './celebrationMath';
+import {
+  editionCelebration,
+  PALETTE_SIZE,
+  type BaseStyle,
+  type StyleId,
+} from './celebrationMath';
 
 const WHITE = '#ffffff';
 
@@ -15,8 +20,17 @@ export function paletteFor(
   c: ThemeTokens,
   dark: boolean,
 ): string[] {
+  const edition = editionCelebration(style);
+  if (edition) {
+    const colors = edition[dark ? 'dark' : 'light'].objects;
+    return Array.from(
+      { length: PALETTE_SIZE },
+      (_, i) => colors[i % colors.length],
+    );
+  }
+
   const sparkle = c.progressComplete.sparkle ?? c.warm;
-  switch (style) {
+  switch (style as BaseStyle) {
     case 'confetti':
       return [
         c.primary,
@@ -111,9 +125,18 @@ export function energyPaletteFor(
   c: ThemeTokens,
   dark: boolean,
 ): string[] {
+  const edition = editionCelebration(style);
+  if (edition) {
+    const colors = edition[dark ? 'dark' : 'light'].energy;
+    return Array.from(
+      { length: PALETTE_SIZE },
+      (_, i) => colors[i % colors.length],
+    );
+  }
+
   const lift = (color: string, amount: number) =>
     dark ? mix(color, WHITE, amount) : mix(color, c.foreground, amount / 3);
-  switch (style) {
+  switch (style as BaseStyle) {
     case 'confetti':
       return [
         c.primary,

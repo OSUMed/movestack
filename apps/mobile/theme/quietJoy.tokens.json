@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.3.0",
   "units": "React Native dp; type sp; motion ms",
   "space": [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 56, 64],
   "radius": {
@@ -170,7 +170,7 @@
       "danger": "#A13E38",
       "focus": "#345B47"
     },
-    "Autumn Caf\u00e9": {
+    "Autumn Café": {
       "background": "#F3E9DB",
       "text": "#624330",
       "secondary": "#735943",
@@ -283,7 +283,7 @@
       "textSecondary": "#60645F",
       "textMuted": "#686C67",
       "divider": "#E2E4E1",
-      "onAccent": "#FFFFFF"
+      "progressTrack": "#E2E4E1"
     },
     "dark": {
       "canvas": "#191A1D",
@@ -293,7 +293,340 @@
       "textSecondary": "#B2B2BA",
       "textMuted": "#A5A5AE",
       "divider": "#36373C",
-      "onAccent": "#191A1D"
+      "progressTrack": "#36373C"
+    }
+  },
+  "lightRefinements": {
+    "Autumn Café": {
+      "strongAccent": "#80583D",
+      "accentSoft": "#E6CDB4",
+      "navigationSurface": "#EEE0CF"
+    },
+    "Warm Forest": {
+      "strongAccent": "#345B47",
+      "accentSoft": "#E3EDE3",
+      "navigationSurface": "#EDF0E8"
+    },
+    "Coastal Night": {
+      "strongAccent": "#306D68",
+      "accentSoft": "#E0F0EC",
+      "navigationSurface": "#E8EFED",
+      "accent": "#8FD7C6",
+      "secondary": "#526B68",
+      "muted": "#526B68",
+      "motif": "#CBB375"
+    },
+    "Golden Grove": {
+      "strongAccent": "#89601F",
+      "accentSoft": "#F5E8C9",
+      "navigationSurface": "#F5F0E4",
+      "background": "#FBF5E8",
+      "text": "#49402E",
+      "secondary": "#786B52"
+    },
+    "Mint & Lilac": {
+      "strongAccent": "#367563",
+      "accentSoft": "#E0F1E9",
+      "navigationSurface": "#F0EEF6",
+      "navigationInactive": "#6F6A7C",
+      "background": "#F7F5FA",
+      "text": "#49415D"
+    },
+    "Starlight": {
+      "strongAccent": "#425E9E",
+      "accentSoft": "#E8EDFA",
+      "navigationSurface": "#EEF0F7",
+      "navigationInactive": "#626C83",
+      "accent": "#7692D5",
+      "secondary": "#626C83",
+      "muted": "#626C83",
+      "motif": "#CBB375"
+    }
+  },
+  "editions": {
+    "ink-paper": {
+      "name": "Ink & Paper",
+      "description": "Ink-wash ridges, warm paper and antique gold.",
+      "motif": "constellation",
+      "celebration": {
+        "motion": "night",
+        "shape": "brush-leaf",
+        "energyShape": "spark",
+        "label": "brushstroke leaves",
+        "light": {
+          "objects": ["#41474D", "#626B73", "#888B88", "#B49A69"],
+          "energy": ["#B49A69", "#C8B58E", "#626B73"]
+        },
+        "dark": {
+          "objects": ["#D8D9D3", "#AEB5B5", "#858D89", "#C3AA78"],
+          "energy": ["#C3AA78", "#DDC79B", "#AEB5B5"]
+        }
+      },
+      "light": {
+        "palette": {
+          "background": "#F7F6F2",
+          "surface": "#EEEDE8",
+          "elevated": "#FDFCFA",
+          "text": "#292B2D",
+          "secondary": "#5D6062",
+          "muted": "#686B6D",
+          "divider": "#DCDCD6",
+          "strongAccent": "#41474D",
+          "accent": "#626B73",
+          "accentSoft": "#E7E8E7",
+          "expressiveAccent": "#B49A69",
+          "onAccent": "#FFFFFF",
+          "motif": "#B49A69",
+          "success": "#41474D",
+          "danger": "#A13E38",
+          "focus": "#41474D"
+        },
+        "navigation": {
+          "surface": "#F0EFEB",
+          "active": "#41474D",
+          "inactive": "#656764",
+          "divider": "#DEDED8"
+        }
+      },
+      "dark": {
+        "palette": {
+          "background": "#1E201F",
+          "surface": "#282B29",
+          "elevated": "#323532",
+          "text": "#F0EEE8",
+          "secondary": "#BDBDB6",
+          "muted": "#ADAEA6",
+          "divider": "#41433F",
+          "strongAccent": "#D8D9D3",
+          "accent": "#AEB5B5",
+          "accentSoft": "#373C3C",
+          "expressiveAccent": "#C3AA78",
+          "onAccent": "#202322",
+          "motif": "#C3AA78",
+          "success": "#D8D9D3",
+          "danger": "#FFAAA0",
+          "focus": "#D8D9D3"
+        },
+        "navigation": {
+          "surface": "#232624",
+          "active": "#D8D9D3",
+          "inactive": "#A3A6A1",
+          "divider": "#373A37"
+        }
+      }
+    },
+    "kyoto": {
+      "name": "Kyoto",
+      "description": "Matcha greens, bamboo shadows and a quiet garden path.",
+      "motif": "forest",
+      "celebration": {
+        "motion": "autumn",
+        "shape": "bamboo-leaf",
+        "energyShape": "mote",
+        "label": "bamboo leaves",
+        "light": {
+          "objects": ["#526B43", "#83936B", "#A3B18A", "#BC795C"],
+          "energy": ["#BC795C", "#D4A284", "#83936B"]
+        },
+        "dark": {
+          "objects": ["#B8CCA3", "#91A87D", "#78916B", "#D49A7E"],
+          "energy": ["#D49A7E", "#E3B59D", "#B8CCA3"]
+        }
+      },
+      "light": {
+        "palette": {
+          "background": "#F7F4EB",
+          "surface": "#EEEDE2",
+          "elevated": "#FCFAF5",
+          "text": "#333D32",
+          "secondary": "#5C6958",
+          "muted": "#647060",
+          "divider": "#D9DCCD",
+          "strongAccent": "#526B43",
+          "accent": "#83936B",
+          "accentSoft": "#E5EBDD",
+          "expressiveAccent": "#BC795C",
+          "onAccent": "#FFFFFF",
+          "motif": "#BC795C",
+          "success": "#526B43",
+          "danger": "#A13E38",
+          "focus": "#526B43"
+        },
+        "navigation": {
+          "surface": "#EEEEE4",
+          "active": "#526B43",
+          "inactive": "#666D60",
+          "divider": "#DCE0D2"
+        }
+      },
+      "dark": {
+        "palette": {
+          "background": "#242C24",
+          "surface": "#30392D",
+          "elevated": "#3B4537",
+          "text": "#E7EBDD",
+          "secondary": "#BDC7B3",
+          "muted": "#AAB6A0",
+          "divider": "#485343",
+          "strongAccent": "#B8CCA3",
+          "accent": "#91A87D",
+          "accentSoft": "#374735",
+          "expressiveAccent": "#D49A7E",
+          "onAccent": "#263325",
+          "motif": "#D49A7E",
+          "success": "#B8CCA3",
+          "danger": "#FFAAA0",
+          "focus": "#B8CCA3"
+        },
+        "navigation": {
+          "surface": "#2A3328",
+          "active": "#B8CCA3",
+          "inactive": "#AAB6A0",
+          "divider": "#414D3D"
+        }
+      }
+    },
+    "alpine": {
+      "name": "Alpine",
+      "description": "Slate peaks, evergreen silhouettes and cool mountain air.",
+      "motif": "forest",
+      "celebration": {
+        "motion": "winter",
+        "shape": "alpine-crystal",
+        "energyShape": "glint",
+        "label": "alpine snow crystals",
+        "light": {
+          "objects": ["#3C6278", "#7595A8", "#A6BAC7", "#839D93"],
+          "energy": ["#7595A8", "#A6BAC7", "#839D93"]
+        },
+        "dark": {
+          "objects": ["#A8C9DD", "#7FA5BC", "#D3E5F0", "#A4BBAF"],
+          "energy": ["#A8C9DD", "#D3E5F0", "#A4BBAF"]
+        }
+      },
+      "light": {
+        "palette": {
+          "background": "#F0F4F6",
+          "surface": "#E5ECF0",
+          "elevated": "#FAFCFD",
+          "text": "#263D48",
+          "secondary": "#526975",
+          "muted": "#5F727C",
+          "divider": "#D4DFE5",
+          "strongAccent": "#3C6278",
+          "accent": "#7595A8",
+          "accentSoft": "#E1EBF1",
+          "expressiveAccent": "#839D93",
+          "onAccent": "#FFFFFF",
+          "motif": "#839D93",
+          "success": "#3C6278",
+          "danger": "#A13E38",
+          "focus": "#3C6278"
+        },
+        "navigation": {
+          "surface": "#E9EFF2",
+          "active": "#3C6278",
+          "inactive": "#5F6E76",
+          "divider": "#D8E1E6"
+        }
+      },
+      "dark": {
+        "palette": {
+          "background": "#1D2B34",
+          "surface": "#283943",
+          "elevated": "#344853",
+          "text": "#E3EDF3",
+          "secondary": "#B1C4CF",
+          "muted": "#A4B7C1",
+          "divider": "#405662",
+          "strongAccent": "#A8C9DD",
+          "accent": "#7FA5BC",
+          "accentSoft": "#344C5B",
+          "expressiveAccent": "#A4BBAF",
+          "onAccent": "#20323E",
+          "motif": "#A4BBAF",
+          "success": "#A8C9DD",
+          "danger": "#FFAAA0",
+          "focus": "#A8C9DD"
+        },
+        "navigation": {
+          "surface": "#253640",
+          "active": "#A8C9DD",
+          "inactive": "#A4B7C1",
+          "divider": "#3B505C"
+        }
+      }
+    },
+    "rosewood": {
+      "name": "Rosewood",
+      "description": "Dusty petals, walnut tones and linen warmth.",
+      "motif": "pastel-hills",
+      "celebration": {
+        "motion": "spring",
+        "shape": "rose-petal",
+        "energyShape": "spark",
+        "label": "rose petals",
+        "light": {
+          "objects": ["#8D4C60", "#B47788", "#C49089", "#D7A397"],
+          "energy": ["#C49089", "#C9AB82", "#B47788"]
+        },
+        "dark": {
+          "objects": ["#DCA9BB", "#BF879B", "#D7A397", "#E5C2B4"],
+          "energy": ["#D7A397", "#E5C9A8", "#DCA9BB"]
+        }
+      },
+      "light": {
+        "palette": {
+          "background": "#FAF1F0",
+          "surface": "#F3E5E5",
+          "elevated": "#FFF9F8",
+          "text": "#50343D",
+          "secondary": "#765A64",
+          "muted": "#7D6570",
+          "divider": "#E6D6D9",
+          "strongAccent": "#8D4C60",
+          "accent": "#B47788",
+          "accentSoft": "#F2E0E6",
+          "expressiveAccent": "#C49089",
+          "onAccent": "#FFFFFF",
+          "motif": "#C49089",
+          "success": "#8D4C60",
+          "danger": "#A13E38",
+          "focus": "#8D4C60"
+        },
+        "navigation": {
+          "surface": "#F5E9ED",
+          "active": "#8D4C60",
+          "inactive": "#76676E",
+          "divider": "#E7D9DE"
+        }
+      },
+      "dark": {
+        "palette": {
+          "background": "#302329",
+          "surface": "#3C2C34",
+          "elevated": "#493640",
+          "text": "#F1E3E8",
+          "secondary": "#D0B7C1",
+          "muted": "#BFA9B3",
+          "divider": "#59434E",
+          "strongAccent": "#DCA9BB",
+          "accent": "#BF879B",
+          "accentSoft": "#513744",
+          "expressiveAccent": "#D7A397",
+          "onAccent": "#38242E",
+          "motif": "#D7A397",
+          "success": "#DCA9BB",
+          "danger": "#FFAAA0",
+          "focus": "#DCA9BB"
+        },
+        "navigation": {
+          "surface": "#382831",
+          "active": "#DCA9BB",
+          "inactive": "#BFA9B3",
+          "divider": "#503C46"
+        }
+      }
     }
   }
 }

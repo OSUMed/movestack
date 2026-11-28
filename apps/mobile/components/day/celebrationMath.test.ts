@@ -416,3 +416,41 @@ describe('tallyTicks', () => {
     expect(input).toEqual([true, false]);
   });
 });
+
+describe('new theme ritual identities', () => {
+  it.each([
+    ['ink-paper', 'brush-leaf', 'spark'],
+    ['kyoto', 'bamboo-leaf', 'mote'],
+    ['alpine', 'alpine-crystal', 'glint'],
+    ['rosewood', 'rose-petal', 'spark'],
+  ] as const)(
+    '%s uses its own cascade and both energy directions',
+    (id, object, energy) => {
+      const now = new Date(2026, 10, 28);
+      const style = resolveStyle('theme', id, now);
+      expect(style).toBe(id);
+      expect(resolveStyle('ocean', id, now)).toBe('ocean');
+      expect(resolveStyle('seasonal', id, now)).toBe('autumn');
+      const morning = morningConfetti(field(style), seeded(42));
+      expect(
+        new Set(
+          morning.filter((p) => p.layer === 'celebration').map((p) => p.shape),
+        ),
+      ).toEqual(new Set([object]));
+      expect(
+        morning
+          .filter((p) => p.layer === 'energy')
+          .every((p) => p.shape === energy && !p.converge),
+      ).toBe(true);
+      const nightEnergy = eveningConfetti(field(style), seeded(42)).filter(
+        (p) => p.layer === 'energy',
+      );
+      expect(nightEnergy.length).toBeGreaterThan(0);
+      expect(nightEnergy.every((p) => p.shape === energy)).toBe(true);
+      expect(nightEnergy.some((p) => p.converge)).toBe(true);
+      expect(
+        nightEnergy.some((p) => !p.converge && p.delay >= SHIMMER_AT_MS),
+      ).toBe(true);
+    },
+  );
+});

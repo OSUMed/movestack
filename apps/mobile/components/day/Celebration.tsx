@@ -72,7 +72,11 @@ function Celebration({
   useEffect(() => {
     (tone === 'morning' ? haptics.morningPeak : haptics.eveningPeak)();
     void AccessibilityInfo.announceForAccessibility(
-      tone === 'morning' ? 'Day started' : 'Day ended',
+      event.preview
+        ? 'Celebration preview'
+        : tone === 'morning'
+          ? 'Day started'
+          : 'Day ended',
     );
     if (reduced) {
       onDone();
@@ -84,7 +88,7 @@ function Celebration({
         if (done) scheduleOnRN(onDone);
       }),
     );
-  }, [clock, total, onDone, tone, reduced]);
+  }, [clock, total, onDone, tone, reduced, event.preview]);
 
   // The ripple, night ring and inward sparkles are drawn where the slider
   // was. When the screen scrolls away from it they fade out together,
@@ -312,6 +316,9 @@ function Piece({
     p.shape === 'rect' ||
     p.shape === 'streamer' ||
     p.shape === 'petal' ||
+    p.shape === 'rose-petal' ||
+    p.shape === 'brush-leaf' ||
+    p.shape === 'bamboo-leaf' ||
     p.shape === 'leaf' ||
     p.shape === 'maple' ||
     p.shape === 'blossom';

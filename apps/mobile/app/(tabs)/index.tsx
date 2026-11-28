@@ -51,7 +51,7 @@ import { confirm } from '@/lib/actions';
 import { todaySuggestions } from '@/lib/todaySuggestions';
 import { usePractice } from '@/hooks/usePractice';
 import { useEndReveal } from '@/hooks/useEndReveal';
-import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { QuietSurface, useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { layout, radius, space, type } from '@/theme/quietJoy';
 import { dayCopy, greetingFor, motifFor, practiceMeta } from '@/lib/dayCopy';
 import { eveningSummary } from '@/lib/eveningSummary';
@@ -62,6 +62,14 @@ import { useCelebrationStore } from '@/stores/celebrationStore';
 /** The real day: start it once, end it once, and it is done. Practice (in
  * Settings) is where the sliders can be tried again and again. */
 export default function TodayScreen() {
+  return (
+    <QuietSurface context="expressive" tinted>
+      <TodayScreenContent />
+    </QuietSurface>
+  );
+}
+
+function TodayScreenContent() {
   const styles = useQuietStyles(makeDayStyles);
   const { q, gutter } = useQuiet();
   const insets = useSafeAreaInsets();

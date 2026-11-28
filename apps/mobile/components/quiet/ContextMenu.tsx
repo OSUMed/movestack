@@ -110,6 +110,7 @@ export async function openAnchoredMenu(
  * `hidden` is true while that view's lifted copy is showing.
  */
 export function useContextMenu(ref: RefObject<MenuAnchor | null>) {
+  const { q } = useQuiet();
   const [openId, setOpenId] = useState<number | null>(null);
   const hidden = useContextMenuStore(
     (s) => openId !== null && s.menu?.id === openId,
@@ -125,7 +126,12 @@ export function useContextMenu(ref: RefObject<MenuAnchor | null>) {
     if (!anchor) return;
     haptics.tick();
     setOpenId(
-      useContextMenuStore.getState().open({ anchor, groups, label, preview }),
+      useContextMenuStore.getState().open({
+        anchor,
+        groups,
+        label,
+        preview: preview && { ...preview, background: q.background },
+      }),
     );
   }
 
@@ -394,7 +400,7 @@ function MenuLayer({
               top: menu.anchor.y - origin.y,
               width: menu.anchor.width + LIFT_PAD * 2,
               height: menu.anchor.height,
-              backgroundColor: q.background,
+              backgroundColor: menu.preview.background ?? q.background,
             },
             previewStyle,
           ]}

@@ -60,7 +60,7 @@ type SpotlightView = 'all' | 'spotlight';
  */
 export default function AnalyticsScreen() {
   return (
-    <QuietSurface context="functional">
+    <QuietSurface context="expressive">
       <AnalyticsScreenBody />
     </QuietSurface>
   );
@@ -84,7 +84,13 @@ function AnalyticsScreenBody() {
           onChange={setView}
         />
       </View>
-      {view === 'calendar' ? <PracticeCalendar /> : <ProgressScreen />}
+      {view === 'calendar' ? (
+        <QuietSurface context="functional">
+          <PracticeCalendar />
+        </QuietSurface>
+      ) : (
+        <ProgressScreen />
+      )}
     </View>
   );
 }

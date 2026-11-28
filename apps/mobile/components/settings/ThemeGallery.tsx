@@ -1,3 +1,4 @@
+import { ThemeLandscape } from '@/components/quiet/ThemeLandscape';
 import { Image } from 'expo-image';
 import { SymbolView } from 'expo-symbols';
 import {
@@ -7,15 +8,17 @@ import {
   View,
   useWindowDimensions,
 } from 'react-native';
-import { useThemedStyles } from '@/hooks/useTheme';
+import { useTheme } from '@/hooks/useTheme';
+import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { quietPalette } from '@/theme/quietJoy';
+import { buildTokens } from '@/theme/tokens';
 import { useThemeStore } from '@/stores/themeStore';
-import { mix } from '@/theme/color';
 import {
   THEMES,
   getThemeArtwork,
   type ThemeDefinition,
 } from '@/theme/registry';
-import type { ThemeTokens } from '@/theme/tokens';
+import type { QuietPalette } from '@/theme/quietJoy';
 
 const GAP = 12;
 
@@ -58,8 +61,16 @@ function ThemeCard({
   selected: boolean;
   onSelect: () => void;
 }) {
-  const styles = useThemedStyles(makeStyles);
-  const { colors } = theme;
+  const styles = useQuietStyles(makeStyles);
+  const { dark } = useTheme();
+  const { q } = useQuiet();
+  const { palette: preview } = quietPalette(
+    theme.id,
+    dark,
+    buildTokens(theme, dark),
+  );
+
+  const artwork = getThemeArtwork(theme.id);
 
   return (
     <Pressable
@@ -74,35 +85,43 @@ function ThemeCard({
         pressed && { transform: [{ scale: 0.97 }] },
       ]}
     >
-      <View style={[styles.preview, { backgroundColor: colors.base }]}>
+      <View style={[styles.preview, { backgroundColor: preview.background }]}>
         <View
-          style={[styles.previewSidebar, { backgroundColor: colors.structure }]}
+          style={[
+            styles.previewSidebar,
+            { backgroundColor: theme.colors.structure },
+          ]}
         >
-          <Image
-            source={getThemeArtwork(theme.id)}
-            style={styles.artwork}
-            contentFit="cover"
-            contentPosition="bottom"
-          />
+          {artwork ? (
+            <Image
+              source={artwork}
+              style={styles.artwork}
+              contentFit="cover"
+              contentPosition="bottom"
+            />
+          ) : (
+            <ThemeLandscape themeId={theme.id} dark={dark} />
+          )}
         </View>
         <View style={styles.previewCanvas}>
-          <View style={[styles.pill, { backgroundColor: colors.primary }]} />
           <View
-            style={[
-              styles.track,
-              { backgroundColor: mix(colors.base, colors.structure, 8) },
-            ]}
+            style={[styles.pill, { backgroundColor: preview.strongAccent }]}
+          />
+          <View
+            style={[styles.track, { backgroundColor: preview.progressTrack }]}
           >
-            <View style={[styles.fill, { backgroundColor: colors.primary }]} />
+            <View
+              style={[styles.fill, { backgroundColor: preview.strongAccent }]}
+            />
           </View>
         </View>
         {selected && (
-          <View style={[styles.check, { backgroundColor: colors.achievement }]}>
+          <View style={[styles.check, { backgroundColor: q.strongAccent }]}>
             <SymbolView
               name={{ ios: 'checkmark', android: 'check', web: 'check' }}
               size={11}
               weight="bold"
-              tintColor={colors.structure}
+              tintColor={q.onAccent}
             />
           </View>
         )}
@@ -117,16 +136,16 @@ function ThemeCard({
   );
 }
 
-const makeStyles = (c: ThemeTokens) =>
+const makeStyles = (c: QuietPalette) =>
   StyleSheet.create({
     card: {
       borderRadius: 14,
       borderWidth: 2,
-      borderColor: c.border,
-      backgroundColor: c.card,
+      borderColor: c.divider,
+      backgroundColor: c.elevated,
       overflow: 'hidden',
     },
-    cardSelected: { borderColor: c.achievement },
+    cardSelected: { borderColor: c.strongAccent },
     preview: { height: 84, flexDirection: 'row' },
     previewSidebar: { width: '30%', height: '100%', overflow: 'hidden' },
     artwork: { width: '100%', height: '100%' },
@@ -145,11 +164,11 @@ const makeStyles = (c: ThemeTokens) =>
       justifyContent: 'center',
     },
     text: { padding: 10 },
-    name: { fontSize: 14, fontWeight: '600', color: c.foreground },
+    name: { fontSize: 14, fontWeight: '600', color: c.text },
     description: {
       fontSize: 12,
       lineHeight: 16,
       marginTop: 2,
-      color: c.mutedForeground,
+      color: c.secondary,
     },
   });

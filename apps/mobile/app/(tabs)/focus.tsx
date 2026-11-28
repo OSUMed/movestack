@@ -15,7 +15,7 @@ import { ReorderCollectionList } from '@/components/quiet/ReorderCollectionList'
 import { SwipeRow, closeOpenRow } from '@/components/quiet/SwipeRow';
 import { useExercises } from '@/hooks/useExercises';
 import { useFocusBasket } from '@/hooks/useFocusBasket';
-import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { QuietSurface, useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { useSpotlight } from '@/hooks/useSpotlight';
 import { ContextMenuTrigger } from '@/components/quiet/ContextMenu';
 import { MENU_ICONS } from '@/lib/exerciseMenu';
@@ -36,6 +36,14 @@ import {
  * interaction as the queue in the guided timer.
  */
 export default function FocusScreen() {
+  return (
+    <QuietSurface context="expressive">
+      <FocusScreenContent />
+    </QuietSurface>
+  );
+}
+
+function FocusScreenContent() {
   const styles = useQuietStyles(makeStyles);
   const { q, gutter } = useQuiet();
   const insets = useSafeAreaInsets();

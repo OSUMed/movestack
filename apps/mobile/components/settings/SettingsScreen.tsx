@@ -6,13 +6,13 @@ import { HealthStatus } from '@/components/HealthStatus';
 import { CelebrationStyles } from '@/components/settings/CelebrationStyles';
 import { NavigationSettings } from '@/components/settings/NavigationSettings';
 import { ThemeGallery } from '@/components/settings/ThemeGallery';
-import { useTheme, useThemedStyles } from '@/hooks/useTheme';
+import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { DEFAULT_API_URL, LOCAL_API_URL } from '@/lib/config';
 import { supabase } from '@/lib/supabaseClient';
 import { useApiConfigStore } from '@/stores/apiConfigStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useThemeStore, type ColorMode } from '@/stores/themeStore';
-import type { ThemeTokens } from '@/theme/tokens';
+import type { QuietPalette } from '@/theme/quietJoy';
 
 const PADDING = 20;
 
@@ -43,8 +43,8 @@ export function SettingsScreen() {
   const accountY = useRef(0);
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const { section } = useLocalSearchParams<{ section?: string }>();
-  const styles = useThemedStyles(makeStyles);
-  const { colors } = useTheme();
+  const styles = useQuietStyles(makeStyles);
+  const { q } = useQuiet();
   const mode = useThemeStore((s) => s.mode);
   const setMode = useThemeStore((s) => s.setMode);
   const baseUrl = useApiConfigStore((s) => s.baseUrl);
@@ -78,7 +78,7 @@ export function SettingsScreen() {
               <SymbolView
                 name={option.icon}
                 size={16}
-                tintColor={active ? colors.foreground : colors.mutedForeground}
+                tintColor={active ? q.strongAccent : q.secondary}
               />
               <Text
                 style={[
@@ -171,7 +171,7 @@ export function SettingsScreen() {
   );
 }
 
-const makeStyles = (c: ThemeTokens) =>
+const makeStyles = (c: QuietPalette) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
     content: { padding: PADDING, paddingBottom: 48 },
@@ -180,13 +180,13 @@ const makeStyles = (c: ThemeTokens) =>
       fontSize: 12,
       fontWeight: '700',
       letterSpacing: 0.5,
-      color: c.mutedForeground,
+      color: c.secondary,
       marginBottom: 8,
     },
     spaced: { marginTop: 28 },
     segmented: {
       flexDirection: 'row',
-      backgroundColor: c.muted,
+      backgroundColor: c.surface,
       borderRadius: 12,
       padding: 4,
       gap: 4,
@@ -201,32 +201,28 @@ const makeStyles = (c: ThemeTokens) =>
       borderRadius: 9,
     },
     segmentActive: {
-      backgroundColor: c.card,
-      shadowColor: '#000',
-      shadowOpacity: 0.08,
-      shadowRadius: 4,
-      shadowOffset: { width: 0, height: 1 },
+      backgroundColor: c.accentSoft,
     },
-    segmentLabel: { fontSize: 14, fontWeight: '500', color: c.mutedForeground },
-    segmentLabelActive: { color: c.foreground, fontWeight: '600' },
+    segmentLabel: { fontSize: 14, fontWeight: '500', color: c.secondary },
+    segmentLabelActive: { color: c.strongAccent, fontWeight: '600' },
     card: {
-      backgroundColor: c.card,
+      backgroundColor: c.elevated,
       borderRadius: 14,
       padding: 16,
       marginBottom: 12,
       borderWidth: 2,
-      borderColor: c.border,
+      borderColor: c.divider,
     },
-    cardActive: { borderColor: c.primary },
-    cardTitle: { fontSize: 16, fontWeight: '600', color: c.foreground },
-    cardSubtitle: { fontSize: 13, color: c.mutedForeground, marginTop: 2 },
+    cardActive: { borderColor: c.strongAccent },
+    cardTitle: { fontSize: 16, fontWeight: '600', color: c.text },
+    cardSubtitle: { fontSize: 13, color: c.secondary, marginTop: 2 },
     signOutButton: { marginTop: 12, alignSelf: 'flex-start' },
-    signOut: { fontSize: 16, fontWeight: '600', color: c.destructive },
+    signOut: { fontSize: 16, fontWeight: '600', color: c.danger },
     celebrationNote: { marginTop: 10 },
     note: {
       fontSize: 13,
       lineHeight: 19,
-      color: c.mutedForeground,
+      color: c.secondary,
       marginTop: 4,
     },
   });
