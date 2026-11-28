@@ -29,5 +29,5 @@ export const makeDayStyles = (q: QuietPalette) =>
     empty: { paddingVertical: space[6], gap: space[2] },
     emptyTitle: { ...type('milestone'), color: q.text },
     emptyBody: { ...type('body'), color: q.secondary },
-    reopen: { alignSelf: 'flex-start', marginTop: space[2] },
+    reopen: { alignSelf: 'stretch', marginTop: space[4], gap: space[6] },
   });

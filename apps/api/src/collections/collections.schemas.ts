@@ -9,7 +9,9 @@ export const createCollectionSchema = z.object({
 });
 export type CreateCollectionDto = z.infer<typeof createCollectionSchema>;
 
-export const updateCollectionSchema = createCollectionSchema.partial();
+export const updateCollectionSchema = createCollectionSchema
+  .partial()
+  .extend({ sleeping: z.boolean().optional() });
 export type UpdateCollectionDto = z.infer<typeof updateCollectionSchema>;
 
 export const addCollectionExerciseSchema = z.object({

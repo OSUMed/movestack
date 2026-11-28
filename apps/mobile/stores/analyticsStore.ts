@@ -1,3 +1,5 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { persist, createJSONStorage } from 'zustand/middleware';
 import { create } from 'zustand';
 import {
   DEFAULT_ANALYTICS_SORT,
@@ -14,6 +16,8 @@ import {
 interface AnalyticsState {
   days: AnalyticsDays;
   includeSleeping: boolean;
+  hideNoTarget: boolean;
+  collectionOrder: string[];
   pace: PaceFilter;
   sort: string;
   search: string;
@@ -21,12 +25,26 @@ interface AnalyticsState {
   set: (patch: Partial<Omit<AnalyticsState, 'set'>>) => void;
 }
 
-export const useAnalyticsStore = create<AnalyticsState>((set) => ({
-  days: 14,
-  includeSleeping: false,
-  pace: 'all',
-  sort: DEFAULT_ANALYTICS_SORT,
-  search: '',
-  collectionId: null,
-  set: (patch) => set(patch),
-}));
+export const useAnalyticsStore = create<AnalyticsState>()(
+  persist(
+    (set) => ({
+      days: 14,
+      includeSleeping: false,
+      hideNoTarget: false,
+      collectionOrder: [],
+      pace: 'all',
+      sort: DEFAULT_ANALYTICS_SORT,
+      search: '',
+      collectionId: null,
+      set: (patch) => set(patch),
+    }),
+    {
+      name: 'movestack-analytics-preferences',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (s) => ({
+        hideNoTarget: s.hideNoTarget,
+        collectionOrder: s.collectionOrder,
+      }),
+    },
+  ),
+);
