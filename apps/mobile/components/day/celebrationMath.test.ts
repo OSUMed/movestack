@@ -12,6 +12,7 @@ import {
   resolveStyle,
   seasonFor,
   shapesFor,
+  tallyTicks,
   window01,
   type ConfettiPiece,
   type Field,
@@ -183,10 +184,10 @@ describe.each(STYLE_IDS)('%s style', (style) => {
     }
   });
 
-  it('evening: a full-width drift from above with a few gentle lofts', () => {
+  it('evening: a full-width drift from above, plus pieces gathering at the handle', () => {
     const cascade = evening.filter((p) => p.y0 < 0);
     expect(cascade).toHaveLength(36);
-    expect(evening).toHaveLength(44);
+    expect(evening).toHaveLength(50);
     const xs = cascade.map((p) => p.x0);
     expect(Math.min(...xs)).toBeLessThan(f.width * 0.15);
     expect(Math.max(...xs)).toBeGreaterThan(f.width * 0.85);
@@ -272,5 +273,84 @@ describe('seasonal movement', () => {
     const a = morningConfetti(field('autumn')).map((p) => p.x0);
     const b = morningConfetti(field('autumn')).map((p) => p.x0);
     expect(a).not.toEqual(b);
+  });
+});
+
+describe('night gathering', () => {
+  it.each(STYLE_IDS)(
+    '%s: gatherers start around the handle and settle on it',
+    (style) => {
+      const f = field(style);
+      const gatherers = eveningConfetti(f, seeded(21)).filter((p) => p.y0 >= 0);
+      expect(gatherers).toHaveLength(14);
+      for (const p of gatherers) {
+        const startDistance = Math.hypot(p.x0 - f.origin.x, p.y0 - f.origin.y);
+        expect(startDistance).toBeGreaterThan(85);
+        expect(startDistance).toBeLessThan(235);
+        // After a moment they have glided in and come to rest on the handle.
+        const endDistance = Math.hypot(
+          pieceX(p, 1.6) - f.origin.x,
+          pieceY(p, 1.6) - f.origin.y,
+        );
+        expect(endDistance).toBeLessThan(15);
+        // They never fall: gathering only moves toward the handle.
+        expect(p.vt).toBe(0);
+      }
+    },
+  );
+
+  it('morning has nothing gathering: it only bursts outward', () => {
+    const f = field('confetti');
+    for (const p of morningConfetti(f, seeded(2))) {
+      expect(p.vy0).not.toBeNaN();
+      expect(p.vt).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('tallyTicks', () => {
+  it('lights one tick per exercise, in order, for a normal day', () => {
+    const tally = tallyTicks([true, false, true, true]);
+    expect(tally.ticks).toEqual([true, false, true, true]);
+    expect(tally.calm).toBe(false);
+  });
+
+  it('shows a calm, evenly lit ring when nothing was scheduled', () => {
+    const tally = tallyTicks([]);
+    expect(tally.calm).toBe(true);
+    expect(tally.ticks).toHaveLength(12);
+    expect(tally.ticks.every((tick) => tick === false)).toBe(true);
+  });
+
+  it('keeps an unfinished day honest: unfinished ticks are simply unlit', () => {
+    expect(tallyTicks([false, false, false]).ticks).toEqual([
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  it('groups a long day into twelve ticks', () => {
+    const allDone = tallyTicks(Array.from({ length: 30 }, () => true));
+    expect(allDone.ticks).toHaveLength(12);
+    expect(allDone.ticks.every(Boolean)).toBe(true);
+    const firstHalf = tallyTicks(Array.from({ length: 24 }, (_, i) => i < 12));
+    expect(firstHalf.ticks.slice(0, 6).every(Boolean)).toBe(true);
+    expect(firstHalf.ticks.slice(6).some(Boolean)).toBe(false);
+  });
+
+  it('handles the 12 and 13 exercise boundary', () => {
+    expect(
+      tallyTicks(Array.from({ length: 12 }, () => true)).ticks,
+    ).toHaveLength(12);
+    expect(
+      tallyTicks(Array.from({ length: 13 }, () => true)).ticks,
+    ).toHaveLength(12);
+  });
+
+  it('does not mutate its input', () => {
+    const input = [true, false];
+    tallyTicks(input).ticks.push(true);
+    expect(input).toEqual([true, false]);
   });
 });

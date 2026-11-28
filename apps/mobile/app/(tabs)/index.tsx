@@ -16,6 +16,7 @@ import {
   withTiming,
 } from 'react-native-reanimated';
 import { AwakeRow, DayGlow } from '@/components/day/Awakening';
+import { TALLY_START_MS, TALLY_STEP_MS } from '@/components/day/Celebration';
 import { DURATION, type Origin } from '@/components/day/celebrationMath';
 import { DaySlider } from '@/components/day/DaySlider';
 import { AddExercisesModal } from '@/components/practice/AddExercisesModal';
@@ -26,6 +27,7 @@ import { useDay } from '@/hooks/useDay';
 import { usePractice } from '@/hooks/usePractice';
 import { useTheme, useThemedStyles } from '@/hooks/useTheme';
 import { eveningSummary } from '@/lib/eveningSummary';
+import { haptics } from '@/lib/haptics';
 import { uuidv4 } from '@/lib/uuid';
 import { useCelebrationStore } from '@/stores/celebrationStore';
 import type { DayStatus } from '@/lib/types';
@@ -66,6 +68,10 @@ export default function TodayScreen() {
   const [rehearse, setRehearse] = useState<'morning' | 'evening' | null>(null);
   const [rehearseRun, setRehearseRun] = useState(0);
   const rehearseTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The stamps belong to one closing: they show while the server's `endedAt`
+  // still matches the one we just saved, so they never replay on reload.
+  const [stampedEndedAt, setStampedEndedAt] = useState<string | null>(null);
+  const stampTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [greeting] = useState(() => greetingFor(new Date().getHours()));
   const awaken = useSharedValue(0);
   // Raw 0-1 drag progress of the evening slider; the screen winds down
@@ -99,6 +105,7 @@ export default function TodayScreen() {
   useEffect(
     () => () => {
       if (rehearseTimer.current) clearTimeout(rehearseTimer.current);
+      stampTimers.current.forEach(clearTimeout);
     },
     [],
   );
@@ -151,10 +158,29 @@ export default function TodayScreen() {
     setRevealKey((k) => k + 1);
   }
 
+  // Which of today's exercises were done, in list order: the night ring and
+  // the card stamps both read it.
+  const doneFlags = () =>
+    (rows ?? []).map((item) => logsFor(item.exerciseId).length > 0);
+
+  // A light haptic tap as each completed card is stamped, in step with its
+  // tick on the ring. Capped, so a long day never buzzes.
+  function tapStamps(flags: boolean[]) {
+    stampTimers.current.forEach(clearTimeout);
+    stampTimers.current = flags
+      .map((done, index) => (done ? index : -1))
+      .filter((index) => index >= 0)
+      .slice(0, 6)
+      .map((index) =>
+        setTimeout(haptics.tick, TALLY_START_MS + index * TALLY_STEP_MS),
+      );
+  }
+
   async function endDay(origin: Origin) {
     setClosing(true);
     try {
-      await end.mutateAsync(state!.behavioralDate);
+      const closed = await end.mutateAsync(state!.behavioralDate);
+      setStampedEndedAt(closed.endedAt);
     } catch (error) {
       setClosing(false);
       Alert.alert(
@@ -163,14 +189,20 @@ export default function TodayScreen() {
       );
       throw error;
     }
-    celebrate({ tone: 'evening', origin });
+    const flags = doneFlags();
+    celebrate({ tone: 'evening', origin, tally: flags });
+    tapStamps(flags);
   }
 
   // TEMP(dev-rehearsal): pretend start and end - no API call - so each ritual
   // can be replayed on the real page. Each resets itself after its celebration.
   async function rehearseFinish(tone: 'morning' | 'evening', origin: Origin) {
     await new Promise((resolve) => setTimeout(resolve, 600));
-    celebrate({ tone, origin });
+    celebrate({
+      tone,
+      origin,
+      tally: tone === 'evening' ? doneFlags() : undefined,
+    });
     if (tone === 'morning') setRevealKey((k) => k + 1);
     rehearseTimer.current = setTimeout(() => {
       setRehearseRun((n) => n + 1);
@@ -429,6 +461,13 @@ export default function TodayScreen() {
               mode={mode}
               highlight={mode === 'active' && item.id === firstUp?.id}
               busy={busy || p.stats.isPending || p.stats.isError}
+              stampDelay={
+                status === 'completed' &&
+                stampedEndedAt !== null &&
+                state.endedAt === stampedEndedAt
+                  ? TALLY_START_MS + index * TALLY_STEP_MS
+                  : null
+              }
               onComplete={() => complete(item.exerciseId)}
               onUndo={undo}
               onRemove={() => remove(item.id)}

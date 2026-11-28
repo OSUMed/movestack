@@ -25,6 +25,7 @@ import {
   window01,
   type ConfettiPiece,
   type Origin,
+  type Tally,
 } from './celebrationMath';
 import { paletteFor } from './celebrationPalette';
 import { Glyph, isGlyph } from './Glyph';
@@ -103,6 +104,16 @@ function Celebration({
         endScale={tone === 'morning' ? 2.6 : 2.2}
         peak={tone === 'morning' ? 0.3 : 0.22}
       />
+      {event.tally && (
+        <TallyRing
+          clock={clock}
+          origin={event.origin}
+          tally={event.tally}
+          doneColor={colors.achievement}
+          calmColor={colors.primary}
+          quietColor={colors.mutedForeground}
+        />
+      )}
       {event.pieces.map((p) => (
         <Piece
           key={p.id}
@@ -113,6 +124,85 @@ function Celebration({
         />
       ))}
     </View>
+  );
+}
+
+/** Where each tick of the night ring lights up, so the cards can stamp in
+ * the same rhythm. */
+export const TALLY_START_MS = 450;
+export const TALLY_STEP_MS = 140;
+const TICK_RADIUS = 42;
+
+/**
+ * The night ring, drawn around the handle: one tick per exercise scheduled
+ * today, lighting up in order. Done ticks glow gold; the rest stay soft and
+ * quiet (never red, never a failure); a day with nothing scheduled gets a
+ * calm, evenly lit ring. It holds for a while, then fades as the day settles.
+ */
+function TallyRing({
+  clock,
+  origin,
+  tally,
+  doneColor,
+  calmColor,
+  quietColor,
+}: {
+  clock: SharedValue<number>;
+  origin: Origin;
+  tally: Tally;
+  doneColor: string;
+  calmColor: string;
+  quietColor: string;
+}) {
+  const count = tally.ticks.length;
+  return (
+    <View
+      pointerEvents="none"
+      style={[styles.tallyOrigin, { left: origin.x, top: origin.y }]}
+    >
+      {tally.ticks.map((done, i) => (
+        <Tick
+          key={i}
+          clock={clock}
+          angle={(i * 360) / count}
+          delay={TALLY_START_MS + i * TALLY_STEP_MS}
+          color={tally.calm ? calmColor : done ? doneColor : quietColor}
+          strength={tally.calm ? 0.7 : done ? 1 : 0.4}
+        />
+      ))}
+    </View>
+  );
+}
+
+function Tick({
+  clock,
+  angle,
+  delay,
+  color,
+  strength,
+}: {
+  clock: SharedValue<number>;
+  angle: number;
+  delay: number;
+  color: string;
+  strength: number;
+}) {
+  const style = useAnimatedStyle(() => {
+    const t = clock.get();
+    const p = window01(t, delay, 380);
+    const out = 1 - window01(t, 4300, 1000);
+    return {
+      opacity: p * strength * out,
+      transform: [
+        { rotate: `${angle}deg` },
+        { scale: 0.3 + 0.7 * easeOutSoft(p) },
+      ],
+    };
+  });
+  return (
+    <Animated.View style={[styles.tickWrap, style]}>
+      <View style={[styles.tick, { backgroundColor: color }]} />
+    </Animated.View>
   );
 }
 
@@ -276,4 +366,16 @@ function Piece({
 
 const styles = StyleSheet.create({
   bar: { position: 'absolute', borderRadius: 1 },
+  tallyOrigin: { position: 'absolute', width: 0, height: 0 },
+  // A zero-size wrapper turns about the handle's centre; its tick sits
+  // above that point, so rotating the wrapper walks the tick round the ring.
+  tickWrap: { position: 'absolute', width: 0, height: 0 },
+  tick: {
+    position: 'absolute',
+    left: -1.75,
+    top: -(TICK_RADIUS + 10),
+    width: 3.5,
+    height: 10,
+    borderRadius: 2,
+  },
 });

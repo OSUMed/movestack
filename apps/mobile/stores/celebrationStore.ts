@@ -4,9 +4,11 @@ import {
   eveningConfetti,
   morningConfetti,
   resolveStyle,
+  tallyTicks,
   type ConfettiPiece,
   type Origin,
   type StyleId,
+  type Tally,
   type Tone,
 } from '@/components/day/celebrationMath';
 import { useThemeStore } from '@/stores/themeStore';
@@ -17,6 +19,8 @@ export interface CelebrationEvent {
   style: StyleId;
   origin: Origin;
   pieces: ConfettiPiece[];
+  /** The night ring: one tick per exercise scheduled today. */
+  tally: Tally | null;
 }
 
 interface CelebrationState {
@@ -24,9 +28,11 @@ interface CelebrationState {
   celebrate: (input: {
     tone: Tone;
     origin: Origin;
-    /** Forces a specific style (the Lab uses this); otherwise the saved
+    /** Forces a specific style (for testing); otherwise the saved
      * choice applies, with 'auto' following the season. */
     style?: StyleId;
+    /** Per-exercise "done" flags for today, in list order. Night only. */
+    tally?: boolean[];
   }) => void;
   clear: (id: number) => void;
 }
@@ -39,7 +45,7 @@ let counter = 0;
  * a little different without randomness during render. */
 export const useCelebrationStore = create<CelebrationState>((set) => ({
   event: null,
-  celebrate: ({ tone, origin, style }) => {
+  celebrate: ({ tone, origin, style, tally }) => {
     const { width, height } = Dimensions.get('window');
     const resolved =
       style ??
@@ -53,6 +59,7 @@ export const useCelebrationStore = create<CelebrationState>((set) => ({
         origin,
         pieces:
           tone === 'morning' ? morningConfetti(field) : eveningConfetti(field),
+        tally: tone === 'evening' && tally ? tallyTicks(tally) : null,
       },
     });
   },

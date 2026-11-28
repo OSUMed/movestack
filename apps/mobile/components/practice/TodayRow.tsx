@@ -1,7 +1,9 @@
 import { useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import Animated, { ZoomIn, useReducedMotion } from 'react-native-reanimated';
 import { Button } from '@/components/ui/Button';
-import { useThemedStyles } from '@/hooks/useTheme';
+import { useTheme, useThemedStyles } from '@/hooks/useTheme';
 import type { PracticeStats, TodayItem } from '@/lib/types';
 import type { ThemeTokens } from '@/theme/tokens';
 
@@ -18,6 +20,9 @@ interface TodayRowProps {
   /** Gently marks the suggested first exercise after starting the day. */
   highlight: boolean;
   busy: boolean;
+  /** When the day has just been closed: delay (ms) before this card's
+   * check stamp lands, in step with the night ring. Null = no stamp. */
+  stampDelay: number | null;
   onComplete: () => void;
   onUndo: (logId: string) => void;
   onRemove: () => void;
@@ -31,11 +36,14 @@ export function TodayRow({
   mode,
   highlight,
   busy,
+  stampDelay,
   onComplete,
   onUndo,
   onRemove,
 }: TodayRowProps) {
   const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
   const router = useRouter();
   const completed = todayLogs.length > 0;
   // The API returns today's logs newest first.
@@ -49,6 +57,29 @@ export function TodayRow({
         highlight && styles.cardHighlight,
       ]}
     >
+      {completed && stampDelay !== null && (
+        // Mounting plays the entrance, so it lands once, when the day closes,
+        // and never replays on reload.
+        <Animated.View
+          entering={
+            reducedMotion
+              ? undefined
+              : ZoomIn.delay(stampDelay).springify().damping(11)
+          }
+          style={styles.stamp}
+          accessibilityLabel="Completed"
+        >
+          <SymbolView
+            name={{
+              ios: 'checkmark.circle.fill',
+              android: 'check_circle',
+              web: 'check_circle',
+            }}
+            size={22}
+            tintColor={colors.achievement}
+          />
+        </Animated.View>
+      )}
       {highlight && <Text style={styles.startHere}>Start here</Text>}
       <Pressable
         onPress={() => router.push(`/exercises/${item.exerciseId}`)}
@@ -104,6 +135,7 @@ const makeStyles = (c: ThemeTokens) =>
       padding: 14,
       gap: 6,
     },
+    stamp: { position: 'absolute', top: 12, right: 12 },
     cardCompleted: { borderColor: c.primary },
     cardHighlight: { borderColor: c.primary, borderWidth: 2 },
     startHere: {

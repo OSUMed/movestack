@@ -305,7 +305,7 @@ function spinFor(shape: PieceShape, base: number, rng: Rng) {
 const CASCADE_MORNING = 60;
 const POPPERS_MORNING = 16;
 const CASCADE_EVENING = 36;
-const LOFTS_EVENING = 8;
+const GATHERERS_EVENING = 14;
 
 /**
  * Morning: pieces pour in across the whole width of the screen, fast and
@@ -376,9 +376,10 @@ export function morningConfetti(
 }
 
 /**
- * Night: the same shower slowed to a drift. Soft pieces settle down from the
- * top of the screen, and a few lift gently from the handle before they float
- * back down.
+ * Night: the same shower slowed to a drift, but it also closes in. Soft
+ * pieces settle down from the top of the screen all the way to the bottom,
+ * while a few drift inward from around the handle and come to rest on it, the
+ * opposite of the morning burst.
  */
 export function eveningConfetti(
   field: Field,
@@ -423,25 +424,29 @@ export function eveningConfetti(
     });
   }
 
-  for (let j = 0; j < LOFTS_EVENING; j++) {
+  for (let j = 0; j < GATHERERS_EVENING; j++) {
     const shape = pickShape(spec.evening, rng);
-    const angle = -Math.PI / 2 + (rng() - 0.5) * Math.PI * 0.6;
-    const speed = 160 + rng() * 160;
+    const angle = rng() * TAU;
+    const radius = 90 + rng() * 140;
+    const drag = 2 + rng() * 0.8;
+    // With no fall (vt = 0), a piece launched inward at radius * drag glides
+    // to a stop exactly on the handle.
+    const speed = radius * drag;
     pieces.push({
       id: CASCADE_EVENING + j,
       shape,
       ...dimensions(shape, scale, rng),
-      x0: origin.x + (rng() - 0.5) * 24,
-      y0: origin.y,
-      vx0: Math.cos(angle) * speed,
-      vy0: Math.sin(angle) * speed,
-      vt: (110 + rng() * 70) * spec.speed,
-      drag: 1.2 + rng() * 0.8,
+      x0: origin.x + Math.cos(angle) * radius,
+      y0: origin.y + Math.sin(angle) * radius,
+      vx0: -Math.cos(angle) * speed,
+      vy0: -Math.sin(angle) * speed,
+      vt: 0,
+      drag,
       colorIndex: Math.floor(rng() * PALETTE_SIZE),
-      delay: rng() * 250,
-      life: 2600 + rng() * 700,
-      sway: (12 + rng() * 22) * spec.sway,
-      swayHz: 0.25 + rng() * 0.35,
+      delay: 200 + rng() * 500,
+      life: 1500 + rng() * 500,
+      sway: 0,
+      swayHz: 0.3,
       swayPhase: rng() * TAU,
       spin: spinFor(shape, 0.4 + rng() * 1.1, rng),
       flipHz: 0.8 + rng() * 1.6,
@@ -449,4 +454,39 @@ export function eveningConfetti(
     });
   }
   return pieces;
+}
+
+// ---------------------------------------------------------------------------
+// The night tally: one tick per exercise scheduled today, in list order.
+
+/** Most ticks the ring shows; longer days are grouped to fit. */
+export const MAX_TICKS = 12;
+
+export interface Tally {
+  /** One entry per tick: true if that exercise was done. */
+  ticks: boolean[];
+  /** A day with nothing scheduled: shown as an evenly lit, calm ring. */
+  calm: boolean;
+}
+
+/**
+ * Turns today's per-exercise "done" flags into the ring: one tick each, or
+ * (past `MAX_TICKS` exercises) a tick per group of neighbors, lit when most
+ * of the group was done. Nothing scheduled gives a calm ring, not an empty one.
+ */
+export function tallyTicks(done: boolean[]): Tally {
+  if (done.length === 0) {
+    return {
+      ticks: Array.from({ length: MAX_TICKS }, () => false),
+      calm: true,
+    };
+  }
+  if (done.length <= MAX_TICKS) return { ticks: [...done], calm: false };
+  const ticks = Array.from({ length: MAX_TICKS }, (_, k) => {
+    const from = Math.floor((k * done.length) / MAX_TICKS);
+    const to = Math.floor(((k + 1) * done.length) / MAX_TICKS);
+    const group = done.slice(from, to);
+    return group.filter(Boolean).length / group.length >= 0.5;
+  });
+  return { ticks, calm: false };
 }
