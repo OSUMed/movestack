@@ -81,6 +81,7 @@ model Exercise {
   /// default library, Today suggestions, and new Focus Basket picks, but
   /// never deleted: collection memberships, notes, and practice history
   /// are untouched, and existing Today schedule rows stay as they are.
+  collectionSleeping Boolean @default(false) @map("collection_sleeping")
   archivedAt        DateTime?     @map("archived_at") @db.Timestamptz(6)
   practiceLogs      PracticeLog[]
   todayItems        TodayItem[]
@@ -117,6 +118,8 @@ model ExerciseMedia {
 
 /// Optional organizational groups. Not workouts.
 model Collection {
+  sleeping Boolean @default(false)
+
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   ownerId     String   @map("owner_id") @db.Uuid
   name        String

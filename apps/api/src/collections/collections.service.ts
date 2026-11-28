@@ -41,12 +41,13 @@ export class CollectionsService {
   }
 
   async update(ownerId: string, id: string, dto: UpdateCollectionDto) {
-    const { count } = await this.prisma.collection.updateMany({
-      where: { id, ownerId },
-      data: dto,
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM profiles WHERE id=${ownerId}::uuid FOR UPDATE`;
+      const found = await tx.collection.findFirst({ where: { id, ownerId } });
+      assertFound(found, 'Collection not found');
+      const result = await tx.collection.update({ where: { id }, data: dto });
+      return result;
     });
-    assertFound(count > 0 ? true : null, 'Collection not found');
-    return this.prisma.collection.findFirst({ where: { id, ownerId } });
   }
 
   async remove(ownerId: string, id: string) {

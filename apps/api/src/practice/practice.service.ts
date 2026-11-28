@@ -186,7 +186,11 @@ export class PracticeService {
   }
   schedule(ownerId: string, date: string) {
     return this.prisma.todayItem.findMany({
-      where: { ownerId, scheduledFor: new Date(date) },
+      where: {
+        ownerId,
+        scheduledFor: new Date(date),
+        exercise: { archivedAt: null, collectionSleeping: false },
+      },
       include: { exercise: true },
       orderBy: [{ position: 'asc' }, { id: 'asc' }],
     });
@@ -414,7 +418,7 @@ export class PracticeService {
     e.priority AS "priority",
     e.target_per_week AS "targetPerWeek",
     e.frequency AS "frequency",
-    e.archived_at AS "archivedAt",
+    CASE WHEN e.collection_sleeping THEN coalesce(e.archived_at, e.updated_at) ELSE e.archived_at END AS "archivedAt",
     (e.created_at AT TIME ZONE ${timezone})::date AS "createdAt",
     count(DISTINCT ${logDay(timezone)})
       FILTER (WHERE ${logDay(timezone)}
@@ -427,7 +431,7 @@ export class PracticeService {
       AS "previousCount"
    FROM exercises e LEFT JOIN practice_logs l ON l.exercise_id=e.id AND l.owner_id=e.owner_id
    WHERE e.owner_id=${ownerId}::uuid
-    AND (${includeArchived} OR e.archived_at IS NULL)
+    AND (${includeArchived} OR (e.archived_at IS NULL AND NOT e.collection_sleeping))
    GROUP BY e.id`;
   }
 }

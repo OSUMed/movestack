@@ -1,4 +1,5 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useRef, type ComponentRef } from 'react';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { HealthStatus } from '@/components/HealthStatus';
@@ -39,6 +40,9 @@ const MODES: {
 
 /** Settings, shared by the Settings screen and its optional tab shortcut. */
 export function SettingsScreen() {
+  const accountY = useRef(0);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const { section } = useLocalSearchParams<{ section?: string }>();
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
   const mode = useThemeStore((s) => s.mode);
@@ -50,6 +54,11 @@ export function SettingsScreen() {
 
   return (
     <ScrollView
+      ref={scroll}
+      onContentSizeChange={() => {
+        if (section === 'account')
+          scroll.current?.scrollTo({ y: accountY.current, animated: false });
+      }}
       style={styles.screen}
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
@@ -112,7 +121,19 @@ export function SettingsScreen() {
         </Text>
       </Pressable>
 
-      <Text style={[styles.sectionLabel, styles.spaced]}>ACCOUNT</Text>
+      <Text
+        onLayout={(e) => {
+          accountY.current = e.nativeEvent.layout.y;
+          if (section === 'account')
+            scroll.current?.scrollTo({
+              y: e.nativeEvent.layout.y,
+              animated: false,
+            });
+        }}
+        style={[styles.sectionLabel, styles.spaced]}
+      >
+        ACCOUNT
+      </Text>
       <View style={styles.card}>
         <Text style={styles.cardTitle}>{email}</Text>
         <Pressable

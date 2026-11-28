@@ -1,5 +1,7 @@
 import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { ReorderCollectionList } from '@/components/quiet/ReorderCollectionList';
+import { PracticeCalendar } from '@/components/history/PracticeCalendar';
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -72,9 +74,31 @@ const PACE_WORD: Record<AnalyticsPace, string> = {
  * Informational, so rows open the exercise and nothing swipes.
  */
 export default function AnalyticsScreen() {
+  const [view, setView] = useState('progress');
+  const { q } = useQuiet();
+  const insets = useSafeAreaInsets();
+  return (
+    <View
+      style={{ flex: 1, backgroundColor: q.background, paddingTop: insets.top }}
+    >
+      <View style={{ paddingHorizontal: 28, paddingVertical: 8 }}>
+        <Segmented
+          options={[
+            { value: 'progress', label: 'Progress' },
+            { value: 'calendar', label: 'Calendar' },
+          ]}
+          value={view}
+          onChange={setView}
+        />
+      </View>
+      {view === 'calendar' ? <PracticeCalendar /> : <ProgressScreen />}
+    </View>
+  );
+}
+function ProgressScreen() {
+  const [dragging, setDragging] = useState(false);
   const styles = useQuietStyles(makeStyles);
   const { q, gutter } = useQuiet();
-  const insets = useSafeAreaInsets();
   const router = useRouter();
   const s = useAnalyticsStore();
   const {
@@ -121,21 +145,44 @@ export default function AnalyticsScreen() {
     () =>
       sortAnalytics(
         filterAnalytics(
-          data?.exercises ?? [],
+          (data?.exercises ?? []).filter(
+            (e) => !s.hideNoTarget || e.expected > 0,
+          ),
           { search: s.search, collectionId: s.collectionId, pace: s.pace },
           (id) => memberships.get(id) ?? [],
         ),
         sortOption.key,
         sortOption.asc,
       ),
-    [data, s.search, s.collectionId, s.pace, sortOption, memberships],
+    [
+      data,
+      s.hideNoTarget,
+      s.search,
+      s.collectionId,
+      s.pace,
+      sortOption,
+      memberships,
+    ],
   );
-  const collections = [...(data?.collections ?? [])].sort((a, b) =>
-    a.name.localeCompare(b.name),
+  const collections = [...(data?.collections ?? [])].sort(
+    (a, b) =>
+      (s.collectionOrder.indexOf(a.id) < 0
+        ? 9999
+        : s.collectionOrder.indexOf(a.id)) -
+        (s.collectionOrder.indexOf(b.id) < 0
+          ? 9999
+          : s.collectionOrder.indexOf(b.id)) || a.name.localeCompare(b.name),
   );
 
   function openFilter(e: GestureResponderEvent) {
     void openAnchoredMenu(e.currentTarget, 'Show', [
+      [
+        {
+          label: 'Hide no-target exercises',
+          checked: s.hideNoTarget,
+          onPress: () => s.set({ hideNoTarget: !s.hideNoTarget }),
+        },
+      ],
       choiceGroup(PACE_FILTERS, s.pace, (pace) => s.set({ pace })),
       [
         {
@@ -157,7 +204,7 @@ export default function AnalyticsScreen() {
     ]);
   }
 
-  const filtered = s.pace !== 'all' || s.includeSleeping;
+  const filtered = s.pace !== 'all' || s.includeSleeping || s.hideNoTarget;
 
   const header = (
     <View style={styles.header}>
@@ -178,9 +225,17 @@ export default function AnalyticsScreen() {
         {collections.length === 0 ? (
           <Text style={styles.muted}>No collections yet.</Text>
         ) : (
-          collections.map((c) => (
-            <CollectionSummary key={c.id} c={c} days={s.days} />
-          ))
+          <ReorderCollectionList
+            ids={collections.map((c) => c.id)}
+            render={(id) => (
+              <CollectionSummary
+                c={collections.find((c) => c.id === id)!}
+                days={s.days}
+              />
+            )}
+            onReorder={(ids) => s.set({ collectionOrder: ids })}
+            onDragging={setDragging}
+          />
         )}
       </View>
 
@@ -278,6 +333,7 @@ export default function AnalyticsScreen() {
   return (
     <View style={styles.screen}>
       <FlatList
+        scrollEnabled={!dragging}
         data={rows}
         keyExtractor={(r) => r.exerciseId}
         ListHeaderComponent={header}
@@ -285,7 +341,7 @@ export default function AnalyticsScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingHorizontal: gutter,
-          paddingTop: insets.top + space[3],
+          paddingTop: space[3],
           paddingBottom: space[8],
         }}
         refreshControl={
@@ -326,6 +382,7 @@ function CollectionSummary({
   const compare = comparisonText(c.deltaPp, days);
   const count = plural(c.exerciseCount, 'exercise', 'exercises');
   const lines = [
+    c.usesDefaultTarget ? `${c.practices} of ${c.target} practices` : null,
     c.usesDefaultTarget
       ? `Default target: ${COLLECTION_WEEKLY_TARGET} practices a week`
       : null,
@@ -336,11 +393,7 @@ function CollectionSummary({
         : 'No exercises with a target yet'
       : null,
   ].filter(Boolean) as string[];
-  const value = !scored
-    ? '—'
-    : c.usesDefaultTarget && c.target != null
-      ? `${c.practices} of ${c.target}`
-      : `${Math.round(c.score!)}%`;
+  const value = scored ? `${Math.round(c.score!)}%` : '—';
   return (
     <View
       style={styles.collection}

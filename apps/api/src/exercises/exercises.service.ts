@@ -25,20 +25,20 @@ function asJsonInput(value: unknown): Prisma.InputJsonValue {
 export class ExercisesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  list(ownerId: string, query: ListExercisesQuery) {
-    return this.prisma.exercise.findMany({
+  async list(ownerId: string, query: ListExercisesQuery) {
+    const rows = await this.prisma.exercise.findMany({
       where: {
         ownerId,
         visibility: query.visibility,
         name: query.search
           ? { contains: query.search, mode: 'insensitive' }
           : undefined,
-        archivedAt:
-          query.status === 'active'
-            ? null
-            : query.status === 'sleeping'
-              ? { not: null }
-              : undefined,
+        OR:
+          query.status === 'sleeping'
+            ? [{ archivedAt: { not: null } }, { collectionSleeping: true }]
+            : undefined,
+        collectionSleeping: query.status === 'active' ? false : undefined,
+        archivedAt: query.status === 'active' ? null : undefined,
       },
       include: {
         media: true,
@@ -48,6 +48,11 @@ export class ExercisesService {
       },
       orderBy: { createdAt: 'desc' },
     });
+    return rows.map((e) => ({
+      ...e,
+      independentlySleeping: e.archivedAt != null,
+      archivedAt: e.archivedAt ?? (e.collectionSleeping ? e.updatedAt : null),
+    }));
   }
 
   async get(ownerId: string, id: string) {
@@ -55,7 +60,13 @@ export class ExercisesService {
       where: { id, ownerId },
       include: { media: { orderBy: { createdAt: 'asc' } } },
     });
-    return assertFound(exercise, 'Exercise not found');
+    const found = assertFound(exercise, 'Exercise not found');
+    return {
+      ...found,
+      independentlySleeping: found.archivedAt != null,
+      archivedAt:
+        found.archivedAt ?? (found.collectionSleeping ? found.updatedAt : null),
+    };
   }
 
   create(ownerId: string, dto: CreateExerciseDto) {

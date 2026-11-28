@@ -43,6 +43,7 @@ export function ExercisePickerSheet(props: {
   title: string;
   /** Already there: shown with a check, not selectable. */
   presentIds: string[];
+  onSelectionChange?: (ids: string[]) => void;
   suggestions?: Suggestion[];
   addLabel: (count: number) => string;
   saving: boolean;
@@ -69,6 +70,7 @@ function Picker({
   saving,
   onAdd,
   onClose,
+  onSelectionChange,
 }: Parameters<typeof ExercisePickerSheet>[0]) {
   const styles = useQuietStyles(makeStyles);
   const { q, gutter } = useQuiet();
@@ -76,7 +78,9 @@ function Picker({
   const { data, isPending } = useExercises();
   const [search, setSearch] = useState('');
   const [collectionId, setCollectionId] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>(
+    onSelectionChange ? presentIds : [],
+  );
 
   const collections = useMemo(() => collectionsIn(data), [data]);
   const query = search.trim().toLowerCase();
@@ -165,7 +169,7 @@ function Picker({
             <Text style={styles.muted}>Nothing matches.</Text>
           }
           renderItem={({ item }) => {
-            const present = presentIds.includes(item.id);
+            const present = !onSelectionChange && presentIds.includes(item.id);
             const on = selected.includes(item.id);
             const reasons = reasonsFor.get(item.id);
             return (
@@ -229,9 +233,15 @@ function Picker({
         ]}
       >
         <QuietButton
-          label={saving ? 'Adding...' : addLabel(selected.length)}
-          disabled={selected.length === 0 || saving}
-          onPress={() => onAdd(selected)}
+          label={
+            saving
+              ? 'Saving...'
+              : onSelectionChange
+                ? 'Update Today'
+                : addLabel(selected.length)
+          }
+          disabled={saving || (!onSelectionChange && selected.length === 0)}
+          onPress={() => (onSelectionChange ?? onAdd)(selected)}
         />
       </View>
     </View>

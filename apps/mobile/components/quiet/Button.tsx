@@ -1,3 +1,4 @@
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
@@ -20,12 +21,14 @@ export function QuietButton({
   variant = 'primary',
   disabled,
   accessibilityLabel,
+  icon,
 }: {
   label: string;
   onPress: () => void;
   variant?: Variant;
   disabled?: boolean;
   accessibilityLabel?: string;
+  icon?: SymbolViewProps['name'];
 }) {
   const styles = useQuietStyles(makeStyles);
   const { q } = useQuiet();
@@ -46,6 +49,7 @@ export function QuietButton({
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [
         styles.base,
+        icon && { flexDirection: 'row', gap: 8 },
         variant !== 'text' && styles.filled,
         variant === 'primary' && styles.primary,
         variant === 'secondary' && styles.secondary,
@@ -54,6 +58,7 @@ export function QuietButton({
         pressed && !reduced && { transform: [{ scale: motion.pressScale }] },
       ]}
     >
+      {icon && <SymbolView name={icon} size={18} tintColor={labelColor} />}
       <Text
         style={[type('button'), { color: disabled ? q.muted : labelColor }]}
       >

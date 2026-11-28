@@ -1,3 +1,4 @@
+import { toast } from '@/stores/toastStore';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -385,6 +386,7 @@ export default function TodayScreen() {
               <View style={styles.reopen}>
                 <QuietButton
                   label="Add exercises"
+                  icon={{ ios: 'plus', android: 'add', web: 'add' }}
                   variant="text"
                   disabled={status === 'not_started'}
                   onPress={() => setAdding(true)}
@@ -392,7 +394,12 @@ export default function TodayScreen() {
                 {status === 'active' && firstUp && (
                   <QuietButton
                     label="Focus on what's left"
-                    variant="text"
+                    icon={{
+                      ios: 'play.fill',
+                      android: 'play_arrow',
+                      web: 'play_arrow',
+                    }}
+                    variant="primary"
                     onPress={() =>
                       focus.add(
                         (rows ?? [])
@@ -529,7 +536,23 @@ export default function TodayScreen() {
 
       <ExercisePickerSheet
         visible={adding}
-        title="Add to Today"
+        title="Today exercises"
+        onSelectionChange={(ids) => {
+          void (async () => {
+            try {
+              const additions = ids.filter(
+                (id) => !(rows ?? []).some((row) => row.exerciseId === id),
+              );
+              if (additions.length) await p.add.mutateAsync(additions);
+              for (const row of rows ?? [])
+                if (!ids.includes(row.exerciseId))
+                  await p.remove.mutateAsync(row.id);
+              setAdding(false);
+            } catch {
+              toast('Could not update Today. Please try again.');
+            }
+          })();
+        }}
         presentIds={(rows ?? []).map((item) => item.exerciseId)}
         suggestions={suggestionsFor(
           library.data ?? [],
@@ -537,7 +560,7 @@ export default function TodayScreen() {
           { exclude: (rows ?? []).map((item) => item.exerciseId) },
         )}
         addLabel={(n) => (n === 0 ? 'Add to Today' : `Add ${n} to Today`)}
-        saving={actions.adding}
+        saving={p.add.isPending || p.remove.isPending}
         onClose={() => setAdding(false)}
         onAdd={(ids) => void add(ids)}
       />
