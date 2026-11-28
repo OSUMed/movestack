@@ -12,6 +12,11 @@ import {
  * the screen so it is exactly as you left it after opening an exercise or
  * switching tabs. In memory only; a fresh launch starts at the defaults
  * (14 days, everything, most attention first).
+ *
+ * Whether the Progress view shows Spotlight or everything isn't kept here:
+ * it defaults from whether anything is spotlighted (see useSpotlight) each
+ * time the screen opens, with the "View all" / "Spotlight" pill overriding
+ * that default only for the current visit.
  */
 interface AnalyticsState {
   days: AnalyticsDays;

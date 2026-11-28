@@ -40,6 +40,7 @@ import { SectionHeader } from '@/components/quiet/SectionHeader';
 import { useDay } from '@/hooks/useDay';
 import { useExercises } from '@/hooks/useExercises';
 import { useFocusBasket } from '@/hooks/useFocusBasket';
+import { useSpotlight } from '@/hooks/useSpotlight';
 import { usePracticeActions } from '@/hooks/usePracticeActions';
 import { closeOpenRow } from '@/components/quiet/SwipeRow';
 import { MENU_ICONS, exerciseMenuGroups } from '@/lib/exerciseMenu';
@@ -69,6 +70,7 @@ export default function TodayScreen() {
   const p = usePractice(state?.behavioralDate);
   const actions = usePracticeActions();
   const focus = useFocusBasket();
+  const spotlight = useSpotlight();
   const library = useExercises();
   const [adding, setAdding] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
@@ -536,6 +538,9 @@ export default function TodayScreen() {
                       pathname: '/exercise-edit',
                       params: { id: item.exerciseId, focus: 'collections' },
                     }),
+                  spotlighted: spotlight.hasExercise(item.exerciseId),
+                  onToggleSpotlight: () =>
+                    spotlight.toggleExercise(item.exerciseId),
                   extra: [
                     {
                       label: 'Remove from Today',

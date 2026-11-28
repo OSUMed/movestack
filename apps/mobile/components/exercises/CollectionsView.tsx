@@ -15,6 +15,7 @@ import {
 } from '@/hooks/useCollections';
 import { useExercises } from '@/hooks/useExercises';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { useSpotlight } from '@/hooks/useSpotlight';
 import { confirmDestructive } from '@/lib/actions';
 import type { Collection } from '@/lib/types';
 import { toast } from '@/stores/toastStore';
@@ -42,6 +43,7 @@ export function CollectionsView() {
   const client = useQueryClient();
   const create = useCreateCollection();
   const remove = useDeleteCollection();
+  const spotlight = useSpotlight();
   const [creating, setCreating] = useState(false);
 
   // Counted from the exercises' memberships, so it always matches the Library.
@@ -150,6 +152,17 @@ export function CollectionsView() {
                         }
                       })();
                     },
+                  },
+                ],
+                [
+                  {
+                    label: spotlight.hasCollection(item.id)
+                      ? 'Remove from Spotlight'
+                      : 'Add to Spotlight',
+                    icon: spotlight.hasCollection(item.id)
+                      ? MENU_ICONS.spotlightOn
+                      : MENU_ICONS.spotlightOff,
+                    onPress: () => spotlight.toggleCollection(item.id),
                   },
                 ],
                 [

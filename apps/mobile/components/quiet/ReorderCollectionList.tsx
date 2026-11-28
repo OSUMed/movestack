@@ -1,5 +1,6 @@
+import { SymbolView } from 'expo-symbols';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedReaction,
@@ -198,7 +199,16 @@ function Row({
                 move(e.nativeEvent.actionName === 'increment' ? 1 : -1)
               }
             >
-              <Text style={{ fontSize: 22, color: q.secondary }}>≡</Text>
+              {/* Same handle as the focus timer's reorderable queue. */}
+              <SymbolView
+                name={{
+                  ios: 'line.3.horizontal',
+                  android: 'drag_handle',
+                  web: 'drag_handle',
+                }}
+                size={18}
+                tintColor={q.secondary}
+              />
             </Pressable>
           </View>
         </GestureDetector>

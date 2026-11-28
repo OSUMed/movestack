@@ -36,6 +36,23 @@ describe('exercise menu', () => {
     expect(labels(groups)[2]).toEqual(['Wake']);
   });
 
+  it('offers Spotlight only when a toggle is given, and reflects its state', () => {
+    expect(labels(exerciseMenuGroups(base))[1]).toEqual([
+      'Edit exercise',
+      'Manage collections',
+    ]);
+    const groups = exerciseMenuGroups({
+      ...base,
+      onToggleSpotlight: vi.fn(),
+      spotlighted: true,
+    });
+    expect(labels(groups)[1]).toEqual([
+      'Edit exercise',
+      'Manage collections',
+      'Remove from Spotlight',
+    ]);
+  });
+
   it('puts screen-specific actions in their own group and drops empty ones', () => {
     const groups = exerciseMenuGroups({
       ...base,
