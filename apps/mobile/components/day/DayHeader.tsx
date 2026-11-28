@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import {
   Pressable,
   StyleSheet,
@@ -47,6 +47,7 @@ export function DayHeader({
   subtitle,
   motif,
   onSettings,
+  onRestart,
   showMenu,
 }: {
   date: string | undefined;
@@ -54,6 +55,9 @@ export function DayHeader({
   subtitle: string;
   motif: MotifKind;
   onSettings?: () => void;
+  /** Omit to leave "Restart day" out of the menu entirely (e.g. the day
+   * hasn't been started yet, so there's nothing to restart). */
+  onRestart?: () => void;
   /** Show the menu button beside settings (Today). */
   showMenu?: boolean;
 }) {
@@ -84,7 +88,7 @@ export function DayHeader({
                     ios: 'gearshape',
                     android: 'settings',
                     web: 'settings',
-                  },
+                  } satisfies SymbolViewProps['name'],
                   onPress: onSettings,
                 },
                 {
@@ -93,7 +97,7 @@ export function DayHeader({
                     ios: 'person.crop.circle',
                     android: 'person',
                     web: 'person',
-                  },
+                  } satisfies SymbolViewProps['name'],
                   onPress: () =>
                     router.push({
                       pathname: '/settings',
@@ -106,7 +110,7 @@ export function DayHeader({
                     ios: 'paintpalette',
                     android: 'palette',
                     web: 'palette',
-                  },
+                  } satisfies SymbolViewProps['name'],
                   onPress: () =>
                     router.push({
                       pathname: '/settings',
@@ -114,6 +118,21 @@ export function DayHeader({
                     }),
                 },
               ],
+              ...(onRestart
+                ? [
+                    [
+                      {
+                        label: 'Restart day',
+                        icon: {
+                          ios: 'arrow.counterclockwise',
+                          android: 'refresh',
+                          web: 'refresh',
+                        } satisfies SymbolViewProps['name'],
+                        onPress: onRestart,
+                      },
+                    ],
+                  ]
+                : []),
             ])
           }
           accessibilityRole="button"
@@ -133,7 +152,7 @@ export function DayHeader({
           <Text style={styles.greeting} accessibilityRole="header">
             {title}
           </Text>
-          <Text style={styles.subtitle}>{subtitle}</Text>
+          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         </View>
         {showMotif && (
           <View style={styles.motif}>

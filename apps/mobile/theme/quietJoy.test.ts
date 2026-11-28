@@ -2,7 +2,12 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { contrast } from './contrast';
-import { isDarkPalette, tokens, type QuietPalette } from './quietJoy';
+import {
+  functionalPalette,
+  isDarkPalette,
+  tokens,
+  type QuietPalette,
+} from './quietJoy';
 
 const themes = Object.entries(tokens.themes) as [string, QuietPalette][];
 
@@ -51,6 +56,74 @@ describe('Quiet Joy palettes', () => {
         `${name}: ${fg} on ${bg}`,
       ).toBeGreaterThanOrEqual(min);
     }
+  });
+});
+
+describe('Quiet Joy v1.1 functional palette', () => {
+  const functional = themes.map(
+    ([name, p]) => [name, functionalPalette(p, isDarkPalette(p))] as const,
+  );
+
+  it('keeps each theme’s accent, strongAccent, accentSoft and motif exactly', () => {
+    for (const [name, p] of themes) {
+      const f = functionalPalette(p, isDarkPalette(p));
+      for (const role of [
+        'accent',
+        'strongAccent',
+        'accentSoft',
+        'motif',
+        'success',
+        'danger',
+        'focus',
+      ] as const) {
+        expect(f[role], `${name}: ${role}`).toBe(p[role]);
+      }
+    }
+  });
+
+  it('shares one neutral foundation per appearance, not six', () => {
+    const light = functional.filter(([, f]) => !isDarkPalette(f));
+    const dark = functional.filter(([, f]) => isDarkPalette(f));
+    expect(light.length).toBeGreaterThan(0);
+    expect(dark.length).toBeGreaterThan(0);
+    for (const group of [light, dark]) {
+      for (const role of [
+        'background',
+        'surface',
+        'elevated',
+        'text',
+        'secondary',
+        'muted',
+        'divider',
+        'onAccent',
+      ] as const) {
+        const values = new Set(group.map(([, f]) => f[role]));
+        expect(values.size, role).toBe(1);
+      }
+    }
+  });
+
+  it.each(functional)('%s: functional text pairs meet WCAG AA', (name, f) => {
+    for (const [fg, bg, min] of PAIRS) {
+      expect(
+        contrast(f[fg], f[bg]),
+        `${name}: ${fg} on ${bg}`,
+      ).toBeGreaterThanOrEqual(min);
+    }
+  });
+
+  // `accent` (unlike strongAccent) is decorative-only per docs/design/quiet-joy
+  // 02-themes.md, and measurably so here: on the new neutral surfaces it
+  // misses the 3:1 bar for meaningful graphics (e.g. a progress-bar fill) in
+  // Mint & Lilac and Golden Grove. Components must keep using strongAccent
+  // for anything that carries meaning; this test documents why.
+  it('confirms accent is not safe as a meaningful-graphic color on functional surfaces', () => {
+    const tooLow = functional.filter(
+      ([, f]) => contrast(f.accent, f.surface) < 3,
+    );
+    expect(tooLow.map(([name]) => name)).toEqual(
+      expect.arrayContaining(['Mint & Lilac', 'Golden Grove']),
+    );
   });
 });
 

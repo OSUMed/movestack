@@ -40,6 +40,8 @@ export function ExerciseRow({
   onToggleFocus,
   onLog,
   onSleep,
+  spotlighted,
+  onToggleSpotlight,
 }: {
   exercise: Exercise;
   stats: LibraryStats | undefined;
@@ -52,6 +54,8 @@ export function ExerciseRow({
   onToggleFocus: () => void;
   onLog: () => void;
   onSleep: () => void;
+  spotlighted: boolean;
+  onToggleSpotlight: () => void;
 }) {
   const styles = useQuietStyles(makeStyles);
   const { q } = useQuiet();
@@ -77,6 +81,8 @@ export function ExerciseRow({
           params: { id: exercise.id, focus: 'collections' },
         }),
       onSleep,
+      spotlighted,
+      onToggleSpotlight,
     });
 
   const left: SwipeAction[] = onToday

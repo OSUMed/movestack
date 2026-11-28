@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "units": "React Native dp; type sp; motion ms",
   "space": [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 56, 64],
   "radius": {
@@ -170,7 +170,7 @@
       "danger": "#A13E38",
       "focus": "#345B47"
     },
-    "Autumn Café": {
+    "Autumn Caf\u00e9": {
       "background": "#F3E9DB",
       "text": "#624330",
       "secondary": "#735943",
@@ -273,5 +273,27 @@
     "checkDraw": 220,
     "fold": 240,
     "reducedFade": 100
+  },
+  "neutral": {
+    "light": {
+      "canvas": "#FFFFFF",
+      "surface": "#F3F4F2",
+      "elevated": "#FAFAF9",
+      "textPrimary": "#252925",
+      "textSecondary": "#60645F",
+      "textMuted": "#686C67",
+      "divider": "#E2E4E1",
+      "onAccent": "#FFFFFF"
+    },
+    "dark": {
+      "canvas": "#191A1D",
+      "surface": "#25262A",
+      "elevated": "#2C2D32",
+      "textPrimary": "#F0F0F2",
+      "textSecondary": "#B2B2BA",
+      "textMuted": "#A5A5AE",
+      "divider": "#36373C",
+      "onAccent": "#191A1D"
+    }
   }
 }

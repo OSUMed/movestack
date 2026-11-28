@@ -10,13 +10,16 @@ import {
   Text,
   View,
 } from 'react-native';
-import {
+import Animated, {
+  FadeIn,
+  FadeOut,
   useAnimatedReaction,
   useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SymbolView } from 'expo-symbols';
 import { AwakeRow } from '@/components/day/Awakening';
 import { TALLY_START_MS, TALLY_STEP_MS } from '@/components/day/Celebration';
 import type { Origin } from '@/components/day/celebrationMath';
@@ -40,15 +43,16 @@ import { SectionHeader } from '@/components/quiet/SectionHeader';
 import { useDay } from '@/hooks/useDay';
 import { useExercises } from '@/hooks/useExercises';
 import { useFocusBasket } from '@/hooks/useFocusBasket';
+import { useSpotlight } from '@/hooks/useSpotlight';
 import { usePracticeActions } from '@/hooks/usePracticeActions';
 import { closeOpenRow } from '@/components/quiet/SwipeRow';
 import { MENU_ICONS, exerciseMenuGroups } from '@/lib/exerciseMenu';
+import { confirm } from '@/lib/actions';
 import { todaySuggestions } from '@/lib/todaySuggestions';
-import { type } from '@/theme/quietJoy';
 import { usePractice } from '@/hooks/usePractice';
 import { useEndReveal } from '@/hooks/useEndReveal';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
-import { layout, space } from '@/theme/quietJoy';
+import { layout, radius, space, type } from '@/theme/quietJoy';
 import { dayCopy, greetingFor, motifFor, practiceMeta } from '@/lib/dayCopy';
 import { eveningSummary } from '@/lib/eveningSummary';
 import { weeklyGoal, type WeekExercise } from '@/lib/weekReflection';
@@ -64,13 +68,17 @@ export default function TodayScreen() {
   const router = useRouter();
   const reducedMotion = useReducedMotion();
   const celebrate = useCelebrationStore((s) => s.celebrate);
-  const { day, start, end, reopen } = useDay();
+  const { day, start, end, reopen, restart } = useDay();
   const state = day.data;
   const p = usePractice(state?.behavioralDate);
   const actions = usePracticeActions();
   const focus = useFocusBasket();
+  const spotlight = useSpotlight();
   const library = useExercises();
   const [adding, setAdding] = useState(false);
+  // Possibilities on demand: collapsed by default, so Today stays about
+  // what's committed. Expanding is a this-visit choice, not a preference.
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
   const [closing, setClosing] = useState(false);
   const [holdActive, setHoldActive] = useState(false);
@@ -140,6 +148,15 @@ export default function TodayScreen() {
   }, [holdActive]);
 
   const rows = p.today.data;
+  const suggestions = useMemo(
+    () =>
+      todaySuggestions(
+        library.data ?? [],
+        p.stats.data ?? [],
+        (rows ?? []).map((r) => r.exerciseId),
+      ),
+    [library.data, p.stats.data, rows],
+  );
   const logsByExercise = useMemo(
     () => new Map((p.stats.data ?? []).map((s) => [s.exerciseId, s.todayLogs])),
     [p.stats.data],
@@ -288,6 +305,22 @@ export default function TodayScreen() {
 
   const total = rows?.length ?? 0;
   const goal = weeklyGoal(weekStats);
+
+  function confirmRestart() {
+    if (!state) return;
+    const behavioralDate = state.behavioralDate;
+    confirm(
+      'Restart day?',
+      "You'll see the start slider again. Anything already logged today stays.",
+      'Restart',
+      () => {
+        void restart.mutateAsync(behavioralDate).catch(() => {
+          toast('Could not restart the day');
+        });
+      },
+    );
+  }
+
   const header = (
     <View>
       <DayHeader
@@ -296,6 +329,7 @@ export default function TodayScreen() {
         subtitle={subtitle}
         motif={motifFor(shown ?? state.status, greeting)}
         onSettings={() => router.push('/settings')}
+        onRestart={status !== 'not_started' ? confirmRestart : undefined}
         showMenu
       />
 
@@ -373,6 +407,7 @@ export default function TodayScreen() {
         keyExtractor={(item) => `${item.id}-${revealKey}`}
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{
+          flexGrow: 1,
           paddingTop: insets.top + layout.headerTop,
           paddingHorizontal: gutter,
           paddingBottom: space[6],
@@ -382,95 +417,159 @@ export default function TodayScreen() {
         }}
         ListHeaderComponent={header}
         ListFooterComponent={
-          <>
-            {shown !== 'completed' && (
-              <View style={styles.reopen}>
-                <QuietButton
-                  label="Add exercises"
-                  icon={{ ios: 'plus', android: 'add', web: 'add' }}
-                  variant="text"
-                  disabled={status === 'not_started'}
-                  onPress={() => setAdding(true)}
-                />
-                {status === 'active' && firstUp && (
+          <View style={{ flex: 1, justifyContent: 'space-between' }}>
+            <View>
+              {shown !== 'completed' && (
+                <View style={styles.reopen}>
                   <QuietButton
-                    label="Focus on what's left"
-                    icon={{
-                      ios: 'play.fill',
-                      android: 'play_arrow',
-                      web: 'play_arrow',
-                    }}
-                    variant="primary"
-                    onPress={() =>
-                      focus.add(
-                        (rows ?? [])
-                          .filter((i) => logsFor(i.exerciseId).length === 0)
-                          .map((i) => i.exerciseId),
-                      )
-                    }
+                    label="Add exercises"
+                    icon={{ ios: 'plus', android: 'add', web: 'add' }}
+                    variant={total === 0 ? 'secondary' : 'text'}
+                    disabled={status === 'not_started'}
+                    onPress={() => setAdding(true)}
                   />
-                )}
-              </View>
-            )}
-            {status === 'active' &&
-              todaySuggestions(
-                library.data ?? [],
-                p.stats.data ?? [],
-                (rows ?? []).map((r) => r.exerciseId),
-              ).length > 0 && (
-                <View style={{ marginTop: space[8], gap: space[3] }}>
-                  <SectionHeader title="Suggested exercises" />
-                  {todaySuggestions(
-                    library.data ?? [],
-                    p.stats.data ?? [],
-                    (rows ?? []).map((r) => r.exerciseId),
-                  ).map(({ exercise, reasons }) => (
-                    <View
-                      key={exercise.id}
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        gap: space[3],
-                        paddingVertical: space[3],
-                        borderBottomWidth: 1,
-                        borderBottomColor: q.divider,
+                  {status === 'active' && firstUp && (
+                    <QuietButton
+                      label="Focus on what's left"
+                      icon={{
+                        ios: 'play.fill',
+                        android: 'play_arrow',
+                        web: 'play_arrow',
                       }}
-                    >
-                      <View style={{ flex: 1, gap: space[1] }}>
-                        <Text style={[type('title'), { color: q.text }]}>
-                          {exercise.name}
-                        </Text>
-                        <Text style={[type('meta'), { color: q.secondary }]}>
-                          {reasons.join(' · ')}
-                        </Text>
-                      </View>
-                      <QuietButton
-                        label="Add"
-                        variant="text"
-                        accessibilityLabel={`Add ${exercise.name} to Today`}
-                        disabled={actions.adding}
-                        onPress={() => void actions.addToToday([exercise.id])}
-                      />
-                    </View>
-                  ))}
+                      variant="primary"
+                      onPress={() =>
+                        focus.add(
+                          (rows ?? [])
+                            .filter((i) => logsFor(i.exerciseId).length === 0)
+                            .map((i) => i.exerciseId),
+                        )
+                      }
+                    />
+                  )}
                 </View>
               )}
-            <Dismissable visible={status === 'active' && !showEndSlider}>
-              <EndHint onPress={endReveal.reveal} />
-            </Dismissable>
-            <Dismissable visible={showEndSlider}>
-              <View style={{ paddingTop: space[3] }}>
-                <DaySlider
-                  tone="evening"
-                  label="End day"
-                  doneLabel="Rest well"
-                  fallbackLabel="End day"
-                  progress={nightGesture}
-                  onComplete={endDay}
-                />
+              {status === 'active' && suggestions.length > 0 && (
+                <View style={{ marginTop: space[4] }}>
+                  <Pressable
+                    onPress={() => {
+                      haptics.tick();
+                      setSuggestionsOpen((v) => !v);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: suggestionsOpen }}
+                    accessibilityLabel={`Suggested for you, ${suggestions.length} ${suggestions.length === 1 ? 'exercise' : 'exercises'}`}
+                    accessibilityHint={
+                      suggestionsOpen ? 'Collapses the list' : 'Shows the list'
+                    }
+                    style={({ pressed }) => [
+                      {
+                        flexDirection: 'row',
+                        alignItems: 'center',
+                        minHeight: layout.hitTarget,
+                        columnGap: space[2],
+                        borderRadius: radius.field,
+                      },
+                      pressed && { backgroundColor: q.surface },
+                    ]}
+                  >
+                    <SymbolView
+                      name={{
+                        ios: 'sparkles',
+                        android: 'auto_awesome',
+                        web: 'auto_awesome',
+                      }}
+                      size={16}
+                      tintColor={q.secondary}
+                    />
+                    <Text
+                      style={[type('title'), { color: q.text, flex: 1 }]}
+                      numberOfLines={1}
+                    >
+                      Suggested for you
+                    </Text>
+                    <Text style={[type('meta'), { color: q.secondary }]}>
+                      {suggestions.length}{' '}
+                      {suggestions.length === 1 ? 'exercise' : 'exercises'}
+                    </Text>
+                    <SymbolView
+                      name={{
+                        ios: suggestionsOpen ? 'chevron.up' : 'chevron.down',
+                        android: suggestionsOpen
+                          ? 'expand_less'
+                          : 'expand_more',
+                        web: suggestionsOpen ? 'expand_less' : 'expand_more',
+                      }}
+                      size={14}
+                      tintColor={q.secondary}
+                    />
+                  </Pressable>
+
+                  {suggestionsOpen && (
+                    <Animated.View
+                      entering={reducedMotion ? undefined : FadeIn}
+                      exiting={reducedMotion ? undefined : FadeOut}
+                      style={{ gap: space[3], marginTop: space[3] }}
+                    >
+                      {suggestions.map(({ exercise, reasons }) => (
+                        <View
+                          key={exercise.id}
+                          style={{
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            gap: space[3],
+                            paddingVertical: space[3],
+                            borderBottomWidth: 1,
+                            borderBottomColor: q.divider,
+                          }}
+                        >
+                          <View style={{ flex: 1, gap: space[1] }}>
+                            <Text style={[type('title'), { color: q.text }]}>
+                              {exercise.name}
+                            </Text>
+                            <Text
+                              style={[type('meta'), { color: q.secondary }]}
+                            >
+                              {reasons.join(' · ')}
+                            </Text>
+                          </View>
+                          <QuietButton
+                            label="Add"
+                            variant="text"
+                            accessibilityLabel={`Add ${exercise.name} to Today`}
+                            disabled={actions.adding}
+                            onPress={() =>
+                              void actions.addToToday([exercise.id])
+                            }
+                          />
+                        </View>
+                      ))}
+                    </Animated.View>
+                  )}
+                </View>
+              )}
+            </View>
+
+            {status === 'active' && (
+              <View>
+                <View style={styles.endSeparator} />
+                <Dismissable visible={!showEndSlider}>
+                  <EndHint onPress={endReveal.reveal} />
+                </Dismissable>
+                <Dismissable visible={showEndSlider}>
+                  <View style={{ paddingTop: space[3] }}>
+                    <DaySlider
+                      tone="evening"
+                      label="End day"
+                      doneLabel="Rest well"
+                      fallbackLabel="End day"
+                      progress={nightGesture}
+                      onComplete={endDay}
+                    />
+                  </View>
+                </Dismissable>
               </View>
-            </Dismissable>
-          </>
+            )}
+          </View>
         }
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         refreshControl={
@@ -483,12 +582,14 @@ export default function TodayScreen() {
         ListEmptyComponent={
           p.today.isError ? undefined : (
             <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>Nothing scheduled for today</Text>
-              <Text style={styles.emptyBody}>
-                {shown === 'completed'
-                  ? 'Rest is part of the process.'
-                  : 'Add an exercise to start your practice.'}
+              <Text style={styles.emptyTitle}>
+                Nothing scheduled for today.
               </Text>
+              {shown === 'completed' && (
+                <Text style={styles.emptyBody}>
+                  Rest is part of the process.
+                </Text>
+              )}
             </View>
           )
         }
@@ -536,6 +637,9 @@ export default function TodayScreen() {
                       pathname: '/exercise-edit',
                       params: { id: item.exerciseId, focus: 'collections' },
                     }),
+                  spotlighted: spotlight.hasExercise(item.exerciseId),
+                  onToggleSpotlight: () =>
+                    spotlight.toggleExercise(item.exerciseId),
                   extra: [
                     {
                       label: 'Remove from Today',

@@ -1,4 +1,5 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -22,6 +23,7 @@ import {
   useUpdateCollection,
 } from '@/hooks/useCollections';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { useSpotlight } from '@/hooks/useSpotlight';
 import { confirmDestructive } from '@/lib/actions';
 import { toast } from '@/stores/toastStore';
 import {
@@ -48,6 +50,7 @@ export default function CollectionDetailScreen() {
   const update = useUpdateCollection(id);
   const del = useDeleteCollection();
   const invalidate = useInvalidateCollections();
+  const spotlight = useSpotlight();
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -147,9 +150,38 @@ export default function CollectionDetailScreen() {
         }}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={styles.title} accessibilityRole="header">
-              {collection.name}
-            </Text>
+            <View style={styles.titleRow}>
+              <Text
+                style={[styles.title, { flex: 1 }]}
+                accessibilityRole="header"
+              >
+                {collection.name}
+              </Text>
+              <Pressable
+                onPress={() => spotlight.toggleCollection(collection.id)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  spotlight.hasCollection(collection.id)
+                    ? 'Remove from Spotlight'
+                    : 'Add to Spotlight'
+                }
+              >
+                <SymbolView
+                  name={
+                    spotlight.hasCollection(collection.id)
+                      ? MENU_ICONS.spotlightOn
+                      : MENU_ICONS.spotlightOff
+                  }
+                  size={22}
+                  tintColor={
+                    spotlight.hasCollection(collection.id)
+                      ? q.strongAccent
+                      : q.secondary
+                  }
+                />
+              </Pressable>
+            </View>
             {collection.description ? (
               <Text style={styles.muted}>{collection.description}</Text>
             ) : null}
@@ -223,6 +255,15 @@ export default function CollectionDetailScreen() {
                         params: { id: item.exerciseId },
                       }),
                   },
+                  {
+                    label: spotlight.hasExercise(item.exerciseId)
+                      ? 'Remove from Spotlight'
+                      : 'Add to Spotlight',
+                    icon: spotlight.hasExercise(item.exerciseId)
+                      ? MENU_ICONS.spotlightOn
+                      : MENU_ICONS.spotlightOff,
+                    onPress: () => spotlight.toggleExercise(item.exerciseId),
+                  },
                 ],
                 [
                   {
@@ -293,6 +334,12 @@ const makeStyles = (q: QuietPalette) =>
       marginTop: space[3],
     },
     title: { ...type('page'), color: q.text },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      columnGap: space[3],
+    },
     muted: { ...type('body'), color: q.secondary },
     count: { ...type('meta'), color: q.secondary },
     empty: { paddingVertical: space[6] },

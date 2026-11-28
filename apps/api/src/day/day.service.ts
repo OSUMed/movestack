@@ -219,6 +219,24 @@ export class DayService {
     });
   }
 
+  /** Back to not started, so the start slider shows again. Only this day's
+   * own start/end timestamps clear - practice already logged today is a
+   * separate record and is never touched. */
+  restart(ownerId: string, timezone: string, behavioralDate: string) {
+    return this.locked(ownerId, async (tx) => {
+      await this.rememberTimezone(tx, ownerId, timezone);
+      const r = await this.resolve(tx, ownerId, timezone);
+      this.assertCurrent(behavioralDate, r.date);
+      if (r.session?.startedAt || r.session?.endedAt) {
+        r.session = await this.save(tx, ownerId, r.date, {
+          startedAt: null,
+          endedAt: null,
+        });
+      }
+      return this.toState(r);
+    });
+  }
+
   /** One-time extension of the current day, without touching the recurring
    * reset hour. Setting the same `until` twice is a no-op. */
   extend(

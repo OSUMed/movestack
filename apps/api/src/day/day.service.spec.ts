@@ -69,6 +69,40 @@ describe('DayService', () => {
     expect(reopened.startedAt).toBe(started.startedAt);
   });
 
+  it('restart clears start and end so the day looks not started again', async () => {
+    const started = await day.start(alice, TZ);
+    await day.end(alice, TZ, started.behavioralDate);
+
+    const restarted = await day.restart(alice, TZ, started.behavioralDate);
+    expect(restarted.status).toBe('not_started');
+    expect(restarted.startedAt).toBeNull();
+    expect(restarted.endedAt).toBeNull();
+  });
+
+  it('restart never touches practice already logged today', async () => {
+    const exercise = await prisma.exercise.create({
+      data: { ownerId: alice, name: 'Restart Squat', metadata: {} },
+    });
+    const state = await day.start(alice, TZ);
+    await practice.complete(alice, [exercise.id], randomUUID());
+
+    await day.restart(alice, TZ, state.behavioralDate);
+    const stats = await practice.stats(alice, state.behavioralDate, TZ);
+    expect(
+      stats.find((r) => r.exerciseId === exercise.id)?.todayLogs,
+    ).toHaveLength(1);
+    await prisma.exercise.delete({ where: { id: exercise.id } });
+  });
+
+  it('restart is idempotent and a no-op on a day never started', async () => {
+    const { behavioralDate } = await day.get(alice, TZ);
+    const restarted = await day.restart(alice, TZ, behavioralDate);
+    expect(restarted.status).toBe('not_started');
+    expect(await prisma.dailySession.count({ where: { ownerId: alice } })).toBe(
+      0,
+    );
+  });
+
   it('remembers the timezone the client reported', async () => {
     await day.start(alice, TZ);
     const profile = await prisma.profile.findUniqueOrThrow({

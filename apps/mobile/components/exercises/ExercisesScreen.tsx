@@ -8,7 +8,7 @@ import { LibraryView } from './LibraryView';
 import { QuietButton } from '@/components/quiet/Button';
 import { MenuButton } from '@/components/quiet/MenuButton';
 import { Segmented } from '@/components/quiet/Segmented';
-import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { QuietSurface, useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { useLibraryStore, type ExercisesSegment } from '@/stores/libraryStore';
 import { space, type, type QuietPalette } from '@/theme/quietJoy';
 
@@ -31,6 +31,14 @@ const TITLES: Record<ExercisesSegment, string> = {
  * Collections) it is pinned to that one view, without the switch.
  */
 export function ExercisesScreen({ pinned }: { pinned?: ExercisesSegment }) {
+  return (
+    <QuietSurface context="functional">
+      <ExercisesScreenBody pinned={pinned} />
+    </QuietSurface>
+  );
+}
+
+function ExercisesScreenBody({ pinned }: { pinned?: ExercisesSegment }) {
   const styles = useQuietStyles(makeStyles);
   const { gutter, q } = useQuiet();
   const insets = useSafeAreaInsets();
