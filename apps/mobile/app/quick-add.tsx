@@ -159,8 +159,14 @@ export default function QuickAddScreen() {
           value={
             cadence === 'custom' ? `${customTarget} per week` : cadenceLabel
           }
-          onPress={() =>
-            pickOne('Times per week', CADENCE_OPTIONS, cadence, setCadence)
+          onPress={(e) =>
+            pickOne(
+              e.currentTarget,
+              'Times per week',
+              CADENCE_OPTIONS,
+              cadence,
+              setCadence,
+            )
           }
         />
         {cadence === 'custom' && (
@@ -254,8 +260,14 @@ export default function QuickAddScreen() {
                 DIFFICULTIES.find((d) => d.value === difficulty)?.label ??
                 'Not set'
               }
-              onPress={() =>
-                pickOne('Difficulty', DIFFICULTIES, difficulty, setDifficulty)
+              onPress={(e) =>
+                pickOne(
+                  e.currentTarget,
+                  'Difficulty',
+                  DIFFICULTIES,
+                  difficulty,
+                  setDifficulty,
+                )
               }
             />
             <Field

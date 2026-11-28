@@ -3,7 +3,6 @@ import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -16,7 +15,7 @@ import {
 } from '@/hooks/useCollections';
 import { useExercises } from '@/hooks/useExercises';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
-import { confirmDestructive, showActions } from '@/lib/actions';
+import { confirmDestructive } from '@/lib/actions';
 import type { Collection } from '@/lib/types';
 import { toast } from '@/stores/toastStore';
 import {
@@ -27,6 +26,8 @@ import {
   type QuietPalette,
 } from '@/theme/quietJoy';
 import { CollectionFormSheet } from './CollectionFormSheet';
+import { ContextMenuTrigger } from '@/components/quiet/ContextMenu';
+import { MENU_ICONS } from '@/lib/exerciseMenu';
 
 /** The Collections segment: each collection with its description and how
  * many exercises it holds. Tap to open; long press to open or delete. */
@@ -115,22 +116,26 @@ export function CollectionsView() {
         renderItem={({ item }) => {
           const count = counts.get(item.id) ?? 0;
           return (
-            <Pressable
-              onPress={() => router.push(`/collections/${item.id}`)}
-              onLongPress={() =>
-                showActions(item.name, [
+            <ContextMenuTrigger
+              menuLabel={item.name}
+              menu={() => [
+                [
                   {
                     label: 'Open',
+                    icon: MENU_ICONS.open,
                     onPress: () => router.push(`/collections/${item.id}`),
                   },
+                ],
+                [
                   {
                     label: 'Delete collection',
+                    icon: MENU_ICONS.delete,
                     destructive: true,
                     onPress: () => del(item),
                   },
-                ])
-              }
-              delayLongPress={450}
+                ],
+              ]}
+              onPress={() => router.push(`/collections/${item.id}`)}
               accessibilityRole="button"
               accessibilityLabel={`${item.name}, ${count} ${count === 1 ? 'exercise' : 'exercises'}`}
               style={({ pressed }) => [
@@ -149,7 +154,7 @@ export function CollectionsView() {
                 ) : null}
               </View>
               <Text style={styles.count}>{count}</Text>
-            </Pressable>
+            </ContextMenuTrigger>
           );
         }}
       />

@@ -17,7 +17,8 @@ import { SwipeRow, closeOpenRow } from '@/components/quiet/SwipeRow';
 import { useExercises } from '@/hooks/useExercises';
 import { useFocusBasket } from '@/hooks/useFocusBasket';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
-import { showActions } from '@/lib/actions';
+import { ContextMenuTrigger } from '@/components/quiet/ContextMenu';
+import { MENU_ICONS } from '@/lib/exerciseMenu';
 import { haptics } from '@/lib/haptics';
 import { useFocusSessionStore } from '@/stores/focusSessionStore';
 import { useLibraryStore } from '@/stores/libraryStore';
@@ -147,44 +148,50 @@ export default function FocusScreen() {
           }
           renderItem={({ item, index }) => {
             const row = (
-              <Pressable
+              <ContextMenuTrigger
+                menuLabel={item.name}
+                menuDisabled={reordering}
+                menu={() => [
+                  [
+                    {
+                      label: 'View exercise',
+                      icon: MENU_ICONS.view,
+                      onPress: () => router.push(`/exercises/${item.id}`),
+                    },
+                  ],
+                  [
+                    ...(index > 0
+                      ? [
+                          {
+                            label: 'Move up',
+                            icon: MENU_ICONS.up,
+                            onPress: () => focus.move(item.id, -1),
+                          },
+                        ]
+                      : []),
+                    ...(index < count - 1
+                      ? [
+                          {
+                            label: 'Move down',
+                            icon: MENU_ICONS.down,
+                            onPress: () => focus.move(item.id, 1),
+                          },
+                        ]
+                      : []),
+                  ],
+                  [
+                    {
+                      label: 'Remove from Focus',
+                      icon: MENU_ICONS.unfocus,
+                      onPress: () => focus.remove(item.id),
+                    },
+                  ],
+                ]}
                 onPress={
                   reordering
                     ? undefined
                     : () => router.push(`/exercises/${item.id}`)
                 }
-                onLongPress={
-                  reordering
-                    ? undefined
-                    : () =>
-                        showActions(item.name, [
-                          {
-                            label: 'View exercise',
-                            onPress: () => router.push(`/exercises/${item.id}`),
-                          },
-                          ...(index > 0
-                            ? [
-                                {
-                                  label: 'Move up',
-                                  onPress: () => focus.move(item.id, -1),
-                                },
-                              ]
-                            : []),
-                          ...(index < count - 1
-                            ? [
-                                {
-                                  label: 'Move down',
-                                  onPress: () => focus.move(item.id, 1),
-                                },
-                              ]
-                            : []),
-                          {
-                            label: 'Remove from Focus',
-                            onPress: () => focus.remove(item.id),
-                          },
-                        ])
-                }
-                delayLongPress={450}
                 accessibilityRole="button"
                 accessibilityLabel={`${index + 1}. ${item.name}`}
                 style={({ pressed }) => [
@@ -240,7 +247,7 @@ export default function FocusScreen() {
                     </Pressable>
                   </View>
                 )}
-              </Pressable>
+              </ContextMenuTrigger>
             );
             return reordering ? (
               row

@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { SwipeRow, type SwipeAction } from '@/components/quiet/SwipeRow';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
-import { showActions, type MenuAction } from '@/lib/actions';
+import { ContextMenuTrigger } from '@/components/quiet/ContextMenu';
+import { exerciseMenuGroups } from '@/lib/exerciseMenu';
 import { adherence14, secondaryLine, type LibraryStats } from '@/lib/library';
 import type { Exercise } from '@/lib/types';
 import {
@@ -59,31 +60,24 @@ export function ExerciseRow({
   const adherence = adherence14(stats);
   const open = () => router.push(`/exercises/${exercise.id}`);
 
-  const menu: MenuAction[] = [
-    { label: 'Just did it', onPress: onLog },
-    ...(onToday ? [] : [{ label: 'Add to Today', onPress: onAddToday }]),
-    {
-      label: inFocus ? 'Remove from Focus' : 'Add to Focus',
-      onPress: onToggleFocus,
-    },
-    {
-      label: 'Edit exercise',
-      onPress: () =>
+  const menu = () =>
+    exerciseMenuGroups({
+      inFocus,
+      onLog,
+      onAddToday: onToday ? undefined : onAddToday,
+      onToggleFocus,
+      onEdit: () =>
         router.push({
           pathname: '/exercise-edit',
           params: { id: exercise.id },
         }),
-    },
-    {
-      label: 'Manage collections',
-      onPress: () =>
+      onCollections: () =>
         router.push({
           pathname: '/exercise-edit',
           params: { id: exercise.id, focus: 'collections' },
         }),
-    },
-    { label: 'Sleep', onPress: onSleep },
-  ];
+      onSleep,
+    });
 
   const left: SwipeAction[] = onToday
     ? []
@@ -111,12 +105,11 @@ export function ExerciseRow({
   ];
 
   const body = (
-    <Pressable
+    <ContextMenuTrigger
+      menuLabel={exercise.name}
+      menu={menu}
+      menuDisabled={selecting}
       onPress={selecting ? onToggleSelect : open}
-      onLongPress={
-        selecting ? undefined : () => showActions(exercise.name, menu)
-      }
-      delayLongPress={450}
       accessibilityRole={selecting ? 'checkbox' : 'button'}
       accessibilityState={selecting ? { checked: selected } : undefined}
       accessibilityLabel={`${exercise.name}${meta ? `. ${meta}` : ''}`}
@@ -202,7 +195,7 @@ export function ExerciseRow({
           )}
         </View>
       )}
-    </Pressable>
+    </ContextMenuTrigger>
   );
 
   if (selecting) return body;

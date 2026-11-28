@@ -241,8 +241,14 @@ function EditForm({
           value={
             FREQUENCIES.find((f) => f.value === frequency)?.label ?? 'Auto'
           }
-          onPress={() =>
-            pickOne('Frequency', FREQUENCIES, frequency, setFrequency)
+          onPress={(e) =>
+            pickOne(
+              e.currentTarget,
+              'Frequency',
+              FREQUENCIES,
+              frequency,
+              setFrequency,
+            )
           }
         />
         <View style={styles.inline}>
@@ -300,8 +306,14 @@ function EditForm({
           value={
             DIFFICULTIES.find((d) => d.value === difficulty)?.label ?? 'Not set'
           }
-          onPress={() =>
-            pickOne('Difficulty', DIFFICULTIES, difficulty, setDifficulty)
+          onPress={(e) =>
+            pickOne(
+              e.currentTarget,
+              'Difficulty',
+              DIFFICULTIES,
+              difficulty,
+              setDifficulty,
+            )
           }
         />
         <Field

@@ -9,6 +9,7 @@ import {
   Text,
   TextInput,
   View,
+  type GestureResponderEvent,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { QuietButton } from '@/components/quiet/Button';
@@ -19,7 +20,8 @@ import { Segmented } from '@/components/quiet/Segmented';
 import { useAnalytics } from '@/hooks/useAnalytics';
 import { useExercises } from '@/hooks/useExercises';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
-import { showActions } from '@/lib/actions';
+import { openAnchoredMenu } from '@/components/quiet/ContextMenu';
+import { MENU_ICONS, choiceGroup } from '@/lib/exerciseMenu';
 import {
   ANALYTICS_PERIODS,
   ANALYTICS_SORT_OPTIONS,
@@ -132,28 +134,27 @@ export default function AnalyticsScreen() {
     a.name.localeCompare(b.name),
   );
 
-  function openFilter() {
-    showActions('Show', [
-      ...PACE_FILTERS.map((f) => ({
-        label: f.value === s.pace ? `${f.label}  ✓` : f.label,
-        onPress: () => s.set({ pace: f.value }),
-      })),
-      {
-        label: s.includeSleeping
-          ? 'Hide sleeping exercises'
-          : 'Include sleeping exercises',
-        onPress: () => s.set({ includeSleeping: !s.includeSleeping }),
-      },
+  function openFilter(e: GestureResponderEvent) {
+    void openAnchoredMenu(e.currentTarget, 'Show', [
+      choiceGroup(PACE_FILTERS, s.pace, (pace) => s.set({ pace })),
+      [
+        {
+          label: 'Include sleeping',
+          icon: MENU_ICONS.sleep,
+          checked: s.includeSleeping,
+          onPress: () => s.set({ includeSleeping: !s.includeSleeping }),
+        },
+      ],
     ]);
   }
-  function openSort() {
-    showActions(
-      'Sort by',
-      ANALYTICS_SORT_OPTIONS.map((o) => ({
-        label: o.id === sortOption.id ? `${o.label}  ✓` : o.label,
-        onPress: () => s.set({ sort: o.id }),
-      })),
-    );
+  function openSort(e: GestureResponderEvent) {
+    void openAnchoredMenu(e.currentTarget, 'Sort by', [
+      choiceGroup(
+        ANALYTICS_SORT_OPTIONS.map((o) => ({ value: o.id, label: o.label })),
+        sortOption.id,
+        (sort) => s.set({ sort }),
+      ),
+    ]);
   }
 
   const filtered = s.pace !== 'all' || s.includeSleeping;

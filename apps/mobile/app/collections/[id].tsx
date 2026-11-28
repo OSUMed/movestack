@@ -22,7 +22,7 @@ import {
   useUpdateCollection,
 } from '@/hooks/useCollections';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
-import { confirmDestructive, showActions } from '@/lib/actions';
+import { confirmDestructive } from '@/lib/actions';
 import { toast } from '@/stores/toastStore';
 import {
   layout,
@@ -31,6 +31,8 @@ import {
   type,
   type QuietPalette,
 } from '@/theme/quietJoy';
+import { ContextMenuTrigger } from '@/components/quiet/ContextMenu';
+import { MENU_ICONS } from '@/lib/exerciseMenu';
 
 /**
  * One collection: its exercises, in order. Add several at once from the
@@ -203,16 +205,29 @@ export default function CollectionDetailScreen() {
               },
             ]}
           >
-            <Pressable
-              onPress={() => router.push(`/exercises/${item.exerciseId}`)}
-              onLongPress={() =>
-                showActions(item.exercise.name, [
+            <ContextMenuTrigger
+              menuLabel={item.exercise.name}
+              menu={() => [
+                [
                   {
                     label: 'View exercise',
+                    icon: MENU_ICONS.view,
                     onPress: () => router.push(`/exercises/${item.exerciseId}`),
                   },
                   {
+                    label: 'Edit exercise',
+                    icon: MENU_ICONS.edit,
+                    onPress: () =>
+                      router.push({
+                        pathname: '/exercise-edit',
+                        params: { id: item.exerciseId },
+                      }),
+                  },
+                ],
+                [
+                  {
                     label: 'Remove from collection',
+                    icon: MENU_ICONS.removeCollection,
                     destructive: true,
                     onPress: () =>
                       void remove(
@@ -221,9 +236,9 @@ export default function CollectionDetailScreen() {
                         item.position,
                       ),
                   },
-                ])
-              }
-              delayLongPress={450}
+                ],
+              ]}
+              onPress={() => router.push(`/exercises/${item.exerciseId}`)}
               accessibilityRole="button"
               accessibilityHint="Opens the exercise. Long press for more."
               style={({ pressed }) => [
@@ -234,7 +249,7 @@ export default function CollectionDetailScreen() {
               <Text style={styles.name} numberOfLines={2}>
                 {item.exercise.name}
               </Text>
-            </Pressable>
+            </ContextMenuTrigger>
           </SwipeRow>
         )}
       />

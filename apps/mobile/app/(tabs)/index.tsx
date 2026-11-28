@@ -41,6 +41,7 @@ import { useExercises } from '@/hooks/useExercises';
 import { useFocusBasket } from '@/hooks/useFocusBasket';
 import { usePracticeActions } from '@/hooks/usePracticeActions';
 import { closeOpenRow } from '@/components/quiet/SwipeRow';
+import { MENU_ICONS, exerciseMenuGroups } from '@/lib/exerciseMenu';
 import { statsLookup, suggestionsFor } from '@/lib/library';
 import { usePractice } from '@/hooks/usePractice';
 import { useEndReveal } from '@/hooks/useEndReveal';
@@ -463,38 +464,36 @@ export default function TodayScreen() {
               onComplete={() => complete(item.exerciseId)}
               onUndo={undo}
               onRemove={() => void actions.removeFromToday(item)}
-              menu={[
-                {
-                  label: 'View exercise',
-                  onPress: () => router.push(`/exercises/${item.exerciseId}`),
-                },
-                {
-                  label: 'Edit exercise',
-                  onPress: () =>
+              menu={() =>
+                exerciseMenuGroups({
+                  inFocus: focus.has(item.exerciseId),
+                  onToggleFocus: () => focus.toggle(item.exerciseId),
+                  // The row's own check logs the first time.
+                  onLog:
+                    logsFor(item.exerciseId).length > 0
+                      ? () => complete(item.exerciseId)
+                      : undefined,
+                  logLabel: 'Log again',
+                  onView: () => router.push(`/exercises/${item.exerciseId}`),
+                  onEdit: () =>
                     router.push({
                       pathname: '/exercise-edit',
                       params: { id: item.exerciseId },
                     }),
-                },
-                ...(logsFor(item.exerciseId).length > 0
-                  ? [
-                      {
-                        label: 'Log again',
-                        onPress: () => complete(item.exerciseId),
-                      },
-                    ]
-                  : []),
-                {
-                  label: focus.has(item.exerciseId)
-                    ? 'Remove from Focus'
-                    : 'Add to Focus',
-                  onPress: () => focus.toggle(item.exerciseId),
-                },
-                {
-                  label: 'Remove from Today',
-                  onPress: () => void actions.removeFromToday(item),
-                },
-              ]}
+                  onCollections: () =>
+                    router.push({
+                      pathname: '/exercise-edit',
+                      params: { id: item.exerciseId, focus: 'collections' },
+                    }),
+                  extra: [
+                    {
+                      label: 'Remove from Today',
+                      icon: MENU_ICONS.removeToday,
+                      onPress: () => void actions.removeFromToday(item),
+                    },
+                  ],
+                })
+              }
               swipeLeft={
                 mode === 'active' && logsFor(item.exerciseId).length === 0
                   ? [
