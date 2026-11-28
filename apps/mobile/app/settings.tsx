@@ -1,4 +1,3 @@
-import { useRouter } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { HealthStatus } from '@/components/HealthStatus';
@@ -43,23 +42,9 @@ export default function SettingsScreen() {
   const baseUrl = useApiConfigStore((s) => s.baseUrl);
   const setBaseUrl = useApiConfigStore((s) => s.setBaseUrl);
   const email = useAuthStore((s) => s.session?.user.email);
-  const router = useRouter();
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      {/* TEMP(dev-rehearsal): link to the ritual playground, dev builds only. */}
-      {__DEV__ && (
-        <Pressable
-          onPress={() => router.push('/dev-rituals')}
-          style={[styles.card, styles.devCard]}
-        >
-          <Text style={styles.cardTitle}>Ritual playground</Text>
-          <Text style={styles.cardSubtitle}>
-            Dev only: replay the day sliders as often as you like.
-          </Text>
-        </Pressable>
-      )}
-
       <Text style={styles.sectionLabel}>APPEARANCE</Text>
       <View style={styles.segmented}>
         {MODES.map((option) => {
@@ -178,7 +163,6 @@ const makeStyles = (c: ThemeTokens) =>
       borderColor: c.border,
     },
     cardActive: { borderColor: c.primary },
-    devCard: { borderStyle: 'dashed', marginBottom: 24 },
     cardTitle: { fontSize: 16, fontWeight: '600', color: c.foreground },
     cardSubtitle: { fontSize: 13, color: c.mutedForeground, marginTop: 2 },
     signOutButton: { marginTop: 12, alignSelf: 'flex-start' },

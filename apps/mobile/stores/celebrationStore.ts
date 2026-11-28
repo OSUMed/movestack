@@ -33,7 +33,13 @@ export type CelebrationEvent =
 
 interface CelebrationState {
   event: CelebrationEvent | null;
-  celebrate: (input: { tone: Tone; origin: Origin; detail?: string }) => void;
+  celebrate: (input: {
+    tone: Tone;
+    origin: Origin;
+    /** Overrides the random headline, e.g. to match what actually happened. */
+    headline?: string;
+    detail?: string;
+  }) => void;
   clear: (id: number) => void;
 }
 
@@ -45,7 +51,7 @@ let counter = 0;
  * celebration is a little different without randomness during render. */
 export const useCelebrationStore = create<CelebrationState>((set) => ({
   event: null,
-  celebrate: ({ tone, origin, detail }) => {
+  celebrate: ({ tone, origin, headline, detail }) => {
     const { width, height } = Dimensions.get('window');
     const id = ++counter;
     set({
@@ -56,7 +62,7 @@ export const useCelebrationStore = create<CelebrationState>((set) => ({
               tone,
               origin,
               detail,
-              headline: pick(MORNING_HEADLINES),
+              headline: headline ?? pick(MORNING_HEADLINES),
               particles: morningParticles(
                 MORNING_PIECES,
                 Math.hypot(width, height) * MORNING_REACH,
@@ -68,7 +74,7 @@ export const useCelebrationStore = create<CelebrationState>((set) => ({
               tone,
               origin,
               detail,
-              headline: pick(EVENING_HEADLINES),
+              headline: headline ?? pick(EVENING_HEADLINES),
               particles: eveningParticles(40, width, EVENING_PALETTE_SIZE),
             },
     });

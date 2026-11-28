@@ -10,12 +10,13 @@ import {
   View,
 } from 'react-native';
 import {
+  useAnimatedReaction,
   useReducedMotion,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated';
 import { AwakeRow, DayGlow } from '@/components/day/Awakening';
-import type { Origin } from '@/components/day/celebrationMath';
+import { DURATION, type Origin } from '@/components/day/celebrationMath';
 import { DaySlider } from '@/components/day/DaySlider';
 import { AddExercisesModal } from '@/components/practice/AddExercisesModal';
 import { TodayProgress } from '@/components/practice/TodayProgress';
@@ -24,6 +25,7 @@ import { Button } from '@/components/ui/Button';
 import { useDay } from '@/hooks/useDay';
 import { usePractice } from '@/hooks/usePractice';
 import { useTheme, useThemedStyles } from '@/hooks/useTheme';
+import { eveningSummary } from '@/lib/eveningSummary';
 import { uuidv4 } from '@/lib/uuid';
 import { useCelebrationStore } from '@/stores/celebrationStore';
 import type { DayStatus } from '@/lib/types';
@@ -37,6 +39,9 @@ const AWAKE: Record<DayStatus, number> = {
 };
 // The slider's success state stays on screen this long after it commits.
 const CELEBRATION_MS = 1500;
+// The night slider lingers through its slower celebration before the
+// completed-day state takes over.
+const CLOSING_MS = 2800;
 
 function greetingFor(hour: number) {
   if (hour < 12) return 'Good morning';
@@ -49,27 +54,51 @@ export default function TodayScreen() {
   const { colors } = useTheme();
   const reducedMotion = useReducedMotion();
   const celebrate = useCelebrationStore((s) => s.celebrate);
-  const { day, start, reopen } = useDay();
+  const { day, start, end, reopen } = useDay();
   const state = day.data;
   const p = usePractice(state?.behavioralDate);
   const [adding, setAdding] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [revealKey, setRevealKey] = useState(0);
+  // TEMP(dev-rehearsal): replay the morning slider on Today in dev builds.
+  const [rehearsing, setRehearsing] = useState(false);
+  const [rehearseRun, setRehearseRun] = useState(0);
   const [greeting] = useState(() => greetingFor(new Date().getHours()));
   const awaken = useSharedValue(0);
+  // Raw 0-1 drag progress of the evening slider; the screen winds down
+  // with it (the morning slider writes `awaken` directly, brightening).
+  const nightGesture = useSharedValue(0);
   const status = state?.status;
 
   // Follow the server's state (another device, a day reset, an app
   // restart). During a drag the slider drives `awaken` directly.
   useEffect(() => {
-    if (status) awaken.value = withTiming(AWAKE[status], { duration: 450 });
-  }, [status, awaken]);
+    if (!status) return;
+    // Winding down is slower than waking up.
+    const duration = status === 'completed' ? 900 : 450;
+    awaken.set(withTiming(AWAKE[status], { duration }));
+    if (status === 'active') nightGesture.set(0);
+  }, [status, awaken, nightGesture]);
+
+  useAnimatedReaction(
+    () => nightGesture.get(),
+    (g) => {
+      if (g > 0) awaken.set(1 - 0.6 * g);
+    },
+  );
 
   useEffect(() => {
     if (!celebrating) return;
     const timer = setTimeout(() => setCelebrating(false), CELEBRATION_MS);
     return () => clearTimeout(timer);
   }, [celebrating]);
+
+  useEffect(() => {
+    if (!closing) return;
+    const timer = setTimeout(() => setClosing(false), CLOSING_MS);
+    return () => clearTimeout(timer);
+  }, [closing]);
 
   const rows = p.today.data;
   const logsByExercise = useMemo(
@@ -90,7 +119,8 @@ export default function TodayScreen() {
       : status === 'completed'
         ? 'rest'
         : 'dormant';
-  const showSlider = status === 'not_started' || celebrating;
+  const showSlider = status === 'not_started' || celebrating || rehearsing;
+  const showEndSlider = status === 'active' || closing;
 
   async function startDay(origin: Origin) {
     setCelebrating(true);
@@ -108,6 +138,47 @@ export default function TodayScreen() {
     // claims a start that failed. The rows cascade in on its peak.
     celebrate({ tone: 'morning', origin });
     setRevealKey((k) => k + 1);
+  }
+
+  async function endDay(origin: Origin) {
+    setClosing(true);
+    try {
+      await end.mutateAsync(state!.behavioralDate);
+    } catch (error) {
+      setClosing(false);
+      Alert.alert(
+        'Could not end your day',
+        'Check your connection and try again.',
+      );
+      throw error;
+    }
+    // The message comes from what was actually recorded this week.
+    celebrate({
+      tone: 'evening',
+      origin,
+      ...eveningSummary(p.stats.data ?? []),
+    });
+  }
+
+  // TEMP(dev-rehearsal): a pretend start - no API call - so the morning
+  // ritual can be replayed on the real page. Resets itself afterwards.
+  async function rehearseStart(origin: Origin) {
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    celebrate({ tone: 'morning', origin });
+    setRevealKey((k) => k + 1);
+    setTimeout(() => {
+      setRehearseRun((n) => n + 1);
+      awaken.set(withTiming(0, { duration: 300 }));
+    }, DURATION.morning + 500);
+  }
+
+  function toggleRehearsal() {
+    const next = !rehearsing;
+    setRehearsing(next);
+    setRehearseRun((n) => n + 1);
+    awaken.set(
+      withTiming(next ? 0 : AWAKE[status ?? 'active'], { duration: 300 }),
+    );
   }
 
   function refresh() {
@@ -193,14 +264,26 @@ export default function TodayScreen() {
       {showSlider && (
         <View>
           <DaySlider
+            key={rehearseRun}
             tone="morning"
             label="Slide to start your day"
             doneLabel="Day started"
             fallbackLabel="Start my day"
             progress={awaken}
-            onComplete={startDay}
+            onComplete={rehearsing ? rehearseStart : startDay}
           />
         </View>
+      )}
+
+      {/* TEMP(dev-rehearsal): replay the morning slider on a started day. */}
+      {__DEV__ && status !== 'not_started' && (
+        <Pressable onPress={toggleRehearsal} style={styles.devToggle}>
+          <Text style={styles.devToggleText}>
+            {rehearsing
+              ? 'Stop rehearsing the morning slider'
+              : 'Rehearse the morning slider (dev only)'}
+          </Text>
+        </Pressable>
       )}
 
       {status === 'completed' && (
@@ -251,6 +334,20 @@ export default function TodayScreen() {
         keyExtractor={(item) => `${item.id}-${revealKey}`}
         contentContainerStyle={styles.list}
         ListHeaderComponent={header}
+        ListFooterComponent={
+          showEndSlider ? (
+            <View style={styles.footer}>
+              <DaySlider
+                tone="evening"
+                label="Slide to end your day"
+                doneLabel="Rest well"
+                fallbackLabel="End my day"
+                progress={nightGesture}
+                onComplete={endDay}
+              />
+            </View>
+          ) : undefined
+        }
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         refreshControl={
           <RefreshControl
@@ -323,6 +420,17 @@ const makeStyles = (c: ThemeTokens) =>
     },
     toolbar: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
     progress: { flex: 1 },
+    footer: { marginTop: 24 },
+    devToggle: {
+      alignSelf: 'flex-start',
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: c.input,
+      borderRadius: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+    },
+    devToggleText: { fontSize: 13, color: c.mutedForeground },
     reopen: { alignSelf: 'flex-start', paddingVertical: 6 },
     reopenText: { fontSize: 15, fontWeight: '600', color: c.mutedForeground },
     separator: { height: 10 },
