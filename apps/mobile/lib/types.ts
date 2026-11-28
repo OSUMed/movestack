@@ -36,6 +36,8 @@ export interface PracticeStats {
   days14: number;
   days28: number;
   weekCount: number;
+  /** Local dates practiced since the week began; absent on older APIs. */
+  weekDays?: string[];
   dueToday: boolean;
   expected14: number | null;
   expected28: number | null;
@@ -51,4 +53,20 @@ export interface TodayItem {
   exerciseId: string;
   position: number;
   exercise: Exercise;
+}
+
+export type DayStatus = 'not_started' | 'active' | 'completed';
+
+/** Mirrors DayState in apps/api/src/day/day.service.ts. */
+export interface DayState {
+  behavioralDate: string;
+  status: DayStatus;
+  startedAt: string | null;
+  endedAt: string | null;
+  extendedUntil: string | null;
+  resetsAt: string;
+  scheduledResetAt: string;
+  maxExtendUntil: string;
+  dayResetHour: number;
+  timezone: string;
 }

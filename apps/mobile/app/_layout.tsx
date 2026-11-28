@@ -1,12 +1,20 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  focusManager,
+} from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, AppState, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
+import { CelebrationHost } from '@/components/day/Celebration';
 import { useTheme } from '@/hooks/useTheme';
 import { supabase } from '@/lib/supabaseClient';
 import { useAuthStore } from '@/stores/authStore';
+import { FONT_FILES } from '@/theme/fonts';
 import { useThemeStore } from '@/stores/themeStore';
 
 export {
@@ -41,6 +49,10 @@ export default function RootLayout() {
   const setSession = useAuthStore((s) => s.setSession);
   const setLoading = useAuthStore((s) => s.setLoading);
   const { colors, dark } = useTheme();
+  // Lora and Inter ship inside the app; wait for them so no screen flashes
+  // in a system font first. A load error falls through to system fonts
+  // rather than blocking the app.
+  const [fontsLoaded, fontError] = useFonts(FONT_FILES);
 
   // The saved theme loads from AsyncStorage asynchronously; wait for it so
   // the app doesn't flash the default theme first.
@@ -66,6 +78,16 @@ export default function RootLayout() {
     return () => subscription.unsubscribe();
   }, [setSession, setLoading, queryClient]);
 
+  // Native apps have no window focus event. Tie TanStack Query's "focus" to
+  // the app coming to the foreground, so the day and practice data refetch
+  // then - which is what keeps phone and web in step.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) =>
+      focusManager.setFocused(state === 'active'),
+    );
+    return () => sub.remove();
+  }, []);
+
   // React Navigation paints headers, the tab bar, and screen backgrounds
   // from this; `card` is its header/tab bar color.
   const navigationTheme = useMemo(() => {
@@ -83,7 +105,7 @@ export default function RootLayout() {
     };
   }, [colors, dark]);
 
-  if (loading || !themeReady) {
+  if (loading || !themeReady || !(fontsLoaded || fontError)) {
     return (
       <View
         style={{
@@ -99,30 +121,44 @@ export default function RootLayout() {
   }
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider value={navigationTheme}>
-        {/* Signed in, the dark header sits under the status bar. */}
-        <StatusBar style={session || dark ? 'light' : 'dark'} />
-        <Stack>
-          <Stack.Protected guard={!!session}>
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen
-              name="settings"
-              options={{ presentation: 'modal', title: 'Settings' }}
-            />
-            <Stack.Screen
-              name="exercises/[id]"
-              options={{
-                title: 'Exercise',
-                headerBackButtonDisplayMode: 'minimal',
-              }}
-            />
-          </Stack.Protected>
-          <Stack.Protected guard={!session}>
-            <Stack.Screen name="login" options={{ headerShown: false }} />
-          </Stack.Protected>
-        </Stack>
-      </ThemeProvider>
-    </QueryClientProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider value={navigationTheme}>
+          {/* Signed in, the dark header sits under the status bar. */}
+          <StatusBar style={session || dark ? 'light' : 'dark'} />
+          <Stack>
+            <Stack.Protected guard={!!session}>
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="settings"
+                options={{
+                  title: 'Settings',
+                  headerBackButtonDisplayMode: 'minimal',
+                }}
+              />
+              <Stack.Screen
+                name="practice"
+                options={{
+                  title: 'Practice',
+                  headerBackButtonDisplayMode: 'minimal',
+                }}
+              />
+              <Stack.Screen
+                name="exercises/[id]"
+                options={{
+                  title: 'Exercise',
+                  headerBackButtonDisplayMode: 'minimal',
+                }}
+              />
+            </Stack.Protected>
+            <Stack.Protected guard={!session}>
+              <Stack.Screen name="login" options={{ headerShown: false }} />
+            </Stack.Protected>
+          </Stack>
+          {/* Above the navigator, so celebrations cross headers and tab bar. */}
+          <CelebrationHost />
+        </ThemeProvider>
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }

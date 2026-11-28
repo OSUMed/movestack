@@ -1,6 +1,8 @@
+import { useRouter } from 'expo-router';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { HealthStatus } from '@/components/HealthStatus';
+import { CelebrationStyles } from '@/components/settings/CelebrationStyles';
 import { ThemeGallery } from '@/components/settings/ThemeGallery';
 import { useTheme, useThemedStyles } from '@/hooks/useTheme';
 import { DEFAULT_API_URL, LOCAL_API_URL } from '@/lib/config';
@@ -42,9 +44,14 @@ export default function SettingsScreen() {
   const baseUrl = useApiConfigStore((s) => s.baseUrl);
   const setBaseUrl = useApiConfigStore((s) => s.setBaseUrl);
   const email = useAuthStore((s) => s.session?.user.email);
+  const router = useRouter();
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      contentInsetAdjustmentBehavior="automatic"
+    >
       <Text style={styles.sectionLabel}>APPEARANCE</Text>
       <View style={styles.segmented}>
         {MODES.map((option) => {
@@ -77,6 +84,26 @@ export default function SettingsScreen() {
 
       <Text style={[styles.sectionLabel, styles.spaced]}>THEME</Text>
       <ThemeGallery horizontalPadding={PADDING} />
+
+      <Text style={[styles.sectionLabel, styles.spaced]}>CELEBRATION</Text>
+      <CelebrationStyles />
+      <Text style={[styles.note, styles.celebrationNote]}>
+        What falls when you start or end your day. Your real day is started and
+        ended once; try the look in Practice, just below.
+      </Text>
+
+      <Text style={[styles.sectionLabel, styles.spaced]}>PRACTICE</Text>
+      <Pressable
+        onPress={() => router.push('/practice')}
+        accessibilityRole="button"
+        style={styles.card}
+      >
+        <Text style={styles.cardTitle}>Practice your day</Text>
+        <Text style={styles.cardSubtitle}>
+          A copy of Today where you can start and end the day as often as you
+          like, with your theme and celebration. Nothing is saved.
+        </Text>
+      </Pressable>
 
       <Text style={[styles.sectionLabel, styles.spaced]}>ACCOUNT</Text>
       <View style={styles.card}>
@@ -167,6 +194,7 @@ const makeStyles = (c: ThemeTokens) =>
     cardSubtitle: { fontSize: 13, color: c.mutedForeground, marginTop: 2 },
     signOutButton: { marginTop: 12, alignSelf: 'flex-start' },
     signOut: { fontSize: 16, fontWeight: '600', color: c.destructive },
+    celebrationNote: { marginTop: 10 },
     note: {
       fontSize: 13,
       lineHeight: 19,

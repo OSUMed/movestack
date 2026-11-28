@@ -211,6 +211,7 @@ export class PracticeService {
     count(DISTINCT ${logDay(timezone)}) FILTER (WHERE ${logDay(timezone)} BETWEEN ${date}::date-13 AND ${date}::date)::int AS "days14",
     count(DISTINCT ${logDay(timezone)}) FILTER (WHERE ${logDay(timezone)} BETWEEN ${date}::date-27 AND ${date}::date)::int AS "days28",
     count(l.id) FILTER (WHERE ${logDay(timezone)} BETWEEN date_trunc('week',${date}::date)::date AND ${date}::date)::int AS "weekCount",
+    coalesce(array_agg(DISTINCT to_char(${logDay(timezone)}, 'YYYY-MM-DD')) FILTER (WHERE ${logDay(timezone)} BETWEEN date_trunc('week',${date}::date)::date AND ${date}::date), '{}') AS "weekDays",
     max(${logDay(timezone)}) AS "lastCompletedDate",
     max(l.performed_at) AS "latest",
     coalesce(json_agg(json_build_object('id',l.id,'performedAt',l.performed_at) ORDER BY l.performed_at DESC,l.id) FILTER (WHERE ${logDay(timezone)}=${date}::date),'[]') AS "todayLogs"
@@ -363,6 +364,8 @@ interface RawStatsRow {
   days14: number;
   days28: number;
   weekCount: number;
+  /** Distinct local dates (YYYY-MM-DD) practiced since the start of the week. */
+  weekDays: string[];
   lastCompletedDate: Date | null;
   latest: Date | null;
   todayLogs: { id: string; performedAt: string }[];

@@ -1,18 +1,43 @@
 import { SymbolView } from 'expo-symbols';
 import { Link, Tabs } from 'expo-router';
-import { Pressable } from 'react-native';
+import { Pressable, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '@/hooks/useTheme';
+import { useQuiet } from '@/hooks/useQuiet';
+import { layout, stroke, type } from '@/theme/quietJoy';
 
 export default function TabLayout() {
   const { colors } = useTheme();
+  const { q } = useQuiet();
+  const insets = useSafeAreaInsets();
 
   return (
     <Tabs
       screenOptions={{
         headerShown: true,
         headerTitleStyle: { fontWeight: '700' },
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.chromeMutedForeground,
+        // Quiet Joy tab bar: 60 above the safe inset, surface with a hairline
+        // on top; the active tab is strongAccent at weight 600.
+        tabBarStyle: {
+          height: layout.tabHeight + insets.bottom,
+          backgroundColor: q.surface,
+          borderTopColor: q.divider,
+          borderTopWidth: stroke.divider,
+        },
+        tabBarItemStyle: { gap: 4 },
+        tabBarActiveTintColor: q.strongAccent,
+        tabBarInactiveTintColor: q.secondary,
+        tabBarLabel: ({ focused, color, children }) => (
+          <Text
+            style={[
+              type('tab'),
+              focused && { fontFamily: 'Inter_600SemiBold' },
+              { color },
+            ]}
+          >
+            {children}
+          </Text>
+        ),
         headerRight: () => (
           <Link href="/settings" asChild>
             <Pressable style={{ marginRight: 16 }}>
@@ -36,6 +61,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
+          // Today draws its own header: date, greeting and the settings button.
+          headerShown: false,
           title: 'Today',
           tabBarIcon: ({ color }) => (
             <SymbolView
@@ -45,7 +72,7 @@ export default function TabLayout() {
                 web: 'wb_sunny',
               }}
               tintColor={color}
-              size={26}
+              size={24}
             />
           ),
         }}
@@ -62,7 +89,7 @@ export default function TabLayout() {
                 web: 'fitness_center',
               }}
               tintColor={color}
-              size={26}
+              size={24}
             />
           ),
         }}
@@ -79,7 +106,7 @@ export default function TabLayout() {
                 web: 'center_focus_strong',
               }}
               tintColor={color}
-              size={26}
+              size={24}
             />
           ),
         }}
@@ -92,7 +119,7 @@ export default function TabLayout() {
             <SymbolView
               name={{ ios: 'calendar', android: 'event', web: 'event' }}
               tintColor={color}
-              size={26}
+              size={24}
             />
           ),
         }}
@@ -109,7 +136,7 @@ export default function TabLayout() {
                 web: 'bar_chart',
               }}
               tintColor={color}
-              size={26}
+              size={24}
             />
           ),
         }}
