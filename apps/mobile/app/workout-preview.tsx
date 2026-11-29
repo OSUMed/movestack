@@ -139,6 +139,7 @@ function WorkoutPreviewBody() {
           <>
             <AttributePills
               pills={pills.map((p) => ({ ...p, emphasized: true }))}
+              onPressPill={(id) => router.push(`/collections/${id}`)}
             />
             <Text style={styles.muted}>
               {entries.length} {entries.length === 1 ? 'exercise' : 'exercises'}

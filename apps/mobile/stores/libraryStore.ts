@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { CollectionKind } from '@/lib/foundations';
 import type { SortKey, StatusFilter } from '@/lib/library';
 
 export type ExercisesSegment = 'library' | 'edit' | 'collections';
@@ -19,6 +20,8 @@ interface LibraryState {
   entity: ExercisesEntity;
   /** The new-collection sheet is open (from Add, or an empty state). */
   creatingCollection: boolean;
+  /** The Collections views' All / Foundations / Custom filter. */
+  collectionKind: CollectionKind;
   search: string;
   collectionId: string | null;
   status: StatusFilter;
@@ -34,6 +37,7 @@ export const useLibraryStore = create<LibraryState>((set) => ({
   segment: 'library',
   entity: 'exercises',
   creatingCollection: false,
+  collectionKind: 'all',
   search: '',
   collectionId: null,
   status: 'all',

@@ -12,6 +12,13 @@ export function weeklyTargetLabel(target: number): string {
   return target > 0 ? `${target}× a week` : 'No weekly target';
 }
 
+/** The read-only form of an entity's goal settings, the same wherever it is
+ * shown: "2× a week · Priority 3", "No weekly target · Priority 0". Editing
+ * lives in Edit; this is just what the numbers currently are. */
+export function goalLine(target: number, priority: number): string {
+  return `${weeklyTargetLabel(target)} · Priority ${priority}`;
+}
+
 /** Short field descriptions shown beside the controls. */
 export const ATTRIBUTE_HINTS = {
   weeklyTarget: 'Counts toward your weekly goals.',

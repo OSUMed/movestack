@@ -50,6 +50,7 @@ import { MENU_ICONS, exerciseMenuGroups } from '@/lib/exerciseMenu';
 import { confirm } from '@/lib/actions';
 import { todaySuggestions } from '@/lib/todaySuggestions';
 import { weekGoals, workoutSuggestions } from '@/lib/foundations';
+import { orderToday } from '@/lib/todayOrder';
 import { useFoundationsOverview } from '@/hooks/useFoundations';
 import { useCollectionProgress } from '@/hooks/useCollections';
 import { useExercisePreview } from '@/hooks/useExercisePreview';
@@ -93,6 +94,8 @@ function TodayScreenContent() {
   // Possibilities on demand: collapsed by default, so Today stays about
   // what's committed. Expanding is a this-visit choice, not a preference.
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  // Ticked items fold into a Completed group while the day is in progress.
+  const [completedOpen, setCompletedOpen] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
   const [closing, setClosing] = useState(false);
   const [holdActive, setHoldActive] = useState(false);
@@ -205,6 +208,17 @@ function TodayScreenContent() {
   ).length;
   const firstUp = (rows ?? []).find(
     (item) => logsFor(item.exerciseId).length === 0,
+  );
+  // Ticked items sit below the pending ones, folded into "Completed" while the
+  // day is in progress. Ending the day shows them all, in this same order, so
+  // nothing reorders under the closing celebration.
+  const { entries, done: doneRows } = orderToday(
+    rows ?? [],
+    (item) => logsFor(item.exerciseId).length > 0,
+    {
+      grouping: status === 'active' && !closing && !holdActive,
+      open: completedOpen,
+    },
   );
   const busy = p.complete.isPending || p.undo.isPending || p.remove.isPending;
   const mode: RowMode =
@@ -436,7 +450,7 @@ function TodayScreenContent() {
         onScrollBeginDrag={closeOpenRow}
         alwaysBounceVertical
         onScrollEndDrag={endReveal.onScrollEndDrag}
-        data={rows ?? []}
+        data={entries}
         keyExtractor={(item) => `${item.id}-${revealKey}`}
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={{
@@ -599,7 +613,11 @@ function TodayScreenContent() {
               )}
             </View>
 
-            {status === 'active' && (
+            {/* Held while the closing plays: the server flips the day to
+                completed almost at once, but the slider stays through its
+                convergence and shimmer, then folds away, before the ended
+                layout takes over. */}
+            {(shown === 'active' || closing) && (
               <View>
                 <View style={styles.endSeparator} />
                 <Dismissable visible={!showEndSlider}>
@@ -636,93 +654,135 @@ function TodayScreenContent() {
             </View>
           )
         }
-        renderItem={({ item, index }) => (
-          <AwakeRow
-            awaken={awaken}
-            index={index}
-            animateIn={revealKey > 0 && !reducedMotion}
-            startDelay={260}
-          >
-            <TodayRow
-              item={item}
-              todayLogs={logsFor(item.exerciseId)}
-              mode={mode}
-              highlight={mode === 'active' && item.id === firstUp?.id}
-              busy={busy || p.stats.isPending || p.stats.isError}
-              stampDelay={
-                status === 'completed' &&
-                stampedEndedAt !== null &&
-                state.endedAt === stampedEndedAt
-                  ? TALLY_START_MS + index * TALLY_STEP_MS
-                  : null
+        renderItem={({ item, index }) =>
+          'group' in item ? (
+            <Pressable
+              onPress={() => {
+                haptics.tick();
+                setCompletedOpen((v) => !v);
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: completedOpen }}
+              accessibilityLabel={`Completed, ${doneRows.length}`}
+              accessibilityHint={
+                completedOpen ? 'Hides completed exercises' : 'Shows them'
               }
-              onComplete={() => complete(item.exerciseId)}
-              onUndo={undo}
-              onRemove={() => void actions.removeFromToday(item)}
-              menu={() =>
-                exerciseMenuGroups({
-                  inFocus: focus.has(item.exerciseId),
-                  onToggleFocus: () => focus.toggle(item.exerciseId),
-                  // The row's own check logs the first time.
-                  onLog:
-                    logsFor(item.exerciseId).length > 0
-                      ? () => complete(item.exerciseId)
-                      : undefined,
-                  logLabel: 'Log again',
-                  onView: () => router.push(`/exercises/${item.exerciseId}`),
-                  onEdit: () =>
-                    router.push({
-                      pathname: '/exercise-edit',
-                      params: { id: item.exerciseId },
-                    }),
-                  onCollections: () =>
-                    router.push({
-                      pathname: '/exercise-edit',
-                      params: { id: item.exerciseId, focus: 'collections' },
-                    }),
-                  spotlighted: spotlight.hasExercise(item.exerciseId),
-                  onToggleSpotlight: () =>
-                    spotlight.toggleExercise(item.exerciseId),
-                  extra: [
-                    {
-                      label: 'Remove from Today',
-                      icon: MENU_ICONS.removeToday,
-                      onPress: () => void actions.removeFromToday(item),
-                    },
-                  ],
-                })
-              }
-              swipeLeft={
-                mode === 'active' && logsFor(item.exerciseId).length === 0
-                  ? [
-                      {
-                        label: 'Done',
-                        icon: {
-                          ios: 'checkmark',
-                          android: 'check',
-                          web: 'check',
-                        },
-                        tone: 'primary',
-                        onPress: () => complete(item.exerciseId),
-                      },
-                    ]
-                  : []
-              }
-              swipeRight={[
+              style={({ pressed }) => [
                 {
-                  label: focus.has(item.exerciseId) ? 'Unfocus' : 'Focus',
-                  icon: {
-                    ios: 'scope',
-                    android: 'center_focus_strong',
-                    web: 'center_focus_strong',
-                  },
-                  tone: 'quiet',
-                  onPress: () => focus.toggle(item.exerciseId),
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  minHeight: layout.hitTarget,
+                  columnGap: space[2],
+                  marginTop: space[2],
+                  borderRadius: radius.field,
                 },
+                pressed && { backgroundColor: q.surface },
               ]}
-            />
-          </AwakeRow>
-        )}
+            >
+              <Text style={[type('title'), { color: q.text, flex: 1 }]}>
+                Completed
+              </Text>
+              <Text style={[type('meta'), { color: q.secondary }]}>
+                {doneRows.length}
+              </Text>
+              <SymbolView
+                name={{
+                  ios: completedOpen ? 'chevron.up' : 'chevron.down',
+                  android: completedOpen ? 'expand_less' : 'expand_more',
+                  web: completedOpen ? 'expand_less' : 'expand_more',
+                }}
+                size={14}
+                tintColor={q.secondary}
+              />
+            </Pressable>
+          ) : (
+            <AwakeRow
+              awaken={awaken}
+              index={index}
+              animateIn={revealKey > 0 && !reducedMotion}
+              startDelay={260}
+            >
+              <TodayRow
+                item={item}
+                todayLogs={logsFor(item.exerciseId)}
+                mode={mode}
+                highlight={mode === 'active' && item.id === firstUp?.id}
+                busy={busy || p.stats.isPending || p.stats.isError}
+                stampDelay={
+                  status === 'completed' &&
+                  stampedEndedAt !== null &&
+                  state.endedAt === stampedEndedAt
+                    ? TALLY_START_MS + index * TALLY_STEP_MS
+                    : null
+                }
+                onComplete={() => complete(item.exerciseId)}
+                onUndo={undo}
+                onRemove={() => void actions.removeFromToday(item)}
+                menu={() =>
+                  exerciseMenuGroups({
+                    inFocus: focus.has(item.exerciseId),
+                    onToggleFocus: () => focus.toggle(item.exerciseId),
+                    // The row's own check logs the first time.
+                    onLog:
+                      logsFor(item.exerciseId).length > 0
+                        ? () => complete(item.exerciseId)
+                        : undefined,
+                    logLabel: 'Log again',
+                    onView: () => router.push(`/exercises/${item.exerciseId}`),
+                    onEdit: () =>
+                      router.push({
+                        pathname: '/exercise-edit',
+                        params: { id: item.exerciseId },
+                      }),
+                    onCollections: () =>
+                      router.push({
+                        pathname: '/exercise-edit',
+                        params: { id: item.exerciseId, focus: 'collections' },
+                      }),
+                    spotlighted: spotlight.hasExercise(item.exerciseId),
+                    onToggleSpotlight: () =>
+                      spotlight.toggleExercise(item.exerciseId),
+                    extra: [
+                      {
+                        label: 'Remove from Today',
+                        icon: MENU_ICONS.removeToday,
+                        onPress: () => void actions.removeFromToday(item),
+                      },
+                    ],
+                  })
+                }
+                swipeLeft={
+                  mode === 'active' && logsFor(item.exerciseId).length === 0
+                    ? [
+                        {
+                          label: 'Done',
+                          icon: {
+                            ios: 'checkmark',
+                            android: 'check',
+                            web: 'check',
+                          },
+                          tone: 'primary',
+                          onPress: () => complete(item.exerciseId),
+                        },
+                      ]
+                    : []
+                }
+                swipeRight={[
+                  {
+                    label: focus.has(item.exerciseId) ? 'Unfocus' : 'Focus',
+                    icon: {
+                      ios: 'scope',
+                      android: 'center_focus_strong',
+                      web: 'center_focus_strong',
+                    },
+                    tone: 'quiet',
+                    onPress: () => focus.toggle(item.exerciseId),
+                  },
+                ]}
+              />
+            </AwakeRow>
+          )
+        }
       />
 
       <ExercisePickerSheet
