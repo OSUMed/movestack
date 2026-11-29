@@ -29,6 +29,7 @@
     "studio": "remotion studio",
     "tour:account": "node scripts/demo-account.mjs",
     "tour:seed": "node scripts/seed.mjs",
+    "tour:login": "node scripts/login.mjs",
     "tour:record": "node scripts/record.mjs",
     "tour:render": "remotion render QuickTour out/quick-tour.mp4 --codec=h264 --crf=26 --license-key=free-license",
     "tour:upload": "node scripts/upload.mjs",

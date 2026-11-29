@@ -12,8 +12,13 @@ import { ROOT } from "./env.mjs";
 const run = promisify(execFile);
 export const IDB =
   process.env.IDB ?? "/Users/srim/.pyenv/versions/3.11.0/bin/idb";
+// "MoveStack Quick Tour" (iPhone 16 Pro, iOS 26.1): a simulator used only for
+// recording, so the owner's "MoveStack Dev" simulator and session are never
+// touched. Recreate with `xcrun simctl create "MoveStack Quick Tour"
+// com.apple.CoreSimulator.SimDeviceType.iPhone-16-Pro
+// com.apple.CoreSimulator.SimRuntime.iOS-26-1` and set QUICK_TOUR_UDID.
 export const UDID =
-  process.env.QUICK_TOUR_UDID ?? "E662D18A-2498-4A9B-9CE4-63A420058910";
+  process.env.QUICK_TOUR_UDID ?? "CFF9AD1C-CDDB-4BD6-BED2-F07146D8EB63";
 export const BUNDLE = "com.movestack.mobile.fafi4";
 export const RECORDINGS = join(ROOT, "public", "recordings");
 
@@ -146,6 +151,29 @@ export async function swipe(x, y, toX, toY, seconds = 0.5, label) {
 
 export async function type(text) {
   await idb("ui", "text", text);
+}
+
+/** Types into a labelled text field and checks the result: idb sometimes
+ * drops the last few characters, so any missing tail is typed again. The
+ * value is compared, never printed (it may be a password). Secure fields
+ * hide their value, so they are typed once without the check. */
+export async function typeInto(label, text, { secure = false } = {}) {
+  await tap(label, { type: "TextField" });
+  await type(text);
+  if (secure) return;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await sleep(300);
+    const all = JSON.parse(await idb("ui", "describe-all"));
+    const field = all.find(
+      (e) => e.type === "TextField" && e.AXLabel === label,
+    );
+    const value = field?.AXValue ?? "";
+    if (value === text) return;
+    if (!text.startsWith(value))
+      throw new Error(`Field "${label}" holds unexpected text`);
+    await type(text.slice(value.length));
+  }
+  throw new Error(`Could not type into field "${label}"`);
 }
 
 export async function openUrl(url) {
