@@ -409,7 +409,7 @@ function TodayScreenContent() {
 
       <View style={styles.section}>
         <SectionHeader
-          title="Your practice"
+          title="Exercises"
           meta={
             shown === 'active' && total > 0
               ? `${completedCount} of ${total} done`
@@ -599,7 +599,7 @@ function TodayScreenContent() {
                     <DaySlider
                       tone="evening"
                       label="End day"
-                      doneLabel="Rest well"
+                      doneLabel="Day complete"
                       fallbackLabel="End day"
                       progress={nightGesture}
                       onComplete={endDay}
@@ -621,14 +621,7 @@ function TodayScreenContent() {
         ListEmptyComponent={
           p.today.isError ? undefined : (
             <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>
-                Nothing scheduled for today.
-              </Text>
-              {shown === 'completed' && (
-                <Text style={styles.emptyBody}>
-                  Rest is part of the process.
-                </Text>
-              )}
+              <Text style={styles.emptyTitle}>Nothing scheduled.</Text>
             </View>
           )
         }

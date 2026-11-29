@@ -28,16 +28,16 @@ export function dayCopy(i: DayCopyInput): { title: string; subtitle: string } {
   if (i.sliderShowing) {
     return {
       title: `${i.greeting}.`,
-      subtitle: 'A little better, a little freer.',
+      subtitle: '',
     };
   }
   if (i.status === 'active') {
     return {
-      title: i.revealed ? "Let's move." : 'Every little movement counts.',
+      title: 'Today',
       subtitle: i.firstUpName
-        ? `Start with ${i.firstUpName}.`
+        ? `Up next: ${i.firstUpName}`
         : i.count > 0
-          ? 'Everything on today is done. Add more, or call it a day.'
+          ? 'All exercises completed.'
           : // Nothing scheduled: the list below already says so - no need
             // to say it twice.
             '',
@@ -48,7 +48,7 @@ export function dayCopy(i: DayCopyInput): { title: string; subtitle: string } {
 
 /** The meta beside the "Your practice" heading: how many are scheduled. */
 export function practiceMeta(count: number): string | undefined {
-  return count > 0 ? `${count} exercise${count === 1 ? '' : 's'}` : undefined;
+  return count > 0 ? `${count} scheduled` : undefined;
 }
 
 /** The greeting's ornament: a crescent once the day is over or it is evening,

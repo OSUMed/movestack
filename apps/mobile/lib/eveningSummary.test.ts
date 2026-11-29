@@ -23,7 +23,7 @@ describe('eveningSummary', () => {
       ex('Shoulder CARs', 3, 3, 1),
       ex('Cat-cow', 2, 0, 0),
     ]);
-    expect(s.insight).toBe('Shoulder CARs reached its weekly goal.');
+    expect(s.insight).toBe('Shoulder CARs — weekly goal reached.');
     expect(s.milestone).toBe(true);
   });
 
@@ -38,7 +38,7 @@ describe('eveningSummary', () => {
 
   it('calls out a fully completed week plan only on the day it completes', () => {
     expect(eveningSummary([ex('A', 3, 3, 1), ex('B', 2, 2, 1)]).insight).toBe(
-      'Your weekly practice is complete.',
+      'Weekly goals complete.',
     );
     // Everything was already met yesterday: nothing new to celebrate.
     const again = eveningSummary([ex('A', 3, 4, 1), ex('B', 2, 2, 0)]);
@@ -49,23 +49,23 @@ describe('eveningSummary', () => {
   it('does not re-celebrate a target that was already met before today', () => {
     const s = eveningSummary([ex('A', 5, 6, 1)]);
     expect(s.milestone).toBe(false);
-    expect(s.insight).toBe('You moved on 1 exercise today.');
+    expect(s.insight).toBe('1 exercise completed today.');
   });
 
   it('states progress toward an open goal for the furthest-along exercise', () => {
     const s = eveningSummary([ex('Deadbugs', 4, 2, 1), ex('Cat-cow', 5, 1, 1)]);
-    expect(s.insight).toBe('Deadbugs is halfway to its weekly goal.');
+    expect(s.insight).toBe('Deadbugs — 50% of weekly goal.');
     expect(eveningSummary([ex('Deadbugs', 5, 2, 1)]).insight).toBe(
       'Deadbugs: 2 of 5 this week.',
     );
     expect(eveningSummary([ex('Deadbugs', 3, 2, 1)]).insight).toBe(
-      'Deadbugs is one practice from its weekly goal.',
+      'Deadbugs — one session remaining.',
     );
   });
 
   it('says halfway only when it is exactly halfway', () => {
     expect(eveningSummary([ex('Cat-cow', 2, 1, 1)]).insight).toBe(
-      'Cat-cow is halfway to its weekly goal.',
+      'Cat-cow — 50% of weekly goal.',
     );
     expect(eveningSummary([ex('Cat-cow', 3, 1, 1)]).insight).toBe(
       'Cat-cow: 1 of 3 this week.',
@@ -75,18 +75,18 @@ describe('eveningSummary', () => {
   it('uses consistency across days when no goal is in play', () => {
     const days = ['2026-11-23', '2026-11-25', '2026-11-27'];
     const s = eveningSummary([ex('Free move', 0, 3, 1, days)]);
-    expect(s.insight).toBe("That's your third practice day this week.");
+    expect(s.insight).toBe('3 active days this week.');
   });
 
-  it('falls back to a warm acknowledgment', () => {
+  it('falls back to what was completed today', () => {
     const s = eveningSummary([ex('A', 0, 1, 1), ex('B', 0, 1, 1)]);
-    expect(s.insight).toBe('You moved on 2 exercises today.');
+    expect(s.insight).toBe('2 exercises completed today.');
   });
 
-  it('keeps a rest day warm and neutral, with no insight to measure it by', () => {
+  it('keeps a rest day neutral, with no insight to measure it by', () => {
     const s = eveningSummary([ex('A', 3, 1, 0)]);
-    expect(s.headline).toBe('Rest well.');
-    expect(s.detail).toBe('Tomorrow is a fresh start.');
+    expect(s.headline).toBe('Day complete.');
+    expect(s.detail).toBe('');
     expect(s.insight).toBeNull();
     expect(s.milestone).toBe(false);
     expect(eveningSummary([]).insight).toBeNull();

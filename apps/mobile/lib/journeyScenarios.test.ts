@@ -57,9 +57,7 @@ describe('journey scenarios', () => {
 
   it('only the scenarios that earn it claim a milestone', () => {
     expect(run('final').summary.milestone).toBe(true);
-    expect(run('complete').summary.insight).toBe(
-      'Your weekly practice is complete.',
-    );
+    expect(run('complete').summary.insight).toBe('Weekly goals complete.');
     expect(run('quiet').summary.milestone).toBe(false);
     expect(run('start').summary.insight).toBeNull();
   });

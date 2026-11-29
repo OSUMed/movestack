@@ -151,7 +151,7 @@ function FocusScreenContent() {
         </View>
         <Text style={styles.subtitle}>
           {count === 0
-            ? 'Set aside the exercises for a focused practice.'
+            ? 'Add exercises to start a session.'
             : `${count} ${count === 1 ? 'exercise' : 'exercises'}, in the order you'll do them.`}
         </Text>
         {count > 0 && (

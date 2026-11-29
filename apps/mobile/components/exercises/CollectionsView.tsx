@@ -104,7 +104,9 @@ export function CollectionsView() {
         }}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={styles.muted}>Group exercises for easy access.</Text>
+            <Text style={styles.muted}>
+              Create a collection to organize exercises.
+            </Text>
             <QuietButton
               label="New collection"
               variant="secondary"

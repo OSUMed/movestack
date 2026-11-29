@@ -115,14 +115,12 @@ export function neglectedFoundations(
 export function coverageLine(c: FoundationCoverage, today: string) {
   if (c.covered)
     return c.practiceDays === 1
-      ? 'Practiced this week'
-      : `Practiced ${c.practiceDays} days this week`;
+      ? 'Covered this week'
+      : `Covered ${c.practiceDays} days this week`;
   if (c.scheduled) return 'Planned this week';
-  if (!c.lastPracticed) return 'Not practiced yet';
+  if (!c.lastPracticed) return 'Not yet covered';
   const days = daysBetween(c.lastPracticed, today);
-  return days === 1
-    ? 'Last practiced yesterday'
-    : `Last practiced ${days} days ago`;
+  return days === 1 ? 'Last active yesterday' : `Last active ${days} days ago`;
 }
 
 /** Recommendations Today can still act on: at least one exercise isn't on

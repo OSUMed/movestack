@@ -19,7 +19,7 @@ export function FoundationsRow({ onPress }: { onPress: () => void }) {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Foundations, ${data.covered} of ${data.total} practiced this week`}
+      accessibilityLabel={`Foundations, ${data.covered} of ${data.total} covered this week`}
       style={({ pressed }) => [
         styles.navRow,
         pressed && { backgroundColor: q.surface },

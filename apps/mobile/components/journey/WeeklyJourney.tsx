@@ -273,7 +273,6 @@ function Journey({
       <Text style={styles.title} accessibilityRole="header">
         This week
       </Text>
-      <Text style={styles.support}>A little further, a little freer.</Text>
 
       <View
         style={styles.canvas}
@@ -529,13 +528,6 @@ const fixed = StyleSheet.create({
 const makeStyles = (q: QuietPalette) =>
   StyleSheet.create({
     title: { ...type('section'), color: q.text },
-    support: {
-      ...type('body'),
-      fontSize: 13,
-      lineHeight: 20,
-      color: q.secondary,
-      marginTop: space[1],
-    },
     canvas: { marginTop: space[4] },
     labels: {
       marginTop: space[3],

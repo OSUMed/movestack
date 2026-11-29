@@ -58,20 +58,20 @@ it('orders neglected foundations by plan, priority, then idleness', () => {
 it('describes each coverage state in one line', () => {
   expect(
     coverageLine(cov('a', { covered: true, practiceDays: 1 }), today),
-  ).toBe('Practiced this week');
+  ).toBe('Covered this week');
   expect(
     coverageLine(cov('a', { covered: true, practiceDays: 2 }), today),
-  ).toBe('Practiced 2 days this week');
+  ).toBe('Covered 2 days this week');
   expect(coverageLine(cov('a', { scheduled: true }), today)).toBe(
     'Planned this week',
   );
   expect(coverageLine(cov('a', { lastPracticed: null }), today)).toBe(
-    'Not practiced yet',
+    'Not yet covered',
   );
   expect(coverageLine(cov('a', { lastPracticed: '2026-11-24' }), today)).toBe(
-    'Last practiced yesterday',
+    'Last active yesterday',
   );
-  expect(coverageLine(cov('a'), today)).toBe('Last practiced 5 days ago');
+  expect(coverageLine(cov('a'), today)).toBe('Last active 5 days ago');
 });
 
 it('hides workout suggestions that are already entirely on Today', () => {
