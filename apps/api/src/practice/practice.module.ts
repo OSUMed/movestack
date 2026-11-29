@@ -6,5 +6,6 @@ import { PracticeService } from './practice.service.js';
   imports: [DayModule],
   controllers: [PracticeController],
   providers: [PracticeService],
+  exports: [PracticeService],
 })
 export class PracticeModule {}

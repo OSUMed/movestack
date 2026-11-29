@@ -9,5 +9,6 @@ import { PlanService } from './plan.service.js';
   imports: [ExercisesModule, CollectionsModule, WorkoutsModule],
   controllers: [PlanController],
   providers: [PlanService],
+  exports: [PlanService],
 })
 export class PlanModule {}

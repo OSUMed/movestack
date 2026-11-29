@@ -58,7 +58,12 @@ export class ExercisesService {
   async get(ownerId: string, id: string) {
     const exercise = await this.prisma.exercise.findFirst({
       where: { id, ownerId },
-      include: { media: { orderBy: { createdAt: 'asc' } } },
+      include: {
+        media: { orderBy: { createdAt: 'asc' } },
+        collectionExercises: {
+          include: { collection: { select: { id: true, name: true } } },
+        },
+      },
     });
     const found = assertFound(exercise, 'Exercise not found');
     return {
@@ -69,16 +74,69 @@ export class ExercisesService {
     };
   }
 
-  create(ownerId: string, dto: CreateExerciseDto) {
-    return this.prisma.exercise.create({
+  create(
+    ownerId: string,
+    dto: CreateExerciseDto,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
+    return db.exercise.create({
       data: { ...dto, ownerId, metadata: asJsonInput(dto.metadata) },
     });
   }
 
-  async update(ownerId: string, id: string, dto: UpdateExerciseDto) {
+  /** Explicit same-name candidates avoid silently merging existing variants.
+   * Lock the owner so concurrent retries of this operation keep one record. */
+  createOrReuse(ownerId: string, dto: CreateExerciseDto) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM profiles WHERE id=${ownerId}::uuid FOR UPDATE`;
+      const matches = await tx.exercise.findMany({
+        where: { ownerId, name: { equals: dto.name, mode: 'insensitive' } },
+        select: { id: true, name: true },
+        orderBy: { id: 'asc' },
+        take: 10,
+      });
+      if (matches.length === 1)
+        return { status: 'reused' as const, exercise: matches[0] };
+      if (matches.length > 1)
+        return { status: 'ambiguous' as const, candidates: matches };
+      return {
+        status: 'created' as const,
+        exercise: await this.create(ownerId, dto, tx),
+      };
+    });
+  }
+
+  async patchMetadata(ownerId: string, id: string, dto: UpdateExerciseDto) {
+    if (dto.metadata === undefined) return this.update(ownerId, id, dto);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM exercises WHERE id=${id}::uuid AND owner_id=${ownerId}::uuid FOR UPDATE`;
+      const row = await tx.exercise.findFirst({
+        where: { id, ownerId },
+        select: { metadata: true },
+      });
+      const existing = assertFound(row, 'Exercise not found').metadata;
+      const previous =
+        existing && typeof existing === 'object' && !Array.isArray(existing)
+          ? existing
+          : {};
+      return this.update(
+        ownerId,
+        id,
+        { ...dto, metadata: { ...previous, ...dto.metadata } },
+        tx,
+      );
+    });
+  }
+
+  async update(
+    ownerId: string,
+    id: string,
+    dto: UpdateExerciseDto,
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
     // updateMany, not update: scopes the WHERE to ownerId so a non-owner's
     // request can't even target someone else's row for the update attempt.
-    const { count } = await this.prisma.exercise.updateMany({
+    const { count } = await db.exercise.updateMany({
       where: { id, ownerId },
       data: {
         ...dto,
@@ -86,7 +144,7 @@ export class ExercisesService {
       },
     });
     assertFound(count > 0 ? true : null, 'Exercise not found');
-    return this.prisma.exercise.findFirst({ where: { id, ownerId } });
+    return db.exercise.findFirst({ where: { id, ownerId } });
   }
 
   async remove(ownerId: string, id: string) {
@@ -110,7 +168,35 @@ export class ExercisesService {
     dto: AddExerciseMediaDto,
   ) {
     await this.get(ownerId, exerciseId);
-    return this.prisma.exerciseMedia.create({ data: { ...dto, exerciseId } });
+    return this.insertMedia(this.prisma, exerciseId, dto);
+  }
+
+  attachMediaOnce(
+    ownerId: string,
+    exerciseId: string,
+    dto: AddExerciseMediaDto,
+  ) {
+    return this.prisma.$transaction(async (tx) => {
+      const owned = await tx.$queryRaw<
+        { id: string }[]
+      >`SELECT id FROM exercises WHERE id=${exerciseId}::uuid AND owner_id=${ownerId}::uuid FOR UPDATE`;
+      assertFound(owned[0], 'Exercise not found');
+      const existing = await tx.exerciseMedia.findFirst({
+        where: { exerciseId, url: dto.url },
+      });
+      return {
+        created: !existing,
+        media: existing ?? (await this.insertMedia(tx, exerciseId, dto)),
+      };
+    });
+  }
+
+  private insertMedia(
+    db: Prisma.TransactionClient,
+    exerciseId: string,
+    dto: AddExerciseMediaDto,
+  ) {
+    return db.exerciseMedia.create({ data: { ...dto, exerciseId } });
   }
 
   async removeMedia(ownerId: string, exerciseId: string, mediaId: string) {

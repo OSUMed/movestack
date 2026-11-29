@@ -81,6 +81,22 @@ export class CollectionsService {
     });
   }
 
+  /** Additive assignment suitable for callers that might retry the request. */
+  async ensureExercise(
+    ownerId: string,
+    collectionId: string,
+    dto: AddCollectionExerciseDto,
+  ) {
+    await this.get(ownerId, collectionId);
+    await this.exercises.get(ownerId, dto.exerciseId);
+    const data = { collectionId, ...dto };
+    const { count } = await this.prisma.collectionExercise.createMany({
+      data,
+      skipDuplicates: true,
+    });
+    return { collectionId, exerciseId: dto.exerciseId, added: count > 0 };
+  }
+
   async reorderExercise(
     ownerId: string,
     collectionId: string,
