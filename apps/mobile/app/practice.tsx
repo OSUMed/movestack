@@ -24,19 +24,11 @@ import { makeDayStyles } from '@/components/day/dayStyles';
 import { TodayRow, type RowMode } from '@/components/practice/TodayRow';
 import { WeeklyJourney } from '@/components/journey/WeeklyJourney';
 import { QuietButton } from '@/components/quiet/Button';
-import { PillRow } from '@/components/quiet/PillRow';
-import { Segmented } from '@/components/quiet/Segmented';
 import { SectionHeader } from '@/components/quiet/SectionHeader';
 import { useEndReveal } from '@/hooks/useEndReveal';
 import { QuietSurface, useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { dayCopy, greetingFor, motifFor, practiceMeta } from '@/lib/dayCopy';
 import { eveningSummary } from '@/lib/eveningSummary';
-import {
-  JOURNEY_SCENARIOS,
-  SAMPLE_TOTAL,
-  doneAfter,
-  scenarioById,
-} from '@/lib/journeyScenarios';
 import { weeklyGoal, type WeekExercise } from '@/lib/weekReflection';
 import { haptics } from '@/lib/haptics';
 import type { DayStatus, Exercise, TodayItem } from '@/lib/types';
@@ -46,25 +38,29 @@ import { layout, space, type, type QuietPalette } from '@/theme/quietJoy';
 
 type Log = { id: string; performedAt: string };
 
-/** Sample exercises. The weekly numbers come from the chosen scenario
- * (lib/journeyScenarios.ts). */
+/** Sample exercises, in the middle of a week: each has a weekly target and
+ * how many times it was done earlier this week. What you check off here adds
+ * to that. Nothing touches real history. */
 const SAMPLES = [
   {
     name: 'Shoulder CARs',
     notes: 'Slow, full circles. Keep the ribs down.',
     target: 3,
+    earlier: 2,
   },
   {
     name: 'Deadbugs',
     notes: 'Press the low back into the floor.',
     target: 3,
+    earlier: 1,
   },
   {
     name: 'Hip 90/90 switches',
     notes: 'Sit tall and rotate through the hips.',
     target: 2,
+    earlier: 0,
   },
-  { name: 'Cat-cow', notes: 'Move with your breath.', target: 2 },
+  { name: 'Cat-cow', notes: 'Move with your breath.', target: 2, earlier: 0 },
 ] as const;
 
 const NOW = new Date().toISOString();
@@ -74,17 +70,6 @@ const localDate = () => {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
-
-/** The sample exercises a scenario has done today, as practice logs. */
-function scenarioLogs(id: string): Record<string, Log[]> {
-  const at = new Date().toISOString();
-  return Object.fromEntries(
-    scenarioById(id).done.map((i) => [
-      `practice-exercise-${i}`,
-      [{ id: `practice-log-${i}`, performedAt: at }],
-    ]),
-  );
-}
 
 function sampleRows(): TodayItem[] {
   return SAMPLES.map((sample, index) => {
@@ -135,8 +120,6 @@ function PracticeScreenContent() {
   const reducedMotion = useReducedMotion();
   const celebrate = useCelebrationStore((s) => s.celebrate);
 
-  const [tab, setTab] = useState<'morning' | 'evening'>('morning');
-  const [scenario, setScenario] = useState('mid');
   const [status, setStatus] = useState<DayStatus>('not_started');
   const [rows, setRows] = useState<TodayItem[]>(sampleRows);
   const [logs, setLogs] = useState<Record<string, Log[]>>({});
@@ -147,8 +130,6 @@ function PracticeScreenContent() {
   // Under the translucent header the list rests at minus the inset, so "back
   // to the top" is that, not zero.
   const insetTop = useRef(0);
-  // Bumped to replay the journey in place when the stepper moves.
-  const [journeyKey, setJourneyKey] = useState(0);
   const [revealKey, setRevealKey] = useState(0);
   const [stamped, setStamped] = useState(false);
   const [greeting] = useState(() => greetingFor(new Date().getHours()));
@@ -218,18 +199,17 @@ function PracticeScreenContent() {
   const endReveal = useEndReveal(status === 'active');
   const showEndSlider = endReveal.revealed || closing;
 
-  // This week's numbers for the closing note: the chosen scenario's targets
-  // and earlier completions, plus whatever was done in this practice day.
+  // This week's numbers for the closing note: the samples' targets and
+  // earlier completions, plus whatever you check off in this practice day.
   const today = localDate();
-  const week = scenarioById(scenario);
   const weekStats: WeekExercise[] = rows.map((item) => {
-    const i = Number(item.exerciseId.split('-').pop());
+    const sample = SAMPLES[Number(item.exerciseId.split('-').pop())];
     const todayLogs = logsFor(item.exerciseId);
     return {
       id: item.exerciseId,
       name: item.exercise.name,
-      targetPerWeek: week.targets[i] ?? 0,
-      weekCount: (week.earlier[i] ?? 0) + todayLogs.length,
+      targetPerWeek: sample?.target ?? 0,
+      weekCount: (sample?.earlier ?? 0) + todayLogs.length,
       todayLogs,
     };
   });
@@ -300,55 +280,6 @@ function PracticeScreenContent() {
     nightGesture.set(0);
   }
 
-  // Jump straight to either ritual: a fresh morning, or an evening in one of
-  // the scenarios, with the matching exercises already done.
-  function pick(next: 'morning' | 'evening', id: string = scenario) {
-    startOver();
-    setTab(next);
-    setScenario(id);
-    if (next === 'evening') {
-      setStatus('active');
-      setRevealKey(1);
-      setLogs(scenarioLogs(id));
-    }
-  }
-
-  // The stepper sits by the journey: once the day has ended it changes the
-  // week in place and replays the journey; before that it sets up the evening.
-  function setDone(n: number) {
-    const id = `custom:${n}`;
-    if (status === 'completed') {
-      setScenario(id);
-      setLogs(scenarioLogs(id));
-      setStamped(true);
-      setJourneyKey((k) => k + 1);
-    } else {
-      pick('evening', id);
-    }
-  }
-
-  const stepper = (
-    <View style={practiceStyles.stepper}>
-      <Text style={practiceStyles.stepperLabel}>
-        Done this week: {doneAfter(week)} of {SAMPLE_TOTAL}
-      </Text>
-      <View style={practiceStyles.stepperButtons}>
-        <QuietButton
-          label="Fewer"
-          variant="text"
-          disabled={doneAfter(week) <= 0}
-          onPress={() => setDone(doneAfter(week) - 1)}
-        />
-        <QuietButton
-          label="More"
-          variant="text"
-          disabled={doneAfter(week) >= SAMPLE_TOTAL}
-          onPress={() => setDone(doneAfter(week) + 1)}
-        />
-      </View>
-    </View>
-  );
-
   const { title, subtitle } = dayCopy({
     status: shown,
     sliderShowing: showSlider,
@@ -365,37 +296,8 @@ function PracticeScreenContent() {
         <Text style={practiceStyles.bannerText}>
           Practice. Nothing here is saved.
         </Text>
-        <QuietButton
-          label="Start over"
-          variant="text"
-          onPress={() => pick(tab)}
-        />
+        <QuietButton label="Start over" variant="text" onPress={startOver} />
       </View>
-
-      <Segmented
-        options={[
-          { value: 'morning', label: 'Start day' },
-          { value: 'evening', label: 'End day' },
-        ]}
-        value={tab}
-        onChange={(value) => pick(value)}
-      />
-
-      {tab === 'evening' && (
-        <View style={practiceStyles.chips}>
-          <PillRow
-            options={JOURNEY_SCENARIOS.map((sc) => ({
-              value: sc.id,
-              label: sc.label,
-            }))}
-            value={scenario}
-            onChange={(id) => pick('evening', id)}
-            accessibilityLabel="Practice scenarios"
-          />
-        </View>
-      )}
-
-      {tab === 'evening' && shown !== 'completed' && stepper}
 
       <View style={practiceStyles.heading}>
         <DayHeader
@@ -422,16 +324,14 @@ function PracticeScreenContent() {
       {shown === 'completed' && (
         <View style={styles.section}>
           <WeeklyJourney
-            key={journeyKey}
             total={goal?.total ?? 0}
             progress={goal?.after ?? 0}
             previous={goal?.before ?? 0}
             insight={summary.insight}
             milestone={summary.milestone}
             animate={stamped}
-            delay={journeyKey > 0 ? 150 : REFLECTION_MS}
+            delay={REFLECTION_MS}
           />
-          {tab === 'evening' && stepper}
         </View>
       )}
 
@@ -554,14 +454,4 @@ const makePracticeStyles = (q: QuietPalette) =>
     },
     bannerText: { flex: 1, ...type('meta'), color: q.secondary },
     heading: { marginTop: space[4] },
-    stepper: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      columnGap: space[3],
-      marginTop: space[2],
-    },
-    stepperLabel: { flex: 1, ...type('label'), color: q.text },
-    stepperButtons: { flexDirection: 'row', columnGap: space[2] },
-    chips: { paddingTop: space[3] },
   });
