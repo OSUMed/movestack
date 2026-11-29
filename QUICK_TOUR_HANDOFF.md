@@ -94,7 +94,7 @@ npm run tour:upload              # replaces the hosted video; prints the shareab
 | Seed script (`scripts/seed.mjs`)                                                           | written; first run waits for the confirmation                                                                                                                                  |
 | Simulator helpers (`scripts/sim.mjs`)                                                      | written                                                                                                                                                                        |
 | Chapter recording script (`scripts/record.mjs`)                                            | **todo**: explore each screen as the demo account, then script the five chapters                                                                                               |
-| Remotion composition `QuickTour`                                                           | **todo**                                                                                                                                                                       |
+| Remotion composition `QuickTour`                                                           | **done**: renders with placeholders until recordings exist; stills reviewed (title cards, chapter layout)                                                                      |
 | Render and visual review                                                                   | **todo**                                                                                                                                                                       |
 | Storage bucket and policy                                                                  | **SQL written, the owner runs it**: `tools/quick-tour/supabase/tutorials-bucket.sql`                                                                                           |
 | Upload script (`scripts/upload.mjs`)                                                       | written; needs the bucket                                                                                                                                                      |
@@ -106,7 +106,30 @@ npm run tour:upload              # replaces the hosted video; prints the shareab
 2. `npm run tour:seed`, and check the output ("Foundations covered 3 of 14").
 3. Sign the simulator into the demo account, then set Autumn Café and Autumn leaves.
 4. Write `scripts/record.mjs`: one function per chapter, using the `sim.mjs` helpers, recording each chapter to its own file.
-5. Build the `QuickTour` composition in `src/`. Use a `TransitionSeries` of five chapter scenes; each is the recording in a quiet device frame, plus touch indicators from the JSON, one short caption and an optional gentle zoom. Use Autumn Café colors, and keep the total under 60 seconds.
+5. ~~Build the `QuickTour` composition~~ (done; see section 6).
 6. Render, then review stills and the full video visually. Fix and re-render as needed.
 7. Upload, and record the shareable URL here.
 8. App: add `expo-video`, a Quick Tour screen that plays the hosted URL, a Settings entry, and an onboarding entry. Rebuild and verify on the simulator and the phone.
+
+## 6. The composition (`tools/quick-tour/src/`)
+
+| File            | What it does                                                                                                               |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `chapters.ts`   | The five chapters (recording name, title, caption), the timing budget (`TIMING`) and the event types the recorder logs     |
+| `Root.tsx`      | Registers `QuickTour` (1080x1920, 30 fps); `calculateMetadata` reads `public/recordings/<name>.json` and fits each chapter |
+| `QuickTour.tsx` | Opening card, five chapters and closing card in a `TransitionSeries` with 12-frame fades                                   |
+| `Chapter.tsx`   | Header (number, Lora title, Inter caption) and the recording in a phone frame, with touch indicators and zoom              |
+| `Overlay.tsx`   | Tap, swipe and highlight indicators drawn from the touch log                                                               |
+| `TitleCard.tsx` | "MoveStack / A quick tour" and "Your practice, your pace / Watch again in Settings"                                        |
+| `theme.ts`      | Autumn Café colors; loads Lora and Inter from `public/fonts/` (copied from `apps/mobile/assets/fonts`)                     |
+
+**Timing:** each chapter is at most 9.5 s on screen. A longer recording is sped up by at most 1.5x; beyond that its end is trimmed. With five full chapters the tour is about 50 s. An unrecorded chapter shows a 4 s placeholder, so Studio always opens.
+
+**What `record.mjs` must log** (helpers in `scripts/sim.mjs`). Times are seconds into the recording; positions are simulator points (402 x 874):
+
+- `tap(...)` and `swipe(...)` log themselves and become touch indicators.
+- `mark("begin")` and `mark("end")` set where the chapter starts and stops. Without them the whole recording is used.
+- `mark("zoom", { x, y, scale: 1.12, d: 2 })` eases toward a point and back. Keep `scale` at 1.15 or less.
+- `mark("highlight", { x, y, width, height, d: 1.5 })` draws a soft outline around a frame (top-left plus size, as `describe()` returns in `frame`).
+
+If indicators land early or late against the footage, tune `TIMING.touchLatency` (0.25 s now).
