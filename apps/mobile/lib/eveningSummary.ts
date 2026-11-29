@@ -78,8 +78,10 @@ export function eveningSummary(stats: readonly WeekExercise[]): EveningSummary {
       // 4. Consistency across days.
       insight = `${practiceDays} active days this week.`;
     } else {
-      // 5. What was completed today.
-      insight = `${plural(practiced.length, 'exercise', 'exercises')} completed today.`;
+      // 5. What was completed today (exercises only; a collection's target
+      // is not an extra exercise).
+      const done = practiced.filter((s) => !s.collection);
+      insight = `${plural(done.length, 'exercise', 'exercises')} completed today.`;
     }
   }
 

@@ -1,4 +1,5 @@
 import type { Collection, Workout } from './types';
+import type { WeekExercise } from './weekReflection';
 
 /** Response shapes of apps/api/src/foundations (status, install, overview). */
 export interface FoundationsStatus {
@@ -129,6 +130,56 @@ export function prescription(entry: {
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+/**
+ * Each Foundation collection's weekly target as one more entry for the
+ * existing weekly progress (weeklyGoal, Weekly Journey, evening summary).
+ * Its practice days are the distinct days any of its current exercises was
+ * completed this week - the same count the Foundations overview uses - so
+ * two exercises on one day are one day, and scheduling never counts. An
+ * exercise's own target stays a separate goal.
+ */
+export function foundationWeekGoals(
+  collections: Collection[] | undefined,
+  library:
+    | readonly {
+        id: string;
+        collectionExercises?: { collection: { id: string } }[];
+      }[]
+    | undefined,
+  stats: readonly {
+    exerciseId: string;
+    weekDays?: readonly string[];
+    todayLogs: readonly unknown[];
+  }[],
+): WeekExercise[] {
+  const byExercise = new Map(stats.map((s) => [s.exerciseId, s]));
+  const members = new Map<string, string[]>();
+  for (const e of library ?? [])
+    for (const { collection } of e.collectionExercises ?? [])
+      members.set(collection.id, [...(members.get(collection.id) ?? []), e.id]);
+  return (collections ?? []).filter(isFoundation).map((c) => {
+    const days = new Set<string>();
+    let today = false;
+    for (const id of members.get(c.id) ?? []) {
+      const s = byExercise.get(id);
+      if (!s) continue;
+      s.weekDays?.forEach((d) => days.add(d));
+      if (s.todayLogs.length > 0) today = true;
+    }
+    const tag = c.metadata?.foundation;
+    return {
+      id: `foundation:${tag?.key ?? c.id}`,
+      name: c.name,
+      collection: true,
+      targetPerWeek: tag?.weeklyTarget ?? 1,
+      weekCount: Math.max(days.size, today ? 1 : 0),
+      // One entry however many logs: today is one practice day.
+      todayLogs: today ? [true] : [],
+      weekDays: [...days],
+    };
+  });
 }
 
 const daysBetween = (from: string, to: string) =>

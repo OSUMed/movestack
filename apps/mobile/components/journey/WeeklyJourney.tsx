@@ -260,8 +260,8 @@ function Journey({
   const halo = HALO[tier];
   const summary = [
     hasPlan
-      ? `Weekly practice: ${progress} of ${total} planned practices completed.`
-      : 'Weekly practice: no weekly targets set.',
+      ? `Weekly targets: ${progress} of ${total} completed.`
+      : 'No weekly targets set.',
     gained > 0 ? `${gained} added today.` : null,
     insight,
   ]
@@ -387,7 +387,7 @@ function Journey({
       {hasPlan && (
         <View style={styles.labels}>
           <Text style={styles.count}>
-            {progress} of {total} planned practices
+            {progress} of {total} weekly targets
           </Text>
           {gained > 0 && (
             <Animated.Text
