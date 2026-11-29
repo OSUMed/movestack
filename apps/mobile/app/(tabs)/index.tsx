@@ -51,6 +51,7 @@ import { confirm } from '@/lib/actions';
 import { todaySuggestions } from '@/lib/todaySuggestions';
 import { workoutSuggestions } from '@/lib/foundations';
 import { useFoundationsOverview } from '@/hooks/useFoundations';
+import { useExercisePreview } from '@/hooks/useExercisePreview';
 import { FoundationWorkoutRow } from '@/components/foundations/FoundationWorkoutRow';
 import { usePractice } from '@/hooks/usePractice';
 import { useEndReveal } from '@/hooks/useEndReveal';
@@ -171,6 +172,7 @@ function TodayScreenContent() {
   // Foundation workouts join the same suggestions (only once installed), so
   // there's one place for possibilities, not two.
   const foundations = useFoundationsOverview();
+  const exercisePreview = useExercisePreview();
   const workoutRecs = useMemo(
     () =>
       workoutSuggestions(
@@ -562,7 +564,16 @@ function TodayScreenContent() {
                             borderBottomColor: q.divider,
                           }}
                         >
-                          <View style={{ flex: 1, gap: space[1] }}>
+                          <Pressable
+                            onPress={() => exercisePreview.open(exercise.id)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${exercise.name}. ${reasons.join(', ')}`}
+                            accessibilityHint="Opens the exercise"
+                            style={({ pressed }) => [
+                              { flex: 1, gap: space[1] },
+                              pressed && { opacity: 0.6 },
+                            ]}
+                          >
                             <Text style={[type('title'), { color: q.text }]}>
                               {exercise.name}
                             </Text>
@@ -571,7 +582,7 @@ function TodayScreenContent() {
                             >
                               {reasons.join(' · ')}
                             </Text>
-                          </View>
+                          </Pressable>
                           <QuietButton
                             label="Add"
                             variant="text"

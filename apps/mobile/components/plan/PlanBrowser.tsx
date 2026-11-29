@@ -34,6 +34,7 @@ import {
   relativeDay,
   targetKey,
 } from '@/lib/planWorkspace';
+import { MENU_ICONS } from '@/lib/exerciseMenu';
 import { todaySuggestions } from '@/lib/todaySuggestions';
 import { isFoundation } from '@/lib/foundations';
 import type { Collection, Exercise, Workout } from '@/lib/types';
@@ -72,9 +73,9 @@ export type PlanBrowserActions = {
 };
 
 const titles: Record<Section, string> = {
+  spotlight: 'Spotlight',
   suggestions: 'Suggested Exercises',
   foundations: 'Foundations',
-  spotlight: 'Spotlight',
   collections: 'Collections',
   workouts: 'Workouts',
 };
@@ -214,6 +215,8 @@ export function PlanBrowser({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [exercises.data, spotlight.selection],
   );
+  const spotlightCount =
+    spotlightCollections.length + spotlightExercises.length;
   const sections = (Object.keys(titles) as Section[]).filter(
     (section) =>
       (section !== 'foundations' || foundationCollections.length > 0) &&
@@ -489,21 +492,52 @@ export function PlanBrowser({
             ListHeaderComponent={
               rootSections ? (
                 <View>
-                  {sections.map((section) => (
-                    <Pressable
-                      key={section}
-                      accessibilityRole="button"
-                      style={styles.section}
-                      onPress={() => push({ kind: section })}
-                    >
-                      <Text style={styles.sectionLabel}>{titles[section]}</Text>
-                      <SymbolView
-                        name={chevron.next}
-                        size={14}
-                        tintColor={q.secondary}
-                      />
-                    </Pressable>
-                  ))}
+                  {sections.map((section) =>
+                    section === 'spotlight' ? (
+                      // The one section with flair: the theme's soft accent
+                      // and star, so it follows every theme and light/dark.
+                      <Pressable
+                        key={section}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Spotlight, ${spotlightCount} items`}
+                        style={styles.spotlight}
+                        onPress={() => push({ kind: section })}
+                      >
+                        <SymbolView
+                          name={MENU_ICONS.spotlightOn}
+                          size={18}
+                          tintColor={q.strongAccent}
+                        />
+                        <Text style={styles.sectionLabel}>
+                          {titles[section]}
+                        </Text>
+                        <Text style={styles.spotlightCount}>
+                          {spotlightCount}
+                        </Text>
+                        <SymbolView
+                          name={chevron.next}
+                          size={14}
+                          tintColor={q.secondary}
+                        />
+                      </Pressable>
+                    ) : (
+                      <Pressable
+                        key={section}
+                        accessibilityRole="button"
+                        style={styles.section}
+                        onPress={() => push({ kind: section })}
+                      >
+                        <Text style={styles.sectionLabel}>
+                          {titles[section]}
+                        </Text>
+                        <SymbolView
+                          name={chevron.next}
+                          size={14}
+                          tintColor={q.secondary}
+                        />
+                      </Pressable>
+                    ),
+                  )}
                 </View>
               ) : activeTarget ? (
                 <View style={styles.inspector}>
@@ -645,6 +679,21 @@ const makeStyles = (q: QuietPalette) =>
       borderBottomColor: q.divider,
     },
     sectionLabel: { ...type('label'), color: q.text, flex: 1 },
+    spotlight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      columnGap: space[2],
+      minHeight: 48,
+      marginBottom: space[2],
+      paddingHorizontal: space[3],
+      borderRadius: radius.field,
+      backgroundColor: q.accentSoft,
+    },
+    spotlightCount: {
+      ...type('meta'),
+      color: q.secondary,
+      fontVariant: ['tabular-nums'],
+    },
     schedule: { flexDirection: 'row', flexWrap: 'wrap', gap: space[1] },
     inspector: { gap: space[2], paddingBottom: space[2] },
     loading: { margin: space[3] },
