@@ -12,7 +12,8 @@ export interface AnalyticsExercise {
   exerciseId: string;
   name: string;
   priority: number;
-  frequency: string;
+  /** Weekly Target, 0-7; `expected` scales it to the window. */
+  targetPerWeek: number;
   sleeping: boolean;
   expected: number;
   current: number;
@@ -28,14 +29,20 @@ export interface AnalyticsCollection {
   id: string;
   name: string;
   exerciseCount: number;
+  /** The collection's own Weekly Target; 0 = no goal (no hidden default). */
+  weeklyTarget?: number;
+  priority?: number;
+  sleeping?: boolean;
+  /** Distinct practice days expected in the window from the weekly target. */
+  expected?: number;
+  /** Distinct practice days from its exercises in the window - activity,
+   * reported whether or not there is a goal. */
+  activeDays?: number;
+  previousActiveDays?: number;
+  /** Goal achievement, capped at 100%; null without an active goal. */
   score: number | null;
   previousScore: number | null;
   deltaPp: number | null;
-  /** Set when the API had no score (no target-based exercises) and a default
-   * target was used instead - see withCollectionFallback. */
-  usesDefaultTarget?: boolean;
-  practices?: number;
-  target?: number;
 }
 
 export interface AnalyticsResponse {
@@ -59,13 +66,7 @@ export const PACE_RANK: Record<AnalyticsPace, number> = {
 };
 
 export type AnalyticsSortKey =
-  | 'shortfall'
-  | 'name'
-  | 'current'
-  | 'delta'
-  | 'pace'
-  | 'frequency'
-  | 'priority';
+  'shortfall' | 'name' | 'current' | 'delta' | 'pace' | 'target' | 'priority';
 
 export const ANALYTICS_SORTS: { value: AnalyticsSortKey; label: string }[] = [
   { value: 'shortfall', label: 'Shortfall' },
@@ -73,7 +74,7 @@ export const ANALYTICS_SORTS: { value: AnalyticsSortKey; label: string }[] = [
   { value: 'current', label: 'Days practiced' },
   { value: 'delta', label: 'Change' },
   { value: 'pace', label: 'Pace' },
-  { value: 'frequency', label: 'Frequency' },
+  { value: 'target', label: 'Weekly target' },
   { value: 'priority', label: 'Priority' },
 ];
 
@@ -152,8 +153,8 @@ export function sortAnalytics(
       case 'pace':
         cmp = PACE_RANK[a.pace] - PACE_RANK[b.pace];
         break;
-      case 'frequency':
-        cmp = a.frequency.localeCompare(b.frequency);
+      case 'target':
+        cmp = a.targetPerWeek - b.targetPerWeek;
         break;
       case 'priority':
         cmp = a.priority - b.priority;
@@ -172,56 +173,6 @@ export function nextSort(
   return key === current.key
     ? { key, asc: !current.asc }
     : { key, asc: key === 'name' };
-}
-
-/** Weekly practices a collection aims for when none of its exercises has a
- * target of its own, where a screen opts in (mobile Analytics). */
-export const COLLECTION_WEEKLY_TARGET = 5;
-
-const percent = (done: number, target: number) =>
-  Math.min(done / target, 1) * 100;
-
-/**
- * Gives collections the API could not score (no target-based exercises) a
- * default target of `perWeek` practices a week, scaled to the window: the
- * sum of its exercises' practice days against that target. Collections the
- * API did score are left exactly as they are (equal-weight average of the
- * per-exercise capped percentages). A change from the previous window is
- * shown only when every member had enough history for the comparison.
- */
-export function withCollectionFallback(
-  res: AnalyticsResponse,
-  perWeek: number,
-  collectionsOf: (exerciseId: string) => readonly { id: string }[],
-): AnalyticsResponse {
-  const target = Math.round((perWeek * res.days) / 7);
-  if (target <= 0) return res;
-  const collections = res.collections.map((c): AnalyticsCollection => {
-    if (c.score != null) return c;
-    const members = res.exercises.filter((e) =>
-      collectionsOf(e.exerciseId).some((m) => m.id === c.id),
-    );
-    if (members.length === 0) return c;
-    const practices = members.reduce((sum, e) => sum + e.current, 0);
-    const score = percent(practices, target);
-    const comparable = members.every((e) => !e.insufficientHistory);
-    const previousScore = comparable
-      ? percent(
-          members.reduce((sum, e) => sum + e.previous, 0),
-          target,
-        )
-      : null;
-    return {
-      ...c,
-      practices,
-      target,
-      score,
-      previousScore,
-      deltaPp: previousScore != null ? score - previousScore : null,
-      usesDefaultTarget: true,
-    };
-  });
-  return { ...res, collections };
 }
 
 const signedPoints = (n: number) =>

@@ -260,8 +260,8 @@ function Journey({
   const halo = HALO[tier];
   const summary = [
     hasPlan
-      ? `Weekly practice: ${progress} of ${total} planned practices completed.`
-      : 'Weekly practice: no weekly targets set.',
+      ? `Weekly targets: ${progress} of ${total} completed.`
+      : 'No weekly targets set.',
     gained > 0 ? `${gained} added today.` : null,
     insight,
   ]
@@ -273,7 +273,6 @@ function Journey({
       <Text style={styles.title} accessibilityRole="header">
         This week
       </Text>
-      <Text style={styles.support}>A little further, a little freer.</Text>
 
       <View
         style={styles.canvas}
@@ -388,7 +387,7 @@ function Journey({
       {hasPlan && (
         <View style={styles.labels}>
           <Text style={styles.count}>
-            {progress} of {total} planned practices
+            {progress} of {total} weekly targets
           </Text>
           {gained > 0 && (
             <Animated.Text
@@ -529,13 +528,6 @@ const fixed = StyleSheet.create({
 const makeStyles = (q: QuietPalette) =>
   StyleSheet.create({
     title: { ...type('section'), color: q.text },
-    support: {
-      ...type('body'),
-      fontSize: 13,
-      lineHeight: 20,
-      color: q.secondary,
-      marginTop: space[1],
-    },
     canvas: { marginTop: space[4] },
     labels: {
       marginTop: space[3],

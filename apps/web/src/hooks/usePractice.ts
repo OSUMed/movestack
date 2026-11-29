@@ -7,18 +7,16 @@ export interface PracticeLog {
   exerciseId: string;
   performedAt: string;
 }
-import type { Frequency } from '@/lib/frequency';
-export type { Frequency } from '@/lib/frequency';
-export { FREQUENCY_LABELS } from '@/lib/frequency';
 export type PracticeStatus =
   'on_track' | 'needs_attention' | 'no_target' | 'not_started';
 
 export interface PracticeStats {
   exerciseId: string;
   priority: number;
+  /** Weekly Target, 0-7; due and expected practices derive from it. */
   targetPerWeek: number;
-  /** The exercise's own setting, or a fallback derived from targetPerWeek - see the backend's scheduling.util.ts. */
-  frequency: Frequency;
+  /** Sleeping: no goal while it sleeps. */
+  sleeping?: boolean;
   trackingStartedDate: string | null;
   lastCompletedDate: string | null;
   count14: number;

@@ -7,6 +7,12 @@ export interface CollectionInput {
   name: string;
   description?: string | null;
   visibility?: Visibility;
+  /** 0-7; counts toward weekly goals. 0 = no goal. */
+  weeklyTarget?: number;
+  /** 0-5; influences suggestions. 0 = never suggested. */
+  priority?: number;
+  /** Pauses this collection's goal and suggestions (never its exercises). */
+  sleeping?: boolean;
 }
 
 export function useCollections() {

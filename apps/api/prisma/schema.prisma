@@ -67,13 +67,11 @@ model Exercise {
   name              String
   description       String?
   notes             String?
+  /// Weekly Target (0-7): practices a week that count toward weekly goals.
+  /// 0 = no goal of its own. Cadence (due, expected) is derived from it.
   targetPerWeek     Int           @default(0) @map("target_per_week")
+  /// Priority (0-5): importance for suggestions only. 0 = never suggested.
   priority          Int           @default(3)
-  /// One of FREQUENCY_CONFIG's keys in scheduling.util.ts (daily,
-  /// every_other_day, three_per_week, two_per_week, weekly, as_needed).
-  /// Null means "not chosen yet" - due/adherence falls back to a value
-  /// derived from targetPerWeek. See docs/schema.md.
-  frequency         String?
   /// Set once, by trigger, on an exercise's first practice_logs row.
   /// Never reset by later log deletions - see docs/schema.md.
   trackingStartedAt DateTime?     @map("tracking_started_at") @db.Timestamptz(6)
@@ -81,7 +79,6 @@ model Exercise {
   /// default library, Today suggestions, and new Focus Basket picks, but
   /// never deleted: collection memberships, notes, and practice history
   /// are untouched, and existing Today schedule rows stay as they are.
-  collectionSleeping Boolean @default(false) @map("collection_sleeping")
   archivedAt        DateTime?     @map("archived_at") @db.Timestamptz(6)
   practiceLogs      PracticeLog[]
   todayItems        TodayItem[]
@@ -118,7 +115,14 @@ model ExerciseMedia {
 
 /// Optional organizational groups. Not workouts.
 model Collection {
-  sleeping Boolean @default(false)
+  /// Active/Sleeping. Sleeping suspends this collection's own goal and
+  /// suggestions; it never changes its exercises.
+  sleeping     Boolean @default(false)
+  /// Weekly Target (0-7): distinct practice days a week from its exercises
+  /// that count toward weekly goals. 0 = no goal.
+  weeklyTarget Int     @default(0) @map("weekly_target")
+  /// Priority (0-5): importance for suggestions only. 0 = never suggested.
+  priority     Int     @default(3)
 
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   ownerId     String   @map("owner_id") @db.Uuid

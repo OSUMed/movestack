@@ -6,7 +6,8 @@
 
 export interface DraftEntry {
   priority?: number;
-  frequency?: string | null;
+  /** Weekly Target, 0-7. */
+  targetPerWeek?: number;
   /** The exercise's complete desired collection membership once touched -
    * a mix of real collection ids and tempIds from new collections. */
   collectionIds?: string[];
@@ -23,7 +24,7 @@ export interface NewCollectionDraft {
 export interface BulkExercise {
   id: string;
   priority: number;
-  frequency: string | null;
+  targetPerWeek: number;
   archivedAt: string | null;
   collectionExercises?: { collection: { id: string; name: string } }[];
 }
@@ -31,7 +32,7 @@ export interface BulkExercise {
 export interface BulkUpdate {
   id: string;
   priority?: number;
-  frequency?: string | null;
+  targetPerWeek?: number;
   collectionIds?: string[];
   archived?: boolean;
 }
@@ -61,8 +62,11 @@ export function changesFor(
   if (entry.priority !== undefined && entry.priority !== exercise.priority) {
     update.priority = entry.priority;
   }
-  if (entry.frequency !== undefined && entry.frequency !== exercise.frequency) {
-    update.frequency = entry.frequency === '' ? null : entry.frequency;
+  if (
+    entry.targetPerWeek !== undefined &&
+    entry.targetPerWeek !== exercise.targetPerWeek
+  ) {
+    update.targetPerWeek = entry.targetPerWeek;
   }
   if (
     entry.collectionIds !== undefined &&

@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -8,11 +8,7 @@ import {
   View,
 } from 'react-native';
 import { QuietButton } from '@/components/quiet/Button';
-import {
-  useCollections,
-  useCreateCollection,
-  useDeleteCollection,
-} from '@/hooks/useCollections';
+import { useCollections, useDeleteCollection } from '@/hooks/useCollections';
 import { useExercises } from '@/hooks/useExercises';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { useSpotlight } from '@/hooks/useSpotlight';
@@ -26,7 +22,7 @@ import {
   type,
   type QuietPalette,
 } from '@/theme/quietJoy';
-import { CollectionFormSheet } from './CollectionFormSheet';
+import { useLibraryStore } from '@/stores/libraryStore';
 import { ContextMenuTrigger } from '@/components/quiet/ContextMenu';
 import { apiClient } from '@/lib/apiClient';
 import { useQueryClient } from '@tanstack/react-query';
@@ -41,10 +37,9 @@ export function CollectionsView() {
   const { data, isPending, isError, refetch } = useCollections();
   const exercises = useExercises(undefined, 'all');
   const client = useQueryClient();
-  const create = useCreateCollection();
+  const setLibrary = useLibraryStore((st) => st.set);
   const remove = useDeleteCollection();
   const spotlight = useSpotlight();
-  const [creating, setCreating] = useState(false);
 
   // Counted from the exercises' memberships, so it always matches the Library.
   const counts = useMemo(() => {
@@ -60,7 +55,9 @@ export function CollectionsView() {
   function del(c: Collection) {
     confirmDestructive(
       `Delete ${c.name}?`,
-      'The collection is removed. Its exercises stay in your library.',
+      (c.weeklyTarget ?? 0) > 0
+        ? 'This collection and its weekly goal will be removed. Its exercises and practice history will be kept.'
+        : 'This collection will be removed. Its exercises and practice history will be kept.',
       'Delete',
       async () => {
         try {
@@ -102,21 +99,18 @@ export function CollectionsView() {
           paddingHorizontal: gutter,
           paddingBottom: space[6],
         }}
-        ListHeaderComponent={
+        ItemSeparatorComponent={() => <View style={styles.divider} />}
+        ListEmptyComponent={
           <View style={styles.header}>
-            <Text style={styles.muted}>Group exercises for easy access.</Text>
+            <Text style={styles.muted}>
+              Create a collection to organize exercises.
+            </Text>
             <QuietButton
               label="New collection"
               variant="secondary"
-              onPress={() => setCreating(true)}
+              onPress={() => setLibrary({ creatingCollection: true })}
             />
           </View>
-        }
-        ItemSeparatorComponent={() => <View style={styles.divider} />}
-        ListEmptyComponent={
-          <Text style={[styles.muted, styles.empty]}>
-            No collections yet. Create one to group exercises.
-          </Text>
         }
         renderItem={({ item }) => {
           const count = counts.get(item.id) ?? 0;
@@ -198,20 +192,6 @@ export function CollectionsView() {
               <Text style={styles.count}>{count}</Text>
             </ContextMenuTrigger>
           );
-        }}
-      />
-      <CollectionFormSheet
-        visible={creating}
-        saving={create.isPending}
-        onClose={() => setCreating(false)}
-        onSave={async (input) => {
-          try {
-            const created = await create.mutateAsync(input);
-            setCreating(false);
-            router.push(`/collections/${created.id}`);
-          } catch {
-            toast('Could not create that collection');
-          }
         }}
       />
     </View>

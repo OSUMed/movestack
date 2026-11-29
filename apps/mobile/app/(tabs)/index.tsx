@@ -49,8 +49,10 @@ import { closeOpenRow } from '@/components/quiet/SwipeRow';
 import { MENU_ICONS, exerciseMenuGroups } from '@/lib/exerciseMenu';
 import { confirm } from '@/lib/actions';
 import { todaySuggestions } from '@/lib/todaySuggestions';
-import { workoutSuggestions } from '@/lib/foundations';
+import { weekGoals, workoutSuggestions } from '@/lib/foundations';
 import { useFoundationsOverview } from '@/hooks/useFoundations';
+import { useCollectionProgress } from '@/hooks/useCollections';
+import { useExercisePreview } from '@/hooks/useExercisePreview';
 import { FoundationWorkoutRow } from '@/components/foundations/FoundationWorkoutRow';
 import { usePractice } from '@/hooks/usePractice';
 import { useEndReveal } from '@/hooks/useEndReveal';
@@ -86,6 +88,7 @@ function TodayScreenContent() {
   const focus = useFocusBasket();
   const spotlight = useSpotlight();
   const library = useExercises();
+  const collectionProgress = useCollectionProgress();
   const [adding, setAdding] = useState(false);
   // Possibilities on demand: collapsed by default, so Today stays about
   // what's committed. Expanding is a this-visit choice, not a preference.
@@ -165,12 +168,15 @@ function TodayScreenContent() {
         library.data ?? [],
         p.stats.data ?? [],
         (rows ?? []).map((r) => r.exerciseId),
+        collectionProgress.data,
+        state?.behavioralDate,
       ),
-    [library.data, p.stats.data, rows],
+    [library.data, p.stats.data, rows, collectionProgress.data, state],
   );
   // Foundation workouts join the same suggestions (only once installed), so
   // there's one place for possibilities, not two.
   const foundations = useFoundationsOverview();
+  const exercisePreview = useExercisePreview();
   const workoutRecs = useMemo(
     () =>
       workoutSuggestions(
@@ -203,17 +209,12 @@ function TodayScreenContent() {
   const busy = p.complete.isPending || p.undo.isPending || p.remove.isPending;
   const mode: RowMode =
     shown === 'active' ? 'active' : shown === 'completed' ? 'rest' : 'dormant';
-  // This week, per exercise, for the closing reflection.
-  const weekStats = useMemo<WeekExercise[]>(() => {
-    const names = new Map(
-      (rows ?? []).map((i) => [i.exerciseId, i.exercise.name]),
-    );
-    return (p.stats.data ?? []).map((s) => ({
-      ...s,
-      id: s.exerciseId,
-      name: names.get(s.exerciseId),
-    }));
-  }, [p.stats.data, rows]);
+  // This week's goals - exercise and collection targets - for the Weekly
+  // Journey and the closing reflection.
+  const weekStats = useMemo<WeekExercise[]>(
+    () => weekGoals(p.stats.data ?? [], collectionProgress.data),
+    [p.stats.data, collectionProgress.data],
+  );
   const summary = useMemo(() => eveningSummary(weekStats), [weekStats]);
   // The reflection plays only for the closing we just saved; a day restored
   // from the server shows it already settled.
@@ -409,7 +410,7 @@ function TodayScreenContent() {
 
       <View style={styles.section}>
         <SectionHeader
-          title="Your practice"
+          title="Exercises"
           meta={
             shown === 'active' && total > 0
               ? `${completedCount} of ${total} done`
@@ -545,6 +546,7 @@ function TodayScreenContent() {
                         <FoundationWorkoutRow
                           key={w.workoutId}
                           workout={w}
+                          coverage={foundations.data?.collections ?? []}
                           disabled={actions.adding}
                           onAdd={() => void actions.addToToday(w.exerciseIds)}
                         />
@@ -561,7 +563,16 @@ function TodayScreenContent() {
                             borderBottomColor: q.divider,
                           }}
                         >
-                          <View style={{ flex: 1, gap: space[1] }}>
+                          <Pressable
+                            onPress={() => exercisePreview.open(exercise.id)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${exercise.name}. ${reasons.join(', ')}`}
+                            accessibilityHint="Opens the exercise"
+                            style={({ pressed }) => [
+                              { flex: 1, gap: space[1] },
+                              pressed && { opacity: 0.6 },
+                            ]}
+                          >
                             <Text style={[type('title'), { color: q.text }]}>
                               {exercise.name}
                             </Text>
@@ -570,7 +581,7 @@ function TodayScreenContent() {
                             >
                               {reasons.join(' · ')}
                             </Text>
-                          </View>
+                          </Pressable>
                           <QuietButton
                             label="Add"
                             variant="text"
@@ -599,7 +610,7 @@ function TodayScreenContent() {
                     <DaySlider
                       tone="evening"
                       label="End day"
-                      doneLabel="Rest well"
+                      doneLabel="Day complete"
                       fallbackLabel="End day"
                       progress={nightGesture}
                       onComplete={endDay}
@@ -621,14 +632,7 @@ function TodayScreenContent() {
         ListEmptyComponent={
           p.today.isError ? undefined : (
             <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>
-                Nothing scheduled for today.
-              </Text>
-              {shown === 'completed' && (
-                <Text style={styles.emptyBody}>
-                  Rest is part of the process.
-                </Text>
-              )}
+              <Text style={styles.emptyTitle}>Nothing scheduled.</Text>
             </View>
           )
         }
@@ -741,11 +745,7 @@ function TodayScreenContent() {
           })();
         }}
         presentIds={(rows ?? []).map((item) => item.exerciseId)}
-        suggestions={todaySuggestions(
-          library.data ?? [],
-          p.stats.data ?? [],
-          (rows ?? []).map((item) => item.exerciseId),
-        )}
+        suggestions={suggestions}
         addLabel={(n) => (n === 0 ? 'Add to Today' : `Add ${n} to Today`)}
         saving={p.add.isPending || p.remove.isPending}
         onClose={() => setAdding(false)}

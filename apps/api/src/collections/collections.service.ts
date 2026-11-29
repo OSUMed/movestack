@@ -50,9 +50,22 @@ export class CollectionsService {
     });
   }
 
+  /**
+   * Deletes the collection and its memberships (cascade) and the plan items
+   * that schedule it. Its exercises, their history, their own targets and
+   * their other memberships are untouched - collections reference exercises,
+   * they don't own them.
+   */
   async remove(ownerId: string, id: string) {
-    const { count } = await this.prisma.collection.deleteMany({
-      where: { id, ownerId },
+    const count = await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.collection.deleteMany({
+        where: { id, ownerId },
+      });
+      if (count > 0)
+        await tx.planItem.deleteMany({
+          where: { ownerId, targetType: 'collection', targetId: id },
+        });
+      return count;
     });
     assertFound(count > 0 ? true : null, 'Collection not found');
   }

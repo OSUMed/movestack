@@ -2,6 +2,8 @@
 export interface WeekExercise {
   id?: string;
   name?: string;
+  /** A Foundation collection's weekly target rather than one exercise's. */
+  collection?: boolean;
   targetPerWeek: number;
   /** Completions this week, today included. */
   weekCount: number;

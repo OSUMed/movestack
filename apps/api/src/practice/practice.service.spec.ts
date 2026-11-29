@@ -120,7 +120,7 @@ it('validates dates without rollover and rejects invalid timezones', () => {
 it('sets tracking_started_at on first completion and never resets it, even after undo', async () => {
   const c = (
     await prisma.exercise.create({
-      data: { ownerId: owner, name: 'C', frequency: 'daily' },
+      data: { ownerId: owner, name: 'C', targetPerWeek: 7 },
     })
   ).id;
 
@@ -147,16 +147,29 @@ it('sets tracking_started_at on first completion and never resets it, even after
 
   await prisma.exercise.delete({ where: { id: c } });
 });
-it('derives a frequency from targetPerWeek when none is set explicitly', async () => {
+it('derives cadence from the weekly target; a sleeping exercise has no goal', async () => {
   const d = (
     await prisma.exercise.create({
-      data: { ownerId: owner, name: 'D', targetPerWeek: 7, frequency: null },
+      data: { ownerId: owner, name: 'D', targetPerWeek: 7 },
     })
   ).id;
   const stats = (await service.stats(owner, '2026-11-18', 'UTC')).find(
     (s) => s.exerciseId === d,
   );
-  expect(stats?.frequency).toBe('daily');
+  expect(stats?.dueToday).toBe(true);
+  expect(stats?.sleeping).toBe(false);
+  await prisma.exercise.update({
+    where: { id: d },
+    data: { archivedAt: new Date() },
+  });
+  const asleep = (await service.stats(owner, '2026-11-18', 'UTC')).find(
+    (s) => s.exerciseId === d,
+  );
+  expect(asleep).toMatchObject({
+    sleeping: true,
+    dueToday: false,
+    targetPerWeek: 7,
+  });
   await prisma.exercise.delete({ where: { id: d } });
 });
 it('analytics: nonoverlapping windows, current/previous counts, pace, and collection score', async () => {
@@ -165,7 +178,7 @@ it('analytics: nonoverlapping windows, current/previous counts, pace, and collec
   // [11-05..11-11] - windows must not touch or overlap.
   await prisma.exercise.update({
     where: { id: a },
-    data: { frequency: 'daily' },
+    data: { targetPerWeek: 7 },
   });
   await prisma.practiceLog.createMany({
     data: [
@@ -193,37 +206,80 @@ it('analytics: nonoverlapping windows, current/previous counts, pace, and collec
   });
   expect(exerciseA?.goalFulfillment).toBeCloseTo((3 / 7) * 100);
 });
-it('analytics: collection score averages capped per-exercise fulfillment and excludes as_needed', async () => {
-  const asNeeded = (
+it('collection goals: own weekly target, distinct days, no hidden default, shared progress', async () => {
+  const e = (
     await prisma.exercise.create({
-      data: { ownerId: owner, name: 'E', frequency: 'as_needed' },
+      data: { ownerId: owner, name: 'E', targetPerWeek: 0 },
     })
   ).id;
-  const collection = await prisma.collection.create({
-    data: { ownerId: owner, name: 'Test Collection' },
+  const goal = await prisma.collection.create({
+    data: { ownerId: owner, name: 'With goal', weeklyTarget: 2 },
+  });
+  const noGoal = await prisma.collection.create({
+    data: { ownerId: owner, name: 'No goal' },
   });
   await prisma.collectionExercise.createMany({
     data: [
-      { collectionId: collection.id, exerciseId: a, position: 0 },
-      { collectionId: collection.id, exerciseId: asNeeded, position: 1 },
+      { collectionId: goal.id, exerciseId: a, position: 0 },
+      { collectionId: goal.id, exerciseId: e, position: 1 },
+      { collectionId: noGoal.id, exerciseId: e, position: 0 },
     ],
   });
+  // Two exercises on the same day (Tue 11-17) count once; Wed 11-18 again.
   await prisma.practiceLog.createMany({
-    data: Array.from({ length: 10 }, (_, i) => ({
-      ownerId: owner,
-      exerciseId: a,
-      performedAt: new Date(
-        `2026-11-${String(18 - i).padStart(2, '0')}T12:00:00Z`,
-      ),
-    })),
+    data: [
+      {
+        ownerId: owner,
+        exerciseId: e,
+        performedAt: new Date('2026-11-17T09:00:00Z'),
+      },
+      {
+        ownerId: owner,
+        exerciseId: e,
+        performedAt: new Date('2026-11-17T18:00:00Z'),
+      },
+      {
+        ownerId: owner,
+        exerciseId: e,
+        performedAt: new Date('2026-11-18T09:00:00Z'),
+      },
+    ],
   });
   const result = await service.analytics(owner, 7, '2026-11-18', 'UTC');
-  const card = result.collections.find((c) => c.id === collection.id);
-  // `a` alone determines the score (capped at 100%) - the as_needed exercise
-  // is excluded rather than dragging the average down or counting as 0%.
-  expect(card?.score).toBe(100);
-  await prisma.collection.delete({ where: { id: collection.id } });
-  await prisma.exercise.delete({ where: { id: asNeeded } });
+  const withGoal = result.collections.find((c) => c.id === goal.id)!;
+  const without = result.collections.find((c) => c.id === noGoal.id)!;
+  // Week 7-day expectation for target 2 is 2; distinct days >= 2 -> 100%.
+  expect(withGoal).toMatchObject({ weeklyTarget: 2, expected: 2, score: 100 });
+  expect(withGoal.activeDays).toBeGreaterThanOrEqual(2);
+  // Target 0 is no goal: activity is still reported, score is null.
+  expect(without).toMatchObject({ weeklyTarget: 0, expected: 0, score: null });
+  expect(without.activeDays).toBe(2);
+
+  // The shared weekly progress agrees: Monday-start week, distinct days.
+  const progress = await service.collectionProgress(owner, '2026-11-18', 'UTC');
+  const p = progress.find((c) => c.id === noGoal.id)!;
+  expect(p.weekDays).toEqual(['2026-11-17', '2026-11-18']);
+  expect(p.practicedToday).toBe(true);
+  expect(p.weeklyTarget).toBe(0);
+
+  // Sleeping removes the goal (and hides it from default analytics).
+  await prisma.collection.update({
+    where: { id: goal.id },
+    data: { sleeping: true },
+  });
+  const hidden = await service.analytics(owner, 7, '2026-11-18', 'UTC');
+  expect(hidden.collections.find((c) => c.id === goal.id)).toBeUndefined();
+  const all = await service.analytics(owner, 7, '2026-11-18', 'UTC', true);
+  expect(all.collections.find((c) => c.id === goal.id)).toMatchObject({
+    sleeping: true,
+    score: null,
+  });
+
+  await prisma.collection.deleteMany({
+    where: { id: { in: [goal.id, noGoal.id] } },
+  });
+  await prisma.practiceLog.deleteMany({ where: { exerciseId: e } });
+  await prisma.exercise.delete({ where: { id: e } });
 });
 
 it('logs a past date idempotently without starting a day or changing assignments', async () => {

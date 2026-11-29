@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cadenceToInput } from './frequency';
+import { cadenceToInput } from './weeklyTarget';
 import {
   freshProgress,
   providerFor,
@@ -8,19 +8,11 @@ import {
 } from './quickAdd';
 
 describe('quick add', () => {
-  it('maps cadence choices to frequency and weekly target', () => {
-    expect(cadenceToInput('three_per_week', 0)).toEqual({
-      frequency: 'three_per_week',
-      targetPerWeek: 3,
-    });
-    expect(cadenceToInput('daily', 0)).toEqual({
-      frequency: 'daily',
-      targetPerWeek: 7,
-    });
-    expect(cadenceToInput('custom', 5)).toEqual({
-      frequency: null,
-      targetPerWeek: 5,
-    });
+  it('maps weekly target choices to a weekly target', () => {
+    expect(cadenceToInput('3', 0)).toEqual({ targetPerWeek: 3 });
+    expect(cadenceToInput('7', 0)).toEqual({ targetPerWeek: 7 });
+    expect(cadenceToInput('none', 0)).toEqual({ targetPerWeek: 0 });
+    expect(cadenceToInput('custom', 5)).toEqual({ targetPerWeek: 5 });
   });
 
   it('recognises video providers', () => {

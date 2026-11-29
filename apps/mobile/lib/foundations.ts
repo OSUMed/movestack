@@ -1,4 +1,5 @@
-import type { Collection, Workout } from './types';
+import type { Collection, CollectionProgress, Workout } from './types';
+import type { WeekExercise } from './weekReflection';
 
 /** Response shapes of apps/api/src/foundations (status, install, overview). */
 export interface FoundationsStatus {
@@ -40,6 +41,10 @@ export interface FoundationCoverage {
   covered: boolean;
   lastPracticed: string | null;
   scheduled: boolean;
+  /** Sleeping: its goal is suspended. */
+  sleeping?: boolean;
+  /** Has an active goal (awake, weekly target above 0). */
+  active?: boolean;
 }
 
 export interface FoundationRecommendation {
@@ -68,6 +73,105 @@ export type FoundationResolutions = Record<string, string>;
 export const isFoundation = (entity: Collection | Workout) =>
   entity.metadata?.foundation?.pack === 'foundations';
 
+/** The Library's "Foundations" pill reuses the single collection filter slot
+ * with this value, so nothing else about filtering changes. */
+export const FOUNDATIONS_FILTER = '__foundations__';
+
+/** Ids of the user's Foundation collections. An exercise is a Foundation
+ * exercise when it currently belongs to one - so it follows edits to the
+ * collections, not the pack's original list. */
+export function foundationCollectionIds(collections: Collection[] | undefined) {
+  return new Set((collections ?? []).filter(isFoundation).map((c) => c.id));
+}
+
+export function inFoundations<
+  E extends { collectionExercises?: { collection: { id: string } }[] },
+>(exercises: readonly E[], ids: ReadonlySet<string>): E[] {
+  return exercises.filter((e) =>
+    e.collectionExercises?.some((ce) => ids.has(ce.collection.id)),
+  );
+}
+
+/** Names of the Foundation collections for a recommendation's keys, in the
+ * pack's own order (the overview lists collections that way). */
+export function foundationNames(
+  keys: readonly string[],
+  coverage: readonly FoundationCoverage[],
+) {
+  return coverage.filter((c) => keys.includes(c.key)).map((c) => c.name);
+}
+
+/** The Foundation collections a set of exercises currently belongs to, in
+ * order of first appearance. Derived from real memberships, so edits to the
+ * workout or the collections are always reflected. */
+export function foundationCollectionsOf(
+  exerciseIds: readonly string[],
+  library: readonly {
+    id: string;
+    collectionExercises?: { collection: { id: string; name: string } }[];
+  }[],
+  foundationIds: ReadonlySet<string>,
+) {
+  const byId = new Map(library.map((e) => [e.id, e]));
+  const found = new Map<string, string>();
+  for (const id of exerciseIds)
+    for (const { collection } of byId.get(id)?.collectionExercises ?? [])
+      if (foundationIds.has(collection.id) && !found.has(collection.id))
+        found.set(collection.id, collection.name);
+  return [...found].map(([id, name]) => ({ id, name }));
+}
+
+/** "3 sets · 10 reps" or "45 sec" - what a workout asks of one exercise. */
+export function prescription(entry: {
+  sets: number | null;
+  reps: number | null;
+  durationSeconds: number | null;
+}) {
+  return [
+    entry.sets != null ? `${entry.sets} sets` : '',
+    entry.reps != null ? `${entry.reps} reps` : '',
+    entry.durationSeconds != null ? `${entry.durationSeconds} sec` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
+/**
+ * The week's goals for the existing weekly progress (weeklyGoal, Weekly
+ * Journey, evening summary): every exercise, with its own weekly target
+ * (none while sleeping), plus every active collection with a target, from
+ * the API's shared collection progress - distinct practice days of its
+ * current exercises, so two exercises on one day are one day. Goals are
+ * independent and additive; priority plays no part.
+ */
+export function weekGoals(
+  stats: readonly (Omit<WeekExercise, 'id'> & {
+    exerciseId: string;
+    sleeping?: boolean;
+  })[],
+  progress: readonly CollectionProgress[] | undefined,
+): WeekExercise[] {
+  return [
+    ...stats.map((s) => ({
+      ...s,
+      id: s.exerciseId,
+      targetPerWeek: s.sleeping ? 0 : s.targetPerWeek,
+    })),
+    ...(progress ?? [])
+      .filter((c) => !c.sleeping && c.weeklyTarget > 0)
+      .map((c) => ({
+        id: `collection:${c.id}`,
+        name: c.name,
+        collection: true,
+        targetPerWeek: c.weeklyTarget,
+        weekCount: c.weekDays.length,
+        // One entry however many logs: today is one practice day.
+        todayLogs: c.practicedToday ? [true] : [],
+        weekDays: c.weekDays,
+      })),
+  ];
+}
+
 const daysBetween = (from: string, to: string) =>
   Math.round(
     (Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) /
@@ -83,7 +187,7 @@ export function neglectedFoundations(
   const idle = (c: FoundationCoverage) =>
     c.lastPracticed ? daysBetween(c.lastPracticed, today) : Infinity;
   return collections
-    .filter((c) => !c.covered)
+    .filter((c) => !c.covered && c.active !== false)
     .sort(
       (a, b) =>
         Number(a.scheduled) - Number(b.scheduled) ||
@@ -96,14 +200,14 @@ export function neglectedFoundations(
 export function coverageLine(c: FoundationCoverage, today: string) {
   if (c.covered)
     return c.practiceDays === 1
-      ? 'Practiced this week'
-      : `Practiced ${c.practiceDays} days this week`;
+      ? 'Covered this week'
+      : `Covered ${c.practiceDays} days this week`;
+  if (c.sleeping) return 'Sleeping';
+  if (c.active === false) return 'No weekly goal';
   if (c.scheduled) return 'Planned this week';
-  if (!c.lastPracticed) return 'Not practiced yet';
+  if (!c.lastPracticed) return 'Not yet covered';
   const days = daysBetween(c.lastPracticed, today);
-  return days === 1
-    ? 'Last practiced yesterday'
-    : `Last practiced ${days} days ago`;
+  return days === 1 ? 'Last active yesterday' : `Last active ${days} days ago`;
 }
 
 /** Recommendations Today can still act on: at least one exercise isn't on

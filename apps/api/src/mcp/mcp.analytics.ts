@@ -93,7 +93,7 @@ export class McpAnalytics {
       'get_practice_analytics',
       {
         description:
-          'Read MoveStack’s exercise and collection analytics for a 7-, 14-, or 28-day window and the previous comparable window. Includes frequency and last practiced dates. For daily series, use get_practice_history.',
+          'Read MoveStack’s exercise and collection analytics for a 7-, 14-, or 28-day window and the previous comparable window. Includes weekly targets, goal achievement and last practiced dates. For daily series, use get_practice_history.',
         inputSchema: z.strictObject({
           days: z
             .union([z.literal(7), z.literal(14), z.literal(28)])

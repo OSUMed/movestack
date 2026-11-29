@@ -10,11 +10,16 @@ import { CollectionPicker } from './CollectionPicker';
 import { useCollections } from '@/hooks/useCollections';
 import { useQuickAddExercise } from '@/hooks/useQuickAddExercise';
 import type { Exercise, ExerciseMetadata } from '@/lib/types';
+import {
+  CADENCE_OPTIONS,
+  cadenceToInput,
+  type Cadence,
+} from '@/lib/weeklyTarget';
 
 const initial = {
   name: '',
   cue: '',
-  cadence: 'as_needed',
+  cadence: 'none' as Cadence,
   target: 0,
   description: '',
   difficulty: '',
@@ -22,14 +27,6 @@ const initial = {
   muscles: '',
   video: '',
   priority: 3,
-};
-const targets: Record<string, number> = {
-  as_needed: 0,
-  weekly: 1,
-  two_per_week: 2,
-  three_per_week: 3,
-  every_other_day: 4,
-  daily: 7,
 };
 const csv = (value: string) =>
   value
@@ -78,11 +75,7 @@ export function QuickAddExercise({
           notes: fields.cue.trim() || null,
           description: fields.description.trim() || null,
           priority: fields.priority,
-          frequency: fields.cadence === 'custom' ? null : fields.cadence,
-          targetPerWeek:
-            fields.cadence === 'custom'
-              ? fields.target
-              : targets[fields.cadence],
+          ...cadenceToInput(fields.cadence, fields.target),
           metadata: {
             difficulty: fields.difficulty || undefined,
             equipment: csv(fields.equipment),
@@ -161,23 +154,21 @@ export function QuickAddExercise({
               />
             </Label>
             <Label className="grid gap-2" htmlFor="quick-frequency">
-              Times per week
+              Weekly target
               <select
                 id="quick-frequency"
                 className="h-9 rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 value={fields.cadence}
                 onChange={(e) => {
-                  change('cadence', e.target.value);
+                  change('cadence', e.target.value as Cadence);
                   if (e.target.value === 'custom') setDetails(true);
                 }}
               >
-                <option value="as_needed">As needed</option>
-                <option value="weekly">1 time</option>
-                <option value="two_per_week">2 times</option>
-                <option value="three_per_week">3 times</option>
-                <option value="every_other_day">Every other day (3–4)</option>
-                <option value="daily">Daily (7)</option>
-                <option value="custom">Custom weekly target</option>
+                {CADENCE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
               </select>
             </Label>
           </div>
@@ -332,7 +323,7 @@ export function QuickAddExercise({
               </Label>
               {fields.cadence === 'custom' && (
                 <Label className="grid gap-2">
-                  Custom target per week
+                  Custom weekly target
                   <Input
                     type="number"
                     min={0}
@@ -340,9 +331,6 @@ export function QuickAddExercise({
                     value={fields.target}
                     onChange={(e) => change('target', Number(e.target.value))}
                   />
-                  <span className="text-xs font-normal text-muted-foreground">
-                    Due dates use the nearest supported cadence.
-                  </span>
                 </Label>
               )}
             </div>

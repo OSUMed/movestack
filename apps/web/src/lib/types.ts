@@ -34,10 +34,10 @@ export interface ExerciseMedia {
 }
 
 export interface Exercise {
+  /** Importance for suggestions only; 0 = never suggested. */
   priority: number;
+  /** Weekly Target, 0-7: counts toward weekly goals; cadence derives from it. */
   targetPerWeek: number;
-  /** Null when not explicitly set - see PracticeStats.frequency for the display/calc fallback. */
-  frequency: string | null;
   collectionExercises?: { collection: { id: string; name: string } }[];
   id: string;
   ownerId: string;
@@ -59,8 +59,21 @@ export interface FoundationTag {
   pack: 'foundations';
   key: string;
   version: string;
-  priority?: number;
-  weeklyTarget?: number;
+}
+
+/** One collection's goal settings and this week's distinct practice days
+ * (GET /practice/collection-progress) - the shared collection progress. */
+export interface CollectionProgress {
+  id: string;
+  name: string;
+  weeklyTarget: number;
+  priority: number;
+  sleeping: boolean;
+  foundationKey: string | null;
+  exerciseIds: string[];
+  weekDays: string[];
+  practicedToday: boolean;
+  lastPracticed: string | null;
 }
 
 export interface Collection {
@@ -69,6 +82,13 @@ export interface Collection {
   name: string;
   description: string | null;
   visibility: Visibility;
+  /** Weekly Target, 0-7: distinct practice days a week from its exercises
+   * that count toward weekly goals. 0 = no goal. Optional for older data. */
+  weeklyTarget?: number;
+  /** Importance for suggestions only; 0 = never suggested. */
+  priority?: number;
+  /** Sleeping suspends its own goal and suggestions, never its exercises. */
+  sleeping?: boolean;
   createdAt: string;
   updatedAt: string;
   /** Flexible attributes; `foundation` marks a Foundations starter-pack
@@ -134,7 +154,6 @@ export interface PlanItem {
 export interface ExerciseInput {
   priority?: number;
   targetPerWeek?: number;
-  frequency?: string | null;
   name: string;
   description?: string | null;
   notes?: string | null;

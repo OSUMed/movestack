@@ -1,5 +1,10 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  type GestureResponderEvent,
+} from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import {
@@ -28,7 +33,8 @@ export function QuietButton({
   icon,
 }: {
   label: string;
-  onPress: () => void;
+  /** The press event is passed on, so a button can anchor a menu. */
+  onPress: (e: GestureResponderEvent) => void;
   variant?: Variant;
   danger?: boolean;
   disabled?: boolean;

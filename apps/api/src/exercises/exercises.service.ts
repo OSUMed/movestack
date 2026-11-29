@@ -33,12 +33,13 @@ export class ExercisesService {
         name: query.search
           ? { contains: query.search, mode: 'insensitive' }
           : undefined,
-        OR:
-          query.status === 'sleeping'
-            ? [{ archivedAt: { not: null } }, { collectionSleeping: true }]
-            : undefined,
-        collectionSleeping: query.status === 'active' ? false : undefined,
-        archivedAt: query.status === 'active' ? null : undefined,
+        // Sleep is the exercise's own state; collections never cascade it.
+        archivedAt:
+          query.status === 'active'
+            ? null
+            : query.status === 'sleeping'
+              ? { not: null }
+              : undefined,
       },
       include: {
         media: true,
@@ -48,11 +49,7 @@ export class ExercisesService {
       },
       orderBy: { createdAt: 'desc' },
     });
-    return rows.map((e) => ({
-      ...e,
-      independentlySleeping: e.archivedAt != null,
-      archivedAt: e.archivedAt ?? (e.collectionSleeping ? e.updatedAt : null),
-    }));
+    return rows;
   }
 
   async get(ownerId: string, id: string) {
@@ -65,13 +62,7 @@ export class ExercisesService {
         },
       },
     });
-    const found = assertFound(exercise, 'Exercise not found');
-    return {
-      ...found,
-      independentlySleeping: found.archivedAt != null,
-      archivedAt:
-        found.archivedAt ?? (found.collectionSleeping ? found.updatedAt : null),
-    };
+    return assertFound(exercise, 'Exercise not found');
   }
 
   create(
@@ -301,7 +292,7 @@ export class ExercisesService {
       for (const u of updates) {
         const data: Prisma.ExerciseUpdateInput = {};
         if (u.priority !== undefined) data.priority = u.priority;
-        if (u.frequency !== undefined) data.frequency = u.frequency;
+        if (u.targetPerWeek !== undefined) data.targetPerWeek = u.targetPerWeek;
         if (u.archived !== undefined) {
           data.archivedAt = u.archived ? new Date() : null;
         }

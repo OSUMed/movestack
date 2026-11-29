@@ -31,7 +31,13 @@ function CollectionDetailContent() {
   async function handleDelete() {
     if (
       !collection ||
-      !confirm(`Delete "${collection.name}"? Exercises stay in your library.`)
+      !confirm(
+        `Delete ${collection.name}?\n\n${
+          (collection.weeklyTarget ?? 0) > 0
+            ? 'This collection and its weekly goal will be removed.'
+            : 'This collection will be removed.'
+        } Its exercises and practice history will be kept.`,
+      )
     ) {
       return;
     }

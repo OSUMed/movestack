@@ -9,6 +9,7 @@ import {
   statsLookup,
   suggestionsFor,
   UNCATEGORIZED,
+  type GoalCollection,
   type LibraryStats,
 } from './exerciseLibrary';
 
@@ -33,7 +34,7 @@ const st = (
   over: Partial<LibraryStats> = {},
 ): LibraryStats => ({
   exerciseId,
-  frequency: 'three_per_week',
+  targetPerWeek: 3,
   expected14: 6,
   days14: 3,
   status14: 'on_track',
@@ -47,9 +48,9 @@ const st = (
 });
 
 describe('secondaryLine and adherence', () => {
-  it('summarises frequency, 14-day count and status', () => {
+  it('summarises the weekly target, 14-day count and status', () => {
     expect(secondaryLine(st('a', { status14: 'needs_attention' }))).toBe(
-      '3x/week · 3/6 in 14 days · Needs attention',
+      '3× a week · 3/6 in 14 days · Needs attention',
     );
     expect(secondaryLine(undefined)).toBe('');
     expect(adherence14(st('a'))).toBe(50);
@@ -146,32 +147,127 @@ describe('filtering and grouping', () => {
   });
 });
 
-describe('suggestions', () => {
-  it('suggests due and behind exercises with reasons, by priority, excluding some', () => {
-    const list = [
-      ex('a', 'A', 1),
-      ex('b', 'B', 5),
-      ex('c', 'C', 3),
-      ex('d', 'D', 4),
-    ];
-    const stat = statsLookup([
-      st('a', { dueToday: true }),
-      st('b', { status14: 'needs_attention', days14: 2, expected14: 6 }),
-      st('c'),
-      st('d', { dueToday: true }),
+describe('suggestions (goal-driven)', () => {
+  const today = '2026-11-25'; // Wednesday: 5 days left in the week
+  const coll = (
+    id: string,
+    name: string,
+    over: Partial<GoalCollection> = {},
+  ): GoalCollection => ({
+    id,
+    name,
+    weeklyTarget: 1,
+    priority: 3,
+    sleeping: false,
+    weekDays: [],
+    ...over,
+  });
+  const run = (
+    list: ReturnType<typeof ex>[],
+    stats: LibraryStats[],
+    collections: GoalCollection[] = [],
+    exclude: string[] = [],
+  ) =>
+    suggestionsFor(list, statsLookup(stats), {
+      collections,
+      today,
+      exclude,
+    }).map((s) => [s.exercise.id, s.reasons] as const);
+
+  it('suggests outstanding individual targets with progress', () => {
+    expect(run([ex('a', 'A', 3, [], 2)], [st('a', { weekCount: 1 })])).toEqual([
+      ['a', ['1/2 this week']],
     ]);
-    const result = suggestionsFor(list, stat, { exclude: ['d'] });
-    expect(result.map((s) => s.exercise.id)).toEqual(['b', 'a']);
-    expect(result[0].reasons).toEqual(['2/6 in the last 14 days']);
-    expect(result[1].reasons).toEqual(['Due today']);
   });
 
-  it('never suggests priority 0, even when due or behind', () => {
-    const list = [ex('a', 'A', 0), ex('b', 'B', 1)];
-    const stat = statsLookup([
-      st('a', { dueToday: true }),
-      st('b', { dueToday: true }),
-    ]);
-    expect(suggestionsFor(list, stat).map((s) => s.exercise.id)).toEqual(['b']);
+  it('keeps a target-0 exercise eligible through an outstanding collection goal', () => {
+    expect(
+      run(
+        [ex('a', 'A', 3, [['hip', 'Hip Rotation']], 0)],
+        [st('a')],
+        [coll('hip', 'Hip Rotation')],
+      ),
+    ).toEqual([['a', ['Hip Rotation goal']]]);
+  });
+
+  it('favors breadth: the next pick covers a goal the earlier ones did not', () => {
+    const list = [
+      ex('a1', 'A1', 5, [['a', 'A']], 0),
+      ex('a2', 'A2', 4, [['a', 'A']], 0),
+      ex('b1', 'B1', 1, [['b', 'B']], 0),
+    ];
+    const stats = list.map((e) => st(e.id));
+    expect(
+      run(list, stats, [coll('a', 'A'), coll('b', 'B')]).map(([id]) => id),
+    ).toEqual(['a1', 'b1']);
+  });
+
+  it('ranks an exercise that advances several goals first, without summing priorities', () => {
+    const list = [
+      ex('solo', 'Solo', 5, [['a', 'A']], 0),
+      ex(
+        'both',
+        'Both',
+        1,
+        [
+          ['a', 'A'],
+          ['b', 'B'],
+        ],
+        0,
+      ),
+    ];
+    const stats = list.map((e) => st(e.id));
+    expect(run(list, stats, [coll('a', 'A'), coll('b', 'B')])[0][0]).toBe(
+      'both',
+    );
+  });
+
+  it('excludes priority 0 and sleeping entities; a member stays eligible elsewhere', () => {
+    const list = [
+      ex('p0', 'P0', 0, [['a', 'A']], 0),
+      ex(
+        'shared',
+        'Shared',
+        3,
+        [
+          ['sleepy', 'Sleepy'],
+          ['b', 'B'],
+        ],
+        0,
+      ),
+      ex('asleep', 'Asleep', 3, [['b', 'B']], 2),
+    ];
+    const stats = [st('p0'), st('shared'), st('asleep', { sleeping: true })];
+    const collections = [
+      coll('a', 'A'),
+      coll('sleepy', 'Sleepy', { sleeping: true }),
+      coll('zero', 'Zero', { priority: 0 }),
+      coll('b', 'B'),
+    ];
+    expect(run(list, stats, collections)).toEqual([['shared', ['B goal']]]);
+  });
+
+  it('never suggests what is already on Today', () => {
+    const list = [ex('a', 'A', 3, [], 2)];
+    expect(run(list, [st('a')], [], ['a'])).toEqual([]);
+  });
+
+  it('once every goal is met, offers a few discretionary picks by priority and recency', () => {
+    const list = ['a', 'b', 'c', 'd', 'e'].map((id, i) =>
+      ex(id, id.toUpperCase(), i === 0 ? 1 : 3, [], 0),
+    );
+    const stats = [
+      st('a'),
+      st('b', { lastCompletedDate: '2026-11-24' }),
+      st('c', { lastCompletedDate: '2026-11-10' }),
+      st('d'),
+      st('e', { lastCompletedDate: '2026-11-20' }),
+    ];
+    const met = [coll('x', 'X', { weekDays: ['2026-11-24'] })];
+    const result = run(list, stats, met);
+    expect(result).toHaveLength(4);
+    // Priority 3 first; among them never-practised, then longest ago.
+    expect(result.map(([id]) => id)).toEqual(['d', 'c', 'e', 'b']);
+    expect(result[1][1]).toEqual(['Last practiced 15 days ago']);
   });
 });

@@ -173,7 +173,7 @@ describe('ExercisesService.bulkUpdate (Edit Exercises bulk save)', () => {
     await prisma.collection.deleteMany({ where: { ownerId: aliceId } });
   });
 
-  it('updates priority/frequency and replaces collection membership atomically', async () => {
+  it('updates priority/weekly target and replaces collection membership atomically', async () => {
     await prisma.collectionExercise.create({
       data: { collectionId: existingCollectionId, exerciseId: a, position: 0 },
     });
@@ -181,13 +181,13 @@ describe('ExercisesService.bulkUpdate (Edit Exercises bulk save)', () => {
       newCollections: [],
       updates: [
         { id: a, priority: 2, collectionIds: [] }, // removes the one membership
-        { id: b, frequency: 'daily' },
+        { id: b, targetPerWeek: 7 },
       ],
     });
     const exA = await prisma.exercise.findUnique({ where: { id: a } });
     const exB = await prisma.exercise.findUnique({ where: { id: b } });
     expect(exA?.priority).toBe(2);
-    expect(exB?.frequency).toBe('daily');
+    expect(exB?.targetPerWeek).toBe(7);
     expect(
       await prisma.collectionExercise.count({ where: { exerciseId: a } }),
     ).toBe(0);

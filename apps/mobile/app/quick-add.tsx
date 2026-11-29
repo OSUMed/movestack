@@ -49,7 +49,7 @@ export default function QuickAddScreen() {
   const createCollection = useCreateCollection();
 
   const [name, setName] = useState('');
-  const [cadence, setCadence] = useState<Cadence>('as_needed');
+  const [cadence, setCadence] = useState<Cadence>('none');
   const [customTarget, setCustomTarget] = useState(3);
   const [collectionIds, setCollectionIds] = useState<string[]>([]);
   const [picking, setPicking] = useState(false);
@@ -69,7 +69,8 @@ export default function QuickAddScreen() {
   }));
   const nameOf = (id: string) => options.find((o) => o.id === id)?.name ?? '';
   const cadenceLabel =
-    CADENCE_OPTIONS.find((o) => o.value === cadence)?.label ?? 'As needed';
+    CADENCE_OPTIONS.find((o) => o.value === cadence)?.label ??
+    'No weekly target';
   const videoOk = isVideoUrl(video);
   const canSave = name.trim().length > 0 && videoOk && !save.isPending;
 

@@ -1,12 +1,9 @@
 'use client';
+import { weeklyTargetLabel } from '@/lib/weeklyTarget';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  FREQUENCY_LABELS,
-  usePractice,
-  type PracticeStatus,
-} from '@/hooks/usePractice';
+import { usePractice, type PracticeStatus } from '@/hooks/usePractice';
 import type { Exercise } from '@/lib/types';
 
 /** Seafoam/peach/neutral, per the brief - restrained, no extra icons. */
@@ -39,9 +36,9 @@ export function PracticeControls({ exercise }: { exercise: Exercise }) {
         <span className="text-muted-foreground">
           Priority {exercise.priority}
         </span>
-        {stats && (
+        {stats && stats.targetPerWeek > 0 && (
           <Badge variant="outline" className="font-normal">
-            {FREQUENCY_LABELS[stats.frequency]}
+            {weeklyTargetLabel(stats.targetPerWeek)}
           </Badge>
         )}
         {stats?.dueToday && (

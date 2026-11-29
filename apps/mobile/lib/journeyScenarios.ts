@@ -17,42 +17,42 @@ export interface JourneyScenario {
 export const JOURNEY_SCENARIOS: readonly JourneyScenario[] = [
   {
     id: 'start',
-    label: 'Fresh week',
+    label: 'Week started',
     targets: [3, 3, 2, 2],
     earlier: [0, 0, 0, 0],
     done: [],
   },
   {
     id: 'early',
-    label: 'Early',
+    label: 'In progress',
     targets: [3, 3, 2, 2],
     earlier: [1, 0, 0, 0],
     done: [0],
   },
   {
     id: 'mid',
-    label: 'Midway',
+    label: 'Halfway',
     targets: [3, 3, 2, 2],
     earlier: [2, 1, 0, 0],
     done: [1],
   },
   {
     id: 'momentum',
-    label: 'Momentum',
+    label: 'In progress',
     targets: [3, 3, 2, 2],
     earlier: [3, 2, 1, 0],
     done: [2],
   },
   {
     id: 'final',
-    label: 'Final stretch',
+    label: 'Nearly complete',
     targets: [3, 3, 2, 2],
     earlier: [3, 3, 1, 0],
     done: [2],
   },
   {
     id: 'almost',
-    label: 'Almost there',
+    label: 'Nearly complete',
     targets: [5, 5, 5, 5],
     earlier: [5, 5, 4, 4],
     done: [2],
@@ -66,7 +66,7 @@ export const JOURNEY_SCENARIOS: readonly JourneyScenario[] = [
   },
   {
     id: 'quiet',
-    label: 'No new practice',
+    label: 'No recent activity',
     targets: [3, 3, 2, 2],
     earlier: [2, 1, 0, 0],
     done: [],
@@ -116,7 +116,7 @@ export function weekForProgress(done: number): JourneyScenario {
   const next = SAMPLE_TARGETS.findIndex((target, i) => earlier[i] < target);
   return {
     id: `custom:${n}`,
-    label: `${n} done`,
+    label: `${n} completed`,
     targets: SAMPLE_TARGETS,
     earlier,
     done: n === 0 || next < 0 ? [] : [next],

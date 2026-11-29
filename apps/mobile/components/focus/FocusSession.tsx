@@ -148,13 +148,9 @@ export function FocusSession() {
         ]}
       >
         <Text style={styles.title}>
-          {allDone ? 'Basket cleared.' : 'Session paused.'}
+          {allDone ? 'Session complete.' : 'Session paused.'}
         </Text>
-        <Text style={styles.muted}>
-          {allDone
-            ? 'Another step forward.'
-            : 'Pick up where you left off whenever you like.'}
-        </Text>
+        {!allDone && <Text style={styles.muted}>Resume when ready.</Text>}
         <View style={styles.stats}>
           <View>
             <Text style={styles.statValue}>{completed}</Text>
