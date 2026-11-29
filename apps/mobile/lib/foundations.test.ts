@@ -6,6 +6,7 @@ import {
   weekGoals,
   foundationCollectionsOf,
   foundationNames,
+  foundationRefs,
   prescription,
   foundationCollectionIds,
   inFoundations,
@@ -187,6 +188,17 @@ it("names a workout's Foundation collections from its current exercises", () => 
     { id: 'f1', name: 'Foot' },
   ]);
   expect(foundationCollectionsOf(['x'], lib, f)).toEqual([]);
+});
+
+it('maps recommendation keys to collection ids and names in pack order', () => {
+  const coverage = [
+    cov('foot', { name: 'Foot & Ankle', collectionId: 'c-foot' }),
+    cov('hip', { name: 'Hip', collectionId: 'c-hip' }),
+  ];
+  expect(foundationRefs(['hip', 'foot'], coverage)).toEqual([
+    { id: 'c-foot', name: 'Foot & Ankle' },
+    { id: 'c-hip', name: 'Hip' },
+  ]);
 });
 
 it('maps recommendation keys to names in pack order', () => {

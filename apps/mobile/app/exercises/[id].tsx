@@ -295,6 +295,7 @@ export default function ExerciseDetailScreen() {
               label: c.name,
               emphasized: foundationIds.has(c.id),
             }))}
+            onPressPill={(id) => router.push(`/collections/${id}`)}
           />
         </View>
       )}

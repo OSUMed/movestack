@@ -94,11 +94,20 @@ export function inFoundations<
 
 /** Names of the Foundation collections for a recommendation's keys, in the
  * pack's own order (the overview lists collections that way). */
+export function foundationRefs(
+  keys: readonly string[],
+  coverage: readonly FoundationCoverage[],
+) {
+  return coverage
+    .filter((c) => keys.includes(c.key))
+    .map((c) => ({ id: c.collectionId, name: c.name }));
+}
+
 export function foundationNames(
   keys: readonly string[],
   coverage: readonly FoundationCoverage[],
 ) {
-  return coverage.filter((c) => keys.includes(c.key)).map((c) => c.name);
+  return foundationRefs(keys, coverage).map((c) => c.name);
 }
 
 /** The Foundation collections a set of exercises currently belongs to, in
