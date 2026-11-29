@@ -319,7 +319,8 @@ function DayColumn({
           contentContainerStyle={styles.cardContent}
           directionalLockEnabled
           nestedScrollEnabled
-          scrollEnabled={!dragging}
+          scrollEnabled={!dragging && items.length > 0}
+          alwaysBounceVertical={false}
           keyboardShouldPersistTaps="handled"
           onScroll={onScroll}
           scrollEventThrottle={16}
