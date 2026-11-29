@@ -191,6 +191,69 @@ describe('Authentication (e2e)', () => {
       .expect(400);
   });
 
+  it('validates and authorizes the bulk Plan routes', async () => {
+    const api = request(app.getHttpServer());
+    const alice = { Authorization: 'Bearer ' + signTestToken(aliceId) };
+    const bob = { Authorization: 'Bearer ' + signTestToken(bobId) };
+    const from = '2030-01-01';
+    const to = '2030-01-02';
+    const exercise = await prisma.exercise.create({
+      data: { ownerId: aliceId, name: 'Bulk Plan fixture' },
+    });
+    await api
+      .post('/plan')
+      .set(alice)
+      .send({ date: from, targetType: 'exercise', targetId: exercise.id })
+      .expect(201);
+
+    await api
+      .post('/plan/clear')
+      .send({ scope: 'day', date: from })
+      .expect(401);
+    await api.post('/plan/copy-day').send({ from, to }).expect(401);
+    await api
+      .post('/plan/copy-day')
+      .set(alice)
+      .send({ from, to: from })
+      .expect(400);
+    await api
+      .post('/plan/clear')
+      .set(alice)
+      .send({ scope: 'future', timezone: 'invalid-timezone' })
+      .expect(400);
+    await api
+      .post('/plan/clear')
+      .set(alice)
+      .send({ scope: 'future', timezone: 'UTC', date: from })
+      .expect(400);
+
+    await api
+      .post('/plan/copy-day')
+      .set(bob)
+      .send({ from, to })
+      .expect(200, { count: 0 });
+    await api
+      .post('/plan/clear')
+      .set(bob)
+      .send({ scope: 'day', date: from })
+      .expect(200, { count: 0, date: from });
+    await api
+      .post('/plan/copy-day')
+      .set(alice)
+      .send({ from, to })
+      .expect(200, { count: 1 });
+    await api
+      .post('/plan/clear')
+      .set(alice)
+      .send({ scope: 'day', date: from })
+      .expect(200, { count: 1, date: from });
+    expect(
+      await prisma.planItem.count({
+        where: { ownerId: aliceId, targetId: exercise.id, date: new Date(to) },
+      }),
+    ).toBe(1);
+  });
+
   it('accepts a valid token and scopes data to that user (two-user isolation)', async () => {
     const aliceToken = signTestToken(aliceId);
     const bobToken = signTestToken(bobId);

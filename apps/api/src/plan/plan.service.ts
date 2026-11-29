@@ -4,8 +4,12 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { ExercisesService } from '../exercises/exercises.service.js';
 import { CollectionsService } from '../collections/collections.service.js';
 import { WorkoutsService } from '../workouts/workouts.service.js';
+import { wallClock } from '../day/day.util.js';
+import { addDays } from '../practice/scheduling.util.js';
 import { assertFound } from '../common/assert-found.js';
 import type {
+  ClearPlanDto,
+  CopyPlanDayDto,
   CreatePlanItemDto,
   MovePlanItemDto,
   PlanTargetType,
@@ -51,7 +55,10 @@ export class PlanService {
    * not N+1), attaching the live exercise/collection/workout object - or
    * `missing: true` if it's been deleted since. Collections/workouts carry
    * their *current* constituent exercises, never a snapshot. */
-  private async hydrate(items: { targetType: string; targetId: string }[]) {
+  private async hydrate(
+    items: { targetType: string; targetId: string }[],
+    db: Prisma.TransactionClient = this.prisma,
+  ) {
     const idsByType = {
       exercise: [] as string[],
       collection: [] as string[],
@@ -63,13 +70,13 @@ export class PlanService {
 
     const [exerciseRows, collectionRows, workoutRows] = await Promise.all([
       idsByType.exercise.length
-        ? this.prisma.exercise.findMany({
+        ? db.exercise.findMany({
             where: { id: { in: idsByType.exercise } },
             include: { media: true },
           })
         : [],
       idsByType.collection.length
-        ? this.prisma.collection.findMany({
+        ? db.collection.findMany({
             where: { id: { in: idsByType.collection } },
             include: {
               exercises: {
@@ -80,7 +87,7 @@ export class PlanService {
           })
         : [],
       idsByType.workout.length
-        ? this.prisma.workout.findMany({
+        ? db.workout.findMany({
             where: { id: { in: idsByType.workout } },
             include: {
               exercises: {
@@ -197,6 +204,61 @@ export class PlanService {
           data: { position },
         });
       }
+    });
+  }
+
+  clear(ownerId: string, dto: ClearPlanDto) {
+    return this.locked(ownerId, async (tx) => {
+      // Plan uses calendar dates. The behavioral Today session and its
+      // practice logs live in separate tables.
+      const date =
+        dto.scope === 'day'
+          ? dto.date
+          : addDays(wallClock(new Date(Date.now()), dto.timezone).date, 1);
+      const { count } = await tx.planItem.deleteMany({
+        where: {
+          ownerId,
+          date: dto.scope === 'day' ? new Date(date) : { gte: new Date(date) },
+        },
+      });
+      return { count, date };
+    });
+  }
+
+  copyDay(ownerId: string, { from, to }: CopyPlanDayDto) {
+    return this.locked(ownerId, async (tx) => {
+      const source = await tx.planItem.findMany({
+        where: { ownerId, date: new Date(from) },
+        orderBy: [{ position: 'asc' }, { id: 'asc' }],
+      });
+      if (!source.length) return { count: 0 };
+      const date = new Date(to);
+      const destination = await tx.planItem.findMany({
+        where: { ownerId, date },
+        select: { targetType: true, targetId: true, position: true },
+      });
+      const occupied = new Set(
+        destination.map((row) => row.targetType + ':' + row.targetId),
+      );
+      const available = source.filter(
+        (row) => !occupied.has(row.targetType + ':' + row.targetId),
+      );
+      if (!available.length) return { count: 0 };
+
+      const resolve = await this.hydrate(available, tx);
+      const eligible = available.filter((row) => !resolve(row).missing);
+      if (!eligible.length) return { count: 0 };
+      const start =
+        destination.reduce((last, row) => Math.max(last, row.position), -1) + 1;
+      return tx.planItem.createMany({
+        data: eligible.map(({ targetType, targetId }, index) => ({
+          ownerId,
+          date,
+          targetType,
+          targetId,
+          position: start + index,
+        })),
+      });
     });
   }
 

@@ -15,6 +15,7 @@ const OWN_HEADER = new Set([
   'edit-exercises',
   'collections',
   'focus',
+  'plan',
   'analytics',
 ]);
 
