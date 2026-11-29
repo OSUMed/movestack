@@ -1,5 +1,4 @@
-import type { Frequency } from './frequency';
-import { FREQUENCY_LABELS } from './frequency';
+import { weeklyTargetLabel } from './weeklyTarget';
 
 /**
  * The exercise library's browsing rules - filtering, sorting, grouping by
@@ -14,7 +13,7 @@ type PracticeStatus =
 /** The subset of the practice stats endpoint the library reads. */
 export interface LibraryStats {
   exerciseId: string;
-  frequency: Frequency;
+  targetPerWeek: number;
   expected14: number | null;
   days14: number;
   expected28: number | null;
@@ -73,14 +72,13 @@ export function statsLookup<S extends LibraryStats>(
   return (id) => byId.get(id);
 }
 
-/** "Daily · 9/14 in 14 days · On track" - or just the frequency if nothing's
- * tracked yet. */
+/** "2× a week · 3/4 in 14 days · On track" - or just the weekly target if
+ * nothing's tracked yet. */
 export function secondaryLine(stats: LibraryStats | undefined): string {
   if (!stats) return '';
   const parts: string[] = [];
-  if (stats.frequency && FREQUENCY_LABELS[stats.frequency]) {
-    parts.push(FREQUENCY_LABELS[stats.frequency]);
-  }
+  if (stats.targetPerWeek > 0)
+    parts.push(weeklyTargetLabel(stats.targetPerWeek));
   if (stats.expected14 != null && stats.days14 != null) {
     parts.push(`${stats.days14}/${stats.expected14} in 14 days`);
   }

@@ -1,3 +1,4 @@
+import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useMemo, useState } from 'react';
 import {
@@ -16,10 +17,9 @@ import { Stepper } from '@/components/quiet/Stepper';
 import { useCollections } from '@/hooks/useCollections';
 import { useBulkUpdateExercises, useExercises } from '@/hooks/useExercises';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
-import { confirmDestructive, pickOne } from '@/lib/actions';
+import { confirmDestructive } from '@/lib/actions';
 import { haptics } from '@/lib/haptics';
 import {
-  FREQUENCY_LABELS,
   buildBulkUpdate,
   collectionsIn,
   isSleeping,
@@ -47,22 +47,16 @@ const TABS: { value: StatusTab; label: string }[] = [
   { value: 'sleeping', label: 'Sleeping' },
   { value: 'all', label: 'All' },
 ];
-const FREQUENCIES = [
-  { value: '', label: 'Auto' },
-  ...Object.entries(FREQUENCY_LABELS).map(([value, label]) => ({
-    value,
-    label,
-  })),
-];
 
 /**
  * The Edit segment: configure many exercises quickly. Each row carries its
- * own controls - priority, frequency, collections, Sleep or Wake - and every
+ * own controls - priority, weekly target, collections, Sleep or Wake - and every
  * change waits in a local draft until "Save N changes" sends one atomic
  * bulk update. The draft rules are the web Edit page's, shared from
  * apps/web/src/lib/bulkEdit.
  */
 export function BulkEditView() {
+  const router = useRouter();
   const styles = useQuietStyles(makeStyles);
   const { q, gutter } = useQuiet();
   const {
@@ -225,13 +219,17 @@ export function BulkEditView() {
           const d = draft[item.id];
           const sleeping = isSleeping(item, draft);
           const priority = d?.priority ?? item.priority;
-          const frequency =
-            d?.frequency !== undefined ? d.frequency : item.frequency;
+          const target = d?.targetPerWeek ?? item.targetPerWeek;
           const ids = currentCollections(item);
           return (
             <View style={styles.row}>
               <View style={styles.rowTop}>
-                <View style={styles.flex}>
+                <Pressable
+                  style={styles.flex}
+                  onPress={() => router.push(`/exercises/${item.id}`)}
+                  accessibilityRole="button"
+                  accessibilityHint="Opens the exercise"
+                >
                   <Text style={styles.name} numberOfLines={2}>
                     {item.name}
                   </Text>
@@ -242,7 +240,7 @@ export function BulkEditView() {
                         .join(' · ')}
                     </Text>
                   )}
-                </View>
+                </Pressable>
                 <QuietButton
                   label={sleeping ? 'Wake' : 'Sleep'}
                   variant="text"
@@ -255,42 +253,21 @@ export function BulkEditView() {
                   <Stepper
                     label={`Priority for ${item.name}`}
                     value={priority}
-                    min={1}
+                    min={0}
                     max={5}
                     onChange={(v) => edit(item.id, { priority: v })}
                   />
                 </View>
-                <Pressable
-                  onPress={(e) =>
-                    pickOne(
-                      e.currentTarget,
-                      'Frequency',
-                      FREQUENCIES,
-                      frequency ?? '',
-                      (v) => edit(item.id, { frequency: v }),
-                    )
-                  }
-                  accessibilityRole="button"
-                  accessibilityLabel={`Frequency for ${item.name}`}
-                  style={styles.value}
-                >
-                  <Text style={styles.valueText} numberOfLines={1}>
-                    {frequency
-                      ? (FREQUENCY_LABELS[
-                          frequency as keyof typeof FREQUENCY_LABELS
-                        ] ?? frequency)
-                      : 'Auto'}
-                  </Text>
-                  <SymbolView
-                    name={{
-                      ios: 'chevron.up.chevron.down',
-                      android: 'unfold_more',
-                      web: 'unfold_more',
-                    }}
-                    size={12}
-                    tintColor={q.secondary}
+                <View>
+                  <Text style={styles.meta}>Weekly target</Text>
+                  <Stepper
+                    label={`Weekly target for ${item.name}`}
+                    value={target}
+                    min={0}
+                    max={7}
+                    onChange={(v) => edit(item.id, { targetPerWeek: v })}
                   />
-                </Pressable>
+                </View>
               </View>
               <Pressable
                 onPress={() => setPicking(item)}

@@ -49,9 +49,9 @@ import { closeOpenRow } from '@/components/quiet/SwipeRow';
 import { MENU_ICONS, exerciseMenuGroups } from '@/lib/exerciseMenu';
 import { confirm } from '@/lib/actions';
 import { todaySuggestions } from '@/lib/todaySuggestions';
-import { foundationWeekGoals, workoutSuggestions } from '@/lib/foundations';
+import { weekGoals, workoutSuggestions } from '@/lib/foundations';
 import { useFoundationsOverview } from '@/hooks/useFoundations';
-import { useCollections } from '@/hooks/useCollections';
+import { useCollectionProgress } from '@/hooks/useCollections';
 import { useExercisePreview } from '@/hooks/useExercisePreview';
 import { FoundationWorkoutRow } from '@/components/foundations/FoundationWorkoutRow';
 import { usePractice } from '@/hooks/usePractice';
@@ -88,8 +88,7 @@ function TodayScreenContent() {
   const focus = useFocusBasket();
   const spotlight = useSpotlight();
   const library = useExercises();
-  const libraryAll = useExercises(undefined, 'all');
-  const allCollections = useCollections();
+  const collectionProgress = useCollectionProgress();
   const [adding, setAdding] = useState(false);
   // Possibilities on demand: collapsed by default, so Today stays about
   // what's committed. Expanding is a this-visit choice, not a preference.
@@ -208,25 +207,12 @@ function TodayScreenContent() {
   const busy = p.complete.isPending || p.undo.isPending || p.remove.isPending;
   const mode: RowMode =
     shown === 'active' ? 'active' : shown === 'completed' ? 'rest' : 'dormant';
-  // This week, per exercise, for the closing reflection.
-  const weekStats = useMemo<WeekExercise[]>(() => {
-    const names = new Map(
-      (rows ?? []).map((i) => [i.exerciseId, i.exercise.name]),
-    );
-    return [
-      ...(p.stats.data ?? []).map((s) => ({
-        ...s,
-        id: s.exerciseId,
-        name: names.get(s.exerciseId),
-      })),
-      // Foundation targets are goals in their own right, once installed.
-      ...foundationWeekGoals(
-        allCollections.data,
-        libraryAll.data,
-        p.stats.data ?? [],
-      ),
-    ];
-  }, [p.stats.data, rows, allCollections.data, libraryAll.data]);
+  // This week's goals - exercise and collection targets - for the Weekly
+  // Journey and the closing reflection.
+  const weekStats = useMemo<WeekExercise[]>(
+    () => weekGoals(p.stats.data ?? [], collectionProgress.data),
+    [p.stats.data, collectionProgress.data],
+  );
   const summary = useMemo(() => eveningSummary(weekStats), [weekStats]);
   // The reflection plays only for the closing we just saved; a day restored
   // from the server shows it already settled.

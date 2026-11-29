@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/apiClient';
-import type { Collection } from '@/lib/types';
+import type { Collection, CollectionProgress } from '@/lib/types';
+import { useDay } from './useDay';
 import { useAuthStore } from '@/stores/authStore';
 
 const AFFECTED = ['collections', 'exercises', 'practice', 'plan', 'analytics'];
@@ -34,10 +35,37 @@ export function useCollection(id: string | undefined) {
   });
 }
 
+/** Each collection's goal settings and this week's distinct practice days -
+ * the shared collection progress (weekly goals, collection details). Under
+ * 'practice', so logging, undoing and collection edits all refresh it. */
+export function useCollectionProgress() {
+  const session = useAuthStore((s) => s.session);
+  const { day } = useDay();
+  const date = day.data?.behavioralDate;
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return useQuery<CollectionProgress[]>({
+    queryKey: [
+      'practice',
+      'collection-progress',
+      session?.user.id,
+      date,
+      timezone,
+    ],
+    queryFn: ({ signal }) =>
+      apiClient.get<CollectionProgress[]>(
+        `/practice/collection-progress?date=${date}&timezone=${encodeURIComponent(timezone)}`,
+        { signal },
+      ),
+    enabled: !!session && !!date,
+  });
+}
+
 export interface CollectionInput {
   name: string;
   description?: string | null;
   sleeping?: boolean;
+  weeklyTarget?: number;
+  priority?: number;
 }
 
 export function useCreateCollection() {
@@ -52,7 +80,7 @@ export function useCreateCollection() {
 export function useUpdateCollection(id: string) {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: (input: CollectionInput) =>
+    mutationFn: (input: Partial<CollectionInput>) =>
       apiClient.patch<Collection>(`/collections/${id}`, input),
     onSuccess: invalidate,
   });

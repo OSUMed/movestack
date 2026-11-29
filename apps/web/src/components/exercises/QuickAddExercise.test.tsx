@@ -83,7 +83,6 @@ it('creates five consecutive exercises from name alone, resetting and refocusing
   }
   expect(posts).toHaveLength(5);
   expect(posts[0].body).toMatchObject({
-    frequency: 'as_needed',
     targetPerWeek: 0,
     priority: 3,
   });

@@ -1,4 +1,4 @@
-import type { Collection, Workout } from './types';
+import type { Collection, CollectionProgress, Workout } from './types';
 import type { WeekExercise } from './weekReflection';
 
 /** Response shapes of apps/api/src/foundations (status, install, overview). */
@@ -133,53 +133,39 @@ export function prescription(entry: {
 }
 
 /**
- * Each Foundation collection's weekly target as one more entry for the
- * existing weekly progress (weeklyGoal, Weekly Journey, evening summary).
- * Its practice days are the distinct days any of its current exercises was
- * completed this week - the same count the Foundations overview uses - so
- * two exercises on one day are one day, and scheduling never counts. An
- * exercise's own target stays a separate goal.
+ * The week's goals for the existing weekly progress (weeklyGoal, Weekly
+ * Journey, evening summary): every exercise, with its own weekly target
+ * (none while sleeping), plus every active collection with a target, from
+ * the API's shared collection progress - distinct practice days of its
+ * current exercises, so two exercises on one day are one day. Goals are
+ * independent and additive; priority plays no part.
  */
-export function foundationWeekGoals(
-  collections: Collection[] | undefined,
-  library:
-    | readonly {
-        id: string;
-        collectionExercises?: { collection: { id: string } }[];
-      }[]
-    | undefined,
-  stats: readonly {
+export function weekGoals(
+  stats: readonly (Omit<WeekExercise, 'id'> & {
     exerciseId: string;
-    weekDays?: readonly string[];
-    todayLogs: readonly unknown[];
-  }[],
+    sleeping?: boolean;
+  })[],
+  progress: readonly CollectionProgress[] | undefined,
 ): WeekExercise[] {
-  const byExercise = new Map(stats.map((s) => [s.exerciseId, s]));
-  const members = new Map<string, string[]>();
-  for (const e of library ?? [])
-    for (const { collection } of e.collectionExercises ?? [])
-      members.set(collection.id, [...(members.get(collection.id) ?? []), e.id]);
-  return (collections ?? []).filter(isFoundation).map((c) => {
-    const days = new Set<string>();
-    let today = false;
-    for (const id of members.get(c.id) ?? []) {
-      const s = byExercise.get(id);
-      if (!s) continue;
-      s.weekDays?.forEach((d) => days.add(d));
-      if (s.todayLogs.length > 0) today = true;
-    }
-    const tag = c.metadata?.foundation;
-    return {
-      id: `foundation:${tag?.key ?? c.id}`,
-      name: c.name,
-      collection: true,
-      targetPerWeek: tag?.weeklyTarget ?? 1,
-      weekCount: Math.max(days.size, today ? 1 : 0),
-      // One entry however many logs: today is one practice day.
-      todayLogs: today ? [true] : [],
-      weekDays: [...days],
-    };
-  });
+  return [
+    ...stats.map((s) => ({
+      ...s,
+      id: s.exerciseId,
+      targetPerWeek: s.sleeping ? 0 : s.targetPerWeek,
+    })),
+    ...(progress ?? [])
+      .filter((c) => !c.sleeping && c.weeklyTarget > 0)
+      .map((c) => ({
+        id: `collection:${c.id}`,
+        name: c.name,
+        collection: true,
+        targetPerWeek: c.weeklyTarget,
+        weekCount: c.weekDays.length,
+        // One entry however many logs: today is one practice day.
+        todayLogs: c.practicedToday ? [true] : [],
+        weekDays: c.weekDays,
+      })),
+  ];
 }
 
 const daysBetween = (from: string, to: string) =>

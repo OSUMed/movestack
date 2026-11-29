@@ -29,19 +29,11 @@ import { ContextMenuHost } from '@/components/quiet/ContextMenu';
 import { confirmDestructive, pickOne } from '@/lib/actions';
 import { DIFFICULTIES, csv, isVideoUrl } from '@/lib/exerciseOptions';
 import { haptics } from '@/lib/haptics';
-import { FREQUENCY_LABELS, sameIdSet } from '@/lib/library';
+import { ATTRIBUTE_HINTS, sameIdSet } from '@/lib/library';
 import type { Exercise } from '@/lib/types';
 import { uuidv4 } from '@/lib/uuid';
 import { toast } from '@/stores/toastStore';
 import { radius, space, type, type QuietPalette } from '@/theme/quietJoy';
-
-const FREQUENCIES = [
-  { value: '', label: 'Auto (from target per week)' },
-  ...Object.entries(FREQUENCY_LABELS).map(([value, label]) => ({
-    value,
-    label,
-  })),
-];
 
 /** Edit one exercise. Mounts the form only once the exercise has loaded,
  * so every field starts from its saved value. */
@@ -112,7 +104,6 @@ function EditForm({
     exercise.metadata.muscle_groups?.join(', ') ?? '',
   );
   const [video, setVideo] = useState('');
-  const [frequency, setFrequency] = useState<string>(exercise.frequency ?? '');
   const [priority, setPriority] = useState(exercise.priority);
   const [target, setTarget] = useState(exercise.targetPerWeek);
   const [collectionIds, setCollectionIds] = useState(savedCollections);
@@ -129,7 +120,6 @@ function EditForm({
     difficulty !== (exercise.metadata.difficulty ?? '') ||
     equipment !== (exercise.metadata.equipment?.join(', ') ?? '') ||
     muscles !== (exercise.metadata.muscle_groups?.join(', ') ?? '') ||
-    frequency !== (exercise.frequency ?? '') ||
     priority !== exercise.priority ||
     target !== exercise.targetPerWeek;
   const collectionsDirty = !sameIdSet(collectionIds, savedCollections);
@@ -164,7 +154,6 @@ function EditForm({
           description: description.trim() || null,
           priority,
           targetPerWeek: target,
-          frequency: frequency || null,
           metadata: {
             ...exercise.metadata,
             difficulty: (difficulty ||
@@ -240,26 +229,18 @@ function EditForm({
           multiline
         />
 
-        <Text style={styles.section}>How often</Text>
-        <SelectField
-          label="Frequency"
-          value={
-            FREQUENCIES.find((f) => f.value === frequency)?.label ?? 'Auto'
-          }
-          onPress={(e) =>
-            pickOne(
-              e.currentTarget,
-              'Frequency',
-              FREQUENCIES,
-              frequency,
-              setFrequency,
-            )
-          }
-        />
+        <Text style={styles.section}>Goals</Text>
         <View style={styles.inline}>
-          <Text style={styles.label}>Target per week</Text>
+          <View style={styles.attribute}>
+            <Text style={styles.label}>Weekly target</Text>
+            <Text style={styles.hint}>
+              {target > 0
+                ? ATTRIBUTE_HINTS.weeklyTarget
+                : 'No weekly goal of its own.'}
+            </Text>
+          </View>
           <Stepper
-            label="Target per week"
+            label="Weekly target"
             value={target}
             min={0}
             max={7}
@@ -267,7 +248,10 @@ function EditForm({
           />
         </View>
         <View style={styles.inline}>
-          <Text style={styles.label}>Priority</Text>
+          <View style={styles.attribute}>
+            <Text style={styles.label}>Priority</Text>
+            <Text style={styles.hint}>{ATTRIBUTE_HINTS.priority}</Text>
+          </View>
           <Stepper
             label="Priority"
             value={priority}
@@ -386,6 +370,8 @@ const makeStyles = (q: QuietPalette) =>
     body: { gap: space[5], paddingTop: space[3] },
     section: { ...type('milestone'), color: q.text, marginTop: space[3] },
     label: { ...type('label'), color: q.text },
+    attribute: { flex: 1, gap: 2, paddingRight: space[3] },
+    hint: { ...type('meta'), color: q.secondary },
     inline: {
       flexDirection: 'row',
       alignItems: 'center',

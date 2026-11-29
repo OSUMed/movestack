@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { eveningSummary } from './eveningSummary';
-import { weeklyGoal, type WeekExercise } from './weekReflection';
+import { weeklyGoal } from './weekReflection';
 import {
   coverageLine,
-  foundationWeekGoals,
+  weekGoals,
   foundationCollectionsOf,
   foundationNames,
   prescription,
@@ -16,7 +16,7 @@ import {
   type FoundationCoverage,
   type FoundationsInstallReport,
 } from './foundations';
-import type { Collection } from './types';
+import type { Collection, CollectionProgress } from './types';
 
 const today = '2026-11-25';
 const cov = (
@@ -198,135 +198,154 @@ it('describes what a workout asks of an exercise', () => {
   );
 });
 
-describe('Foundation targets in weekly progress', () => {
-  const collections = Array.from({ length: 14 }, (_, i) => ({
-    id: `c${i}`,
-    name:
-      i === 0 ? 'Foot & Ankle' : i === 1 ? 'Hip Rotation' : `Foundation ${i}`,
-    metadata: {
-      foundation: {
-        pack: 'foundations',
-        key: `k${i}`,
-        version: '1.0',
-        weeklyTarget: 1,
-      },
-    },
-  })) as unknown as Collection[];
-  // Two exercises in Foot & Ankle (c0), one in Hip Rotation (c1), one in each other.
-  const member = (id: string, ...cs: string[]) => ({
+describe('unified weekly goals (exercises and collections)', () => {
+  const coll = (
+    id: string,
+    over: Partial<CollectionProgress> = {},
+  ): CollectionProgress => ({
     id,
-    collectionExercises: cs.map((c) => ({ collection: { id: c } })),
+    name:
+      id === 'hip-add'
+        ? 'Hip Adduction'
+        : id === 'hip-rot'
+          ? 'Hip Rotation'
+          : id,
+    weeklyTarget: 1,
+    priority: 3,
+    sleeping: false,
+    foundationKey: id,
+    exerciseIds: [],
+    weekDays: [],
+    practicedToday: false,
+    lastPracticed: null,
+    ...over,
   });
-  const library = [
-    member('foot1', 'c0'),
-    member('foot2', 'c0'),
-    member('hip1', 'c1'),
-    ...collections.slice(2).map((c) => member(`m-${c.id}`, c.id)),
-  ];
-  const done = (exerciseId: string, days: string[], today: boolean) => ({
+  const ex = (
+    exerciseId: string,
+    targetPerWeek: number,
+    weekCount = 0,
+    today = 0,
+    over: { sleeping?: boolean; priority?: number } = {},
+  ) => ({
     exerciseId,
-    weekDays: days,
-    todayLogs: today ? [{}] : [],
+    name: exerciseId,
+    targetPerWeek,
+    weekCount,
+    todayLogs: Array.from({ length: today }, () => ({})),
+    ...over,
   });
-  const goalFor = (stats: ReturnType<typeof done>[]) =>
-    weeklyGoal(foundationWeekGoals(collections, library, stats))!;
+  const fourteen = Array.from({ length: 14 }, (_, i) => coll(`f${i}`));
+  const goal = (
+    stats: ReturnType<typeof ex>[],
+    progress: CollectionProgress[],
+  ) => weeklyGoal(weekGoals(stats, progress));
 
-  it('starts the week at 0 of 14', () => {
-    expect(goalFor([])).toEqual({ total: 14, before: 0, after: 0 });
-  });
-
-  it('counts a collection once a day, whichever exercises were used', () => {
-    expect(goalFor([done('foot1', ['2026-11-25'], true)])).toEqual({
+  it('Foundations only: 14 collection targets of 1 make a denominator of 14', () => {
+    expect(goal([ex('a', 0)], fourteen)).toEqual({
       total: 14,
       before: 0,
-      after: 1,
-    });
-    // A second exercise in the same collection, same day: still 1.
-    expect(
-      goalFor([
-        done('foot1', ['2026-11-25'], true),
-        done('foot2', ['2026-11-25'], true),
-      ]).after,
-    ).toBe(1);
-    // A different collection: 2.
-    expect(
-      goalFor([
-        done('foot1', ['2026-11-25'], true),
-        done('foot2', ['2026-11-25'], true),
-        done('hip1', ['2026-11-25'], true),
-      ]).after,
-    ).toBe(2);
-  });
-
-  it('keeps a target met on an earlier day from counting as today', () => {
-    expect(
-      goalFor([done('foot1', ['2026-11-24', '2026-11-25'], true)]),
-    ).toEqual({
-      total: 14,
-      before: 1,
-      after: 1,
+      after: 0,
     });
   });
 
-  it('reaches 14 of 14 when every collection has been practiced', () => {
-    const all = library.map((e) => done(e.id, ['2026-11-25'], true));
-    expect(goalFor(all)).toEqual({ total: 14, before: 0, after: 14 });
+  it('Hybrid: 14 Foundation targets plus an exercise target of 2 make 16', () => {
+    expect(goal([ex('a', 2)], fourteen)!.total).toBe(16);
   });
 
-  it('does nothing for people without Foundations', () => {
+  it('DIY: three ordinary collections with targets of 2 make 6', () => {
+    const diy = ['a', 'b', 'c'].map((id) =>
+      coll(id, { weeklyTarget: 2, foundationKey: null }),
+    );
+    expect(goal([], diy)!.total).toBe(6);
+  });
+
+  it('Sleeping a collection removes its target (13); waking restores it (14)', () => {
+    const one = fourteen.map((c, i) =>
+      i === 0 ? { ...c, sleeping: true } : c,
+    );
+    expect(goal([], one)!.total).toBe(13);
+    expect(goal([], fourteen)!.total).toBe(14);
+  });
+
+  it('a sleeping exercise has no goal of its own; target 0 is no goal', () => {
     expect(
-      foundationWeekGoals([], library, [done('foot1', ['d'], true)]),
-    ).toEqual([]);
-    expect(foundationWeekGoals(undefined, undefined, [])).toEqual([]);
+      goal([ex('a', 3, 0, 0, { sleeping: true }), ex('b', 0)], []),
+    ).toBeNull();
   });
 
-  it('keeps individual targets as independent goals (individual-only and mixed)', () => {
-    const exercise: WeekExercise = {
-      id: 'foot1',
-      name: 'Calf raises',
-      targetPerWeek: 3,
-      weekCount: 1,
-      todayLogs: [{}],
-    };
-    // Individual only: unchanged.
-    expect(weeklyGoal([exercise])).toEqual({ total: 3, before: 0, after: 1 });
-    // Mixed: the same practice advances both goals; the denominators add.
-    const mixed = [
-      exercise,
-      ...foundationWeekGoals(collections, library, [
-        done('foot1', ['2026-11-25'], true),
-      ]),
+  it('counts a collection once per day from its distinct practice days', () => {
+    const progress = [
+      coll('hip-rot', { weekDays: ['2026-11-25'], practicedToday: true }),
+      ...fourteen.slice(1),
     ];
-    expect(weeklyGoal(mixed)).toEqual({ total: 17, before: 0, after: 2 });
+    expect(goal([], progress)).toEqual({ total: 14, before: 0, after: 1 });
+    // Practiced on an earlier day this week: already counted before today.
+    const earlier = [coll('hip-rot', { weekDays: ['2026-11-24'] })];
+    expect(goal([], earlier)).toEqual({ total: 1, before: 1, after: 1 });
+  });
+
+  it('overlapping goals are additive: Copenhagen Plank and Hip Adduction', () => {
+    // First completion this week: plank 1/2 and Hip Adduction 1/1 -> 2/3.
+    const first = goal(
+      [ex('plank', 2, 1, 1)],
+      [coll('hip-add', { weekDays: ['2026-11-25'], practicedToday: true })],
+    );
+    expect(first).toEqual({ total: 3, before: 0, after: 2 });
+    // Second completion: plank 2/2, the collection stays capped -> 3/3.
+    const second = goal(
+      [ex('plank', 2, 2, 2)],
+      [coll('hip-add', { weekDays: ['2026-11-25'], practicedToday: true })],
+    );
+    expect(second).toEqual({ total: 3, before: 0, after: 3 });
+  });
+
+  it('caps each goal at its own target, including targets above 1', () => {
+    const progress = [
+      coll('a', {
+        weeklyTarget: 2,
+        weekDays: ['d1', 'd2', 'd3'],
+        foundationKey: null,
+      }),
+    ];
+    expect(goal([], progress)!.after).toBe(2);
+  });
+
+  it('priority has no effect on weekly progress', () => {
+    const low = goal(
+      [ex('a', 2, 1, 0, { priority: 0 })],
+      [coll('x', { priority: 0 })],
+    );
+    const high = goal(
+      [ex('a', 2, 1, 0, { priority: 5 })],
+      [coll('x', { priority: 5 })],
+    );
+    expect(low).toEqual(high);
   });
 
   it('words the evening summary from collection goals', () => {
-    const rows = foundationWeekGoals(collections, library, [
-      done('hip1', ['2026-11-25'], true),
-    ]);
-    const s = eveningSummary(rows);
-    expect(s.insight).toBe('Hip Rotation — weekly goal reached.');
-    expect(s.milestone).toBe(true);
-    const everything = foundationWeekGoals(
-      collections,
-      library,
-      library.map((e) => done(e.id, ['2026-11-25'], true)),
+    const rows = weekGoals(
+      [ex('a', 0, 1, 1)],
+      [coll('hip-rot', { weekDays: ['2026-11-25'], practicedToday: true })],
     );
-    expect(eveningSummary(everything).insight).toBe('Weekly goals complete.');
+    expect(eveningSummary(rows).insight).toBe(
+      'Hip Rotation — weekly goal reached.',
+    );
+    const all = weekGoals(
+      [ex('a', 0, 1, 1)],
+      fourteen.map((c) => ({
+        ...c,
+        weekDays: ['2026-11-25'],
+        practicedToday: true,
+      })),
+    );
+    expect(eveningSummary(all).insight).toBe('Weekly goals complete.');
   });
 
   it('never reports a collection as an extra exercise', () => {
-    const rows: WeekExercise[] = [
-      { id: 'a', name: 'A', targetPerWeek: 0, weekCount: 1, todayLogs: [{}] },
-      {
-        id: 'foundation:k',
-        name: 'Foot',
-        collection: true,
-        targetPerWeek: 0,
-        weekCount: 1,
-        todayLogs: [true],
-      },
-    ];
+    const rows = weekGoals(
+      [ex('a', 0, 1, 1)],
+      [coll('c', { weeklyTarget: 0, weekDays: ['d'], practicedToday: true })],
+    );
     expect(eveningSummary(rows).insight).toBe('1 exercise completed today.');
   });
 });

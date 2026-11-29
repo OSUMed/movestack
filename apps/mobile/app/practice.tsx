@@ -98,7 +98,6 @@ function sampleRows(): TodayItem[] {
       metadata: {},
       priority: index,
       targetPerWeek: sample.target,
-      frequency: null,
       createdAt: NOW,
       updatedAt: NOW,
       archivedAt: null,

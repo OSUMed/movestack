@@ -5,11 +5,16 @@ const exercises = [
   {
     id: 'a',
     priority: 3,
-    frequency: 'daily',
+    targetPerWeek: 7,
     archivedAt: null,
     collectionExercises: [{ collection: { id: 'c1', name: 'Hips' } }],
   },
-  { id: 'b', priority: 2, frequency: null, archivedAt: '2026-11-01T00:00:00Z' },
+  {
+    id: 'b',
+    priority: 2,
+    targetPerWeek: 0,
+    archivedAt: '2026-11-01T00:00:00Z',
+  },
 ];
 
 describe('bulk edit draft', () => {
@@ -48,8 +53,8 @@ describe('bulk edit draft', () => {
   it('builds a body with only the changed fields', () => {
     const body = buildBulkUpdate(
       {
-        a: { priority: 5, frequency: 'daily', collectionIds: ['temp-1'] },
-        b: { archived: false, frequency: '' },
+        a: { priority: 5, targetPerWeek: 7, collectionIds: ['temp-1'] },
+        b: { archived: false, targetPerWeek: 2 },
       },
       exercises,
       [{ tempId: 'temp-1', name: 'Mobility' }],
@@ -58,7 +63,7 @@ describe('bulk edit draft', () => {
       newCollections: [{ tempId: 'temp-1', name: 'Mobility' }],
       updates: [
         { id: 'a', priority: 5, collectionIds: ['temp-1'] },
-        { id: 'b', frequency: null, archived: false },
+        { id: 'b', targetPerWeek: 2, archived: false },
       ],
     });
   });

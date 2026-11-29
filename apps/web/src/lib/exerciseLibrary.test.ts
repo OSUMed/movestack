@@ -33,7 +33,7 @@ const st = (
   over: Partial<LibraryStats> = {},
 ): LibraryStats => ({
   exerciseId,
-  frequency: 'three_per_week',
+  targetPerWeek: 3,
   expected14: 6,
   days14: 3,
   status14: 'on_track',
@@ -47,9 +47,9 @@ const st = (
 });
 
 describe('secondaryLine and adherence', () => {
-  it('summarises frequency, 14-day count and status', () => {
+  it('summarises the weekly target, 14-day count and status', () => {
     expect(secondaryLine(st('a', { status14: 'needs_attention' }))).toBe(
-      '3x/week · 3/6 in 14 days · Needs attention',
+      '3× a week · 3/6 in 14 days · Needs attention',
     );
     expect(secondaryLine(undefined)).toBe('');
     expect(adherence14(st('a'))).toBe(50);

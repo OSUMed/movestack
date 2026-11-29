@@ -190,8 +190,7 @@ export function PlanBrowser({
         .filter(isFoundation)
         .sort(
           (a, b) =>
-            (b.metadata?.foundation?.priority ?? 0) -
-              (a.metadata?.foundation?.priority ?? 0) ||
+            (b.priority ?? 0) - (a.priority ?? 0) ||
             a.name.localeCompare(b.name),
         ),
     [collections.data],
@@ -401,12 +400,8 @@ export function PlanBrowser({
             .map(({ collection }) => collection.name)
             .join(', '),
         currentExercise.archivedAt ? 'Sleeping' : '',
-        currentExercise.frequency &&
-        !currentExercise.frequency.endsWith('_per_week')
-          ? currentExercise.frequency.replaceAll('_', ' ')
-          : '',
         currentExercise.targetPerWeek
-          ? currentExercise.targetPerWeek + '× per week'
+          ? currentExercise.targetPerWeek + '× a week'
           : '',
       ]
         .filter(Boolean)

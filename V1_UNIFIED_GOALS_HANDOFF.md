@@ -45,11 +45,26 @@ Branch: `feat/foundations` (worktree `movestack-foundations-wt`). Pushed to `dev
 
 | Phase | Scope | Status |
 |---|---|---|
-| 1 | Schema migration; API: frequency removal, target-based cadence, collection attributes, no Sleep cascade, deletion semantics, shared goals calculation (`GET /practice/goals`), Foundations on columns, analytics on targets, MCP wording | in progress |
+| 1 | Schema migration; API: frequency removal, target-based cadence, collection attributes, no Sleep cascade, deletion semantics, shared collection progress (`GET /practice/collection-progress`), Foundations on columns, analytics on targets, MCP wording | **done**: commit `ea4bb03` (local, not pushed). Clean-copy verify: tsc, eslint, 146 unit and 21 e2e (incl. MCP) |
 | 2 | Mobile: weekly progress from API goals; Library/Edit × Exercises/Collections; Edit Collections inline; Add menu; Weekly Target stepper replaces Frequency; detail screens show target, priority, state and progress; delete confirmation copy; Plan collection blocks | pending |
 | 3 | Recommendations: goal-driven suggestions (outstanding collection and exercise goals, priority, recency, priority 0 and Sleep exclusions); workout suggestions on all goals | pending |
 | 4 | Web: remove frequency UI, edit collection target and priority | pending |
 | 5 | Backup, deploy (owner approval), personal configuration SQL | pending |
+
+### Phase 1 API contract changes clients must follow
+
+- **Exercises:**
+  - No `frequency` and no `independentlySleeping`.
+  - `archivedAt` is the exercise's own Sleep only.
+  - Bulk update takes `targetPerWeek` in place of `frequency`.
+- **Practice stats rows:** add `name` and `sleeping`, drop `frequency`. Sleeping exercises have no due/expected values.
+- **Collections:** expose `weeklyTarget`, `priority` and `sleeping`, and create/update accept them.
+- **`GET /practice/collection-progress?date&timezone`:** returns `[{id, name, weeklyTarget, priority, sleeping, foundationKey, exerciseIds, weekDays, practicedToday, lastPracticed}]`.
+- **Analytics:**
+  - Exercises: `targetPerWeek` replaces `frequency`.
+  - Collections: add `weeklyTarget`, `priority`, `sleeping`, `expected`, `activeDays` and `previousActiveDays`. `score` is null without an active goal.
+  - Sleeping collections are hidden unless `includeArchived`.
+- **Foundations overview:** coverage rows add `sleeping` and `active`. `total` counts active goals only.
 
 ## 5. Production notes
 

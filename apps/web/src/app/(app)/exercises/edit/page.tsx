@@ -8,13 +8,6 @@ import { Check, Minus, Moon, Plus, Sunrise, X } from 'lucide-react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { CollectionPicker } from '@/components/exercises/CollectionPicker';
 import { useExercises } from '@/hooks/useExercises';
 import { apiClient } from '@/services/apiClient';
@@ -38,12 +31,17 @@ const STATUS_TAB_LABELS: Record<StatusTab, string> = {
 };
 
 /** Tactile +/- stepper for priority, with a spring "pop" when the value changes. */
+/** A 0-max stepper, shared by Priority (0-5) and Weekly Target (0-7). */
 function PriorityStepper({
   value,
   onChange,
+  max = 5,
+  label = 'priority',
 }: {
   value: number;
   onChange: (next: number) => void;
+  max?: number;
+  label?: string;
 }) {
   return (
     <div className="inline-flex items-center gap-2">
@@ -51,10 +49,10 @@ function PriorityStepper({
         type="button"
         whileTap={{ scale: 0.85 }}
         whileHover={{ scale: 1.05 }}
-        disabled={value <= 1}
-        onClick={() => onChange(Math.max(1, value - 1))}
+        disabled={value <= 0}
+        onClick={() => onChange(Math.max(0, value - 1))}
         className="flex size-8 items-center justify-center rounded-full border bg-background text-muted-foreground transition-colors hover:bg-accent disabled:opacity-40"
-        aria-label="Decrease priority (toward lowest)"
+        aria-label={`Decrease ${label}`}
       >
         <Minus className="size-4" />
       </motion.button>
@@ -76,10 +74,10 @@ function PriorityStepper({
         type="button"
         whileTap={{ scale: 0.85 }}
         whileHover={{ scale: 1.05 }}
-        disabled={value >= 5}
-        onClick={() => onChange(Math.min(5, value + 1))}
+        disabled={value >= max}
+        onClick={() => onChange(Math.min(max, value + 1))}
         className="flex size-8 items-center justify-center rounded-full border bg-background text-muted-foreground transition-colors hover:bg-accent disabled:opacity-40"
-        aria-label="Increase priority (toward highest)"
+        aria-label={`Increase ${label}`}
       >
         <Plus className="size-4" />
       </motion.button>
@@ -141,7 +139,7 @@ export default function EditExercisesPage() {
   );
 
   function isSleeping(exercise: { id: string; archivedAt: string | null }) {
-    return sleepingIn({ ...exercise, priority: 0, frequency: null }, draft);
+    return sleepingIn({ ...exercise, priority: 0, targetPerWeek: 0 }, draft);
   }
 
   const filtered = useMemo(
@@ -186,8 +184,8 @@ export default function EditExercisesPage() {
 
   const updateField = (
     exerciseId: string,
-    field: 'priority' | 'frequency',
-    value: number | string | null | undefined,
+    field: 'priority' | 'targetPerWeek',
+    value: number,
   ) => {
     setDraft((prev) => {
       const current = prev[exerciseId] || {};
@@ -420,8 +418,7 @@ export default function EditExercisesPage() {
                 const d = draft[exercise.id];
                 const priority =
                   d?.priority !== undefined ? d.priority : exercise.priority;
-                const frequency =
-                  d?.frequency !== undefined ? d.frequency : exercise.frequency;
+                const target = d?.targetPerWeek ?? exercise.targetPerWeek;
                 const hasChanges = exercise.id in draft;
                 const sleeping = isSleeping(exercise);
                 const currentIds = currentCollectionIds(exercise.id);
@@ -499,7 +496,7 @@ export default function EditExercisesPage() {
                       <div>
                         <label className="text-sm font-medium">Priority</label>
                         <p className="text-xs text-muted-foreground">
-                          1 = highest priority · 5 = lowest priority
+                          Influences suggestions · 0 = never suggested
                         </p>
                         <div className="mt-1.5">
                           <PriorityStepper
@@ -511,35 +508,22 @@ export default function EditExercisesPage() {
                         </div>
                       </div>
                       <div className="flex-1">
-                        <label className="text-sm font-medium">Frequency</label>
-                        <Select
-                          value={frequency ?? ''}
-                          onValueChange={(value) =>
-                            updateField(
-                              exercise.id,
-                              'frequency',
-                              value === '' ? null : value,
-                            )
-                          }
-                        >
-                          <SelectTrigger className="mt-1.5">
-                            <SelectValue placeholder="Select frequency" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="">As needed</SelectItem>
-                            <SelectItem value="daily">Daily</SelectItem>
-                            <SelectItem value="every_other_day">
-                              Every other day
-                            </SelectItem>
-                            <SelectItem value="three_per_week">
-                              3x/week
-                            </SelectItem>
-                            <SelectItem value="two_per_week">
-                              2x/week
-                            </SelectItem>
-                            <SelectItem value="weekly">Once/week</SelectItem>
-                          </SelectContent>
-                        </Select>
+                        <label className="text-sm font-medium">
+                          Weekly target
+                        </label>
+                        <p className="text-xs text-muted-foreground">
+                          Counts toward your weekly goals
+                        </p>
+                        <div className="mt-1.5">
+                          <PriorityStepper
+                            value={target}
+                            max={7}
+                            label="weekly target"
+                            onChange={(next) =>
+                              updateField(exercise.id, 'targetPerWeek', next)
+                            }
+                          />
+                        </div>
                       </div>
                     </div>
 
