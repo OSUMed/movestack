@@ -125,6 +125,9 @@ model Collection {
   name        String
   description String?
   visibility  String   @default("private")
+  /// Flexible attributes, e.g. `foundation` (starter-pack classification:
+  /// stable key, priority weight, weekly target). See docs/schema.md.
+  metadata    Json     @default("{}")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
@@ -156,6 +159,9 @@ model Workout {
   ownerId     String   @map("owner_id") @db.Uuid
   name        String
   description String?
+  /// Flexible attributes, e.g. `foundation` (the starter-pack workout's
+  /// stable key and the Foundation collections it covers).
+  metadata    Json     @default("{}")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 
