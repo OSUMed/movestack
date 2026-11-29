@@ -86,5 +86,18 @@ export function useDay() {
     onError,
   });
 
-  return { day, start, end, reopen, restart };
+  // The recurring hour the day rolls over. Past practice keeps the day it
+  // was recorded on; the server returns the new current day, which replaces
+  // the cached copy.
+  const setResetHour = useMutation({
+    mutationFn: (dayResetHour: number) =>
+      apiClient.patch<DayState>('/day/settings', {
+        dayResetHour,
+        timezone: deviceTimezone(),
+      }),
+    onSuccess,
+    onError,
+  });
+
+  return { day, start, end, reopen, restart, setResetHour };
 }

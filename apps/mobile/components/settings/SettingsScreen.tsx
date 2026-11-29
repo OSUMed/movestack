@@ -4,6 +4,7 @@ import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { HealthStatus } from '@/components/HealthStatus';
 import { CelebrationStyles } from '@/components/settings/CelebrationStyles';
+import { DaySettings } from '@/components/settings/DaySettings';
 import { NavigationSettings } from '@/components/settings/NavigationSettings';
 import { FoundationsSettings } from '@/components/settings/FoundationsSettings';
 import { StarterLibrarySettings } from '@/components/settings/StarterLibrarySettings';
@@ -130,6 +131,9 @@ export function SettingsScreen() {
         BOTTOM NAVIGATION
       </Text>
       <NavigationSettings />
+
+      <Text style={[styles.sectionLabel, styles.spaced]}>DAY</Text>
+      <DaySettings />
 
       <Text style={[styles.sectionLabel, styles.spaced]}>PLAN</Text>
       <Pressable
