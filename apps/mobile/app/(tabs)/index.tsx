@@ -30,8 +30,7 @@ import { EndHint } from '@/components/day/EndHint';
 import {
   AWAKE,
   CELEBRATION_MS,
-  CLOSING_MS,
-  LAYOUT_HOLD_MS,
+  FOLD_MS,
   REFLECTION_MS,
 } from '@/components/day/dayTiming';
 import { makeDayStyles } from '@/components/day/dayStyles';
@@ -97,8 +96,9 @@ function TodayScreenContent() {
   // Ticked items fold into a Completed group while the day is in progress.
   const [completedOpen, setCompletedOpen] = useState(false);
   const [celebrating, setCelebrating] = useState(false);
-  const [closing, setClosing] = useState(false);
-  const [holdActive, setHoldActive] = useState(false);
+  const [closing, setClosing] = useState<'idle' | 'holding' | 'folding'>(
+    'idle',
+  );
   const listRef = useRef<FlatList>(null);
   const [revealKey, setRevealKey] = useState(0);
   // The stamps belong to one closing: they show while the server's `endedAt`
@@ -111,8 +111,8 @@ function TodayScreenContent() {
   // with it (the morning slider writes `awaken` directly, brightening).
   const nightGesture = useSharedValue(0);
   const status = state?.status;
-  // The layout's status: held at active while the closing plays.
-  const shown = holdActive ? 'active' : status;
+  // Preserve the active layout through the save, celebration and slider fold.
+  const shown = closing === 'idle' ? status : 'active';
 
   // Follow the server's state (another device, a day reset, an app
   // restart). During a drag the slider drives `awaken` directly.
@@ -144,25 +144,22 @@ function TodayScreenContent() {
     [],
   );
 
+  // The celebration starts the fold. Only after it folds can the list change
+  // and scroll up to the reflection.
   useEffect(() => {
-    if (!closing) return;
-    const timer = setTimeout(() => setClosing(false), CLOSING_MS);
+    if (closing !== 'folding') return;
+    const timer = setTimeout(
+      () => {
+        setClosing('idle');
+        listRef.current?.scrollToOffset({
+          offset: 0,
+          animated: !reducedMotion,
+        });
+      },
+      reducedMotion ? 0 : FOLD_MS,
+    );
     return () => clearTimeout(timer);
-  }, [closing]);
-
-  // While the closing plays (the slider commits, the ring and checks land, the
-  // slider folds) the screen keeps its active layout, so nothing reflows under
-  // the celebration. Then it settles into the ended layout and scrolls up so
-  // the reflection arrives in view.
-  useEffect(() => {
-    if (!holdActive) return;
-    const timer = setTimeout(() => {
-      setHoldActive(false);
-      useCelebrationStore.getState().settle();
-      listRef.current?.scrollToOffset({ offset: 0, animated: true });
-    }, LAYOUT_HOLD_MS);
-    return () => clearTimeout(timer);
-  }, [holdActive]);
+  }, [closing, reducedMotion]);
 
   const rows = p.today.data;
   const suggestions = useMemo(
@@ -216,7 +213,7 @@ function TodayScreenContent() {
     rows ?? [],
     (item) => logsFor(item.exerciseId).length > 0,
     {
-      grouping: status === 'active' && !closing && !holdActive,
+      grouping: shown === 'active',
       open: completedOpen,
     },
   );
@@ -234,11 +231,24 @@ function TodayScreenContent() {
   // from the server shows it already settled.
   const justEnded =
     stampedEndedAt !== null && state?.endedAt === stampedEndedAt;
+  const stampDelays = new Map(
+    justEnded && closing === 'holding'
+      ? (rows ?? []).map((item, i) => [
+          item.id,
+          TALLY_START_MS + i * TALLY_STEP_MS,
+        ])
+      : [],
+  );
   const showSlider = status === 'not_started' || celebrating;
   const endReveal = useEndReveal(status === 'active');
-  const showEndSlider = endReveal.revealed || closing;
+  const showEndSlider =
+    closing === 'holding' || (closing === 'idle' && endReveal.revealed);
 
-  async function startDay(origin: Origin, impact: Promise<void>) {
+  async function startDay(
+    measureOrigin: () => Promise<Origin>,
+    impact: Promise<void>,
+  ) {
+    const origin = await measureOrigin();
     setCelebrating(true);
     try {
       await start.mutateAsync();
@@ -276,16 +286,17 @@ function TodayScreenContent() {
       );
   }
 
-  async function endDay(origin: Origin, impact: Promise<void>) {
-    endReveal.hide();
-    setClosing(true);
-    if (!reducedMotion) setHoldActive(true);
+  async function endDay(
+    measureOrigin: () => Promise<Origin>,
+    impact: Promise<void>,
+  ) {
+    setClosing('holding');
+    let endedAt: string | null;
     try {
       const closed = await end.mutateAsync(state!.behavioralDate);
-      setStampedEndedAt(closed.endedAt);
+      endedAt = closed.endedAt;
     } catch (error) {
-      setClosing(false);
-      setHoldActive(false);
+      setClosing('idle');
       Alert.alert(
         'Could not end your day',
         'Check your connection and try again.',
@@ -293,8 +304,18 @@ function TodayScreenContent() {
       throw error;
     }
     await impact;
+    const origin = await measureOrigin();
     const flags = doneFlags();
-    celebrate({ tone: 'evening', origin, tally: flags });
+    setStampedEndedAt(endedAt);
+    celebrate({
+      tone: 'evening',
+      origin,
+      tally: flags,
+      onDone: () => {
+        endReveal.hide();
+        setClosing('folding');
+      },
+    });
     tapStamps(flags);
   }
 
@@ -447,6 +468,7 @@ function TodayScreenContent() {
     <View style={styles.screen}>
       <FlatList
         ref={listRef}
+        pointerEvents={closing === 'holding' ? 'none' : 'auto'}
         onScrollBeginDrag={closeOpenRow}
         alwaysBounceVertical
         onScrollEndDrag={endReveal.onScrollEndDrag}
@@ -475,7 +497,7 @@ function TodayScreenContent() {
                     disabled={status === 'not_started'}
                     onPress={() => setAdding(true)}
                   />
-                  {status === 'active' && firstUp && (
+                  {shown === 'active' && firstUp && (
                     <QuietButton
                       label="Focus on what's left"
                       icon={{
@@ -495,7 +517,7 @@ function TodayScreenContent() {
                   )}
                 </View>
               )}
-              {status === 'active' && suggestionCount !== '' && (
+              {shown === 'active' && suggestionCount !== '' && (
                 <View style={{ marginTop: space[4] }}>
                   <Pressable
                     onPress={() => {
@@ -613,14 +635,10 @@ function TodayScreenContent() {
               )}
             </View>
 
-            {/* Held while the closing plays: the server flips the day to
-                completed almost at once, but the slider stays through its
-                convergence and shimmer, then folds away, before the ended
-                layout takes over. */}
-            {(shown === 'active' || closing) && (
+            {shown === 'active' && (
               <View>
                 <View style={styles.endSeparator} />
-                <Dismissable visible={!showEndSlider}>
+                <Dismissable visible={closing === 'idle' && !showEndSlider}>
                   <EndHint onPress={endReveal.reveal} />
                 </Dismissable>
                 <Dismissable visible={showEndSlider}>
@@ -642,7 +660,9 @@ function TodayScreenContent() {
         ItemSeparatorComponent={() => <View style={styles.separator} />}
         refreshControl={
           <RefreshControl
-            refreshing={day.isRefetching || p.today.isRefetching}
+            refreshing={
+              closing === 'idle' && (day.isRefetching || p.today.isRefetching)
+            }
             onRefresh={refresh}
             tintColor={q.strongAccent}
           />
@@ -708,13 +728,7 @@ function TodayScreenContent() {
                 mode={mode}
                 highlight={mode === 'active' && item.id === firstUp?.id}
                 busy={busy || p.stats.isPending || p.stats.isError}
-                stampDelay={
-                  status === 'completed' &&
-                  stampedEndedAt !== null &&
-                  state.endedAt === stampedEndedAt
-                    ? TALLY_START_MS + index * TALLY_STEP_MS
-                    : null
-                }
+                stampDelay={stampDelays.get(item.id) ?? null}
                 onComplete={() => complete(item.exerciseId)}
                 onUndo={undo}
                 onRemove={() => void actions.removeFromToday(item)}

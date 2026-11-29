@@ -2,6 +2,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import type { StyleChoice } from '@/components/day/celebrationMath';
+import {
+  DEFAULT_START_DAY_HAPTIC_LEVEL,
+  type StartDayHapticLevel,
+} from '@/lib/startDayHaptics';
 import { DEFAULT_THEME_ID } from '@/theme/registry';
 
 export type ColorMode = 'system' | 'light' | 'dark';
@@ -14,9 +18,11 @@ interface ThemeState {
   /** What falls when the day starts or ends: by default, whatever suits the
    * active theme (leaves for Autumn Cafe, bubbles for Coastal Night...). */
   celebrationStyle: StyleChoice;
+  startDayHapticLevel: StartDayHapticLevel;
   setTheme: (id: string) => void;
   setMode: (mode: ColorMode) => void;
   setCelebrationStyle: (style: StyleChoice) => void;
+  setStartDayHapticLevel: (level: StartDayHapticLevel) => void;
 }
 
 export const useThemeStore = create<ThemeState>()(
@@ -25,9 +31,12 @@ export const useThemeStore = create<ThemeState>()(
       themeId: DEFAULT_THEME_ID,
       mode: 'system',
       celebrationStyle: 'theme',
+      startDayHapticLevel: DEFAULT_START_DAY_HAPTIC_LEVEL,
       setTheme: (themeId) => set({ themeId }),
       setMode: (mode) => set({ mode }),
       setCelebrationStyle: (celebrationStyle) => set({ celebrationStyle }),
+      setStartDayHapticLevel: (startDayHapticLevel) =>
+        set({ startDayHapticLevel }),
     }),
     {
       name: 'movestack:theme',
