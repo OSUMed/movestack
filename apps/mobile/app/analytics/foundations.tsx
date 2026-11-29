@@ -60,8 +60,10 @@ function FoundationsBody() {
         <FlatList
           data={rows}
           keyExtractor={(c) => c.key}
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
             paddingHorizontal: gutter,
+            paddingTop: space[3],
             paddingBottom: space[8],
           }}
           refreshControl={
