@@ -46,10 +46,10 @@ Branch: `feat/foundations` (worktree `movestack-foundations-wt`). Pushed to `dev
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Schema migration; API: frequency removal, target-based cadence, collection attributes, no Sleep cascade, deletion semantics, shared collection progress (`GET /practice/collection-progress`), Foundations on columns, analytics on targets, MCP wording | **done**: commit `ea4bb03` (local, not pushed). Clean-copy verify: tsc, eslint, 146 unit and 21 e2e (incl. MCP) |
-| 2 | Mobile: weekly progress from API goals; Library/Edit × Exercises/Collections; Edit Collections inline; Add menu; Weekly Target stepper replaces Frequency; detail screens show target, priority, state and progress; delete confirmation copy; Plan collection blocks | pending |
-| 3 | Recommendations: goal-driven suggestions (outstanding collection and exercise goals, priority, recency, priority 0 and Sleep exclusions); workout suggestions on all goals | pending |
-| 4 | Web: remove frequency UI, edit collection target and priority | pending |
-| 5 | Backup, deploy (owner approval), personal configuration SQL | pending |
+| 2 | Mobile: weekly progress from API goals; Library/Edit × Exercises/Collections; Edit Collections inline; Add menu; Weekly Target stepper replaces Frequency; detail screens show target/priority/state/progress; delete copy; Plan collection blocks | **done**: `c3249c7`, `f2bf4fe` |
+| 3 | Recommendations: goal-driven `suggestionsFor` (outstanding collection/exercise goals, breadth, priority, recency; priority 0 / Sleep exclusions; discretionary when all met) | **done**: `4dcf5ba` |
+| 4 | Web: remove frequency UI; collection target/priority/Sleep in the collection form; deletion copy | **done**: `6708fd1` (frequency removal landed in `c3249c7`) |
+| 5 | Backup (owner runs SQL), deploy (owner approval), personal configuration SQL, phone/simulator build after the API is live | **waiting on owner** |
 
 ### Phase 1 API contract changes clients must follow
 
@@ -73,3 +73,15 @@ Branch: `feat/foundations` (worktree `movestack-foundations-wt`). Pushed to `dev
   - Exercise targets → 0.
   - Foundation collections: target 1, active.
   - Ordinary collections: target 0.
+
+## 6. Verification (clean copy, real install)
+
+- **API:** prettier, tsc and eslint are clean; 146 unit and 21 e2e tests pass, MCP included; `nest build` succeeds.
+- **Web:** eslint clean (4 old warnings); 107 tests pass; `next build` (static export) succeeds.
+- **Mobile (worktree):** tsc and eslint clean; 284 tests pass.
+
+## 7. Known limitations (V1)
+
+- **Planned items and suggestions:** suggestions don't yet lower urgency for things already planned later in the week. Foundation workout suggestions still exclude workouts planned this week.
+- **No lifecycle history:** current-week progress uses current settings. Sleeping mid-week removes that goal from this week's total too, which is acceptable per the spec.
+- **Mobile can't ship ahead of the API:** mobile builds must not reach the phone before the API deploy, because they need `/practice/collection-progress` and the new fields.
