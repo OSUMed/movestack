@@ -1,89 +1,96 @@
 import { useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useMemo, useState } from 'react';
 import {
-  ActivityIndicator,
-  Pressable,
-  ScrollView,
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ContextMenuTrigger } from '@/components/quiet/ContextMenu';
 import { MenuButton } from '@/components/quiet/MenuButton';
-import { PlanAddSheet } from '@/components/plan/PlanAddSheet';
-import { QuietButton } from '@/components/quiet/Button';
-import { ReorderCollectionList } from '@/components/quiet/ReorderCollectionList';
-import { SwipeRow } from '@/components/quiet/SwipeRow';
+import type { ContextMenuGroups } from '@/components/quiet/ContextMenu';
+import { PlanBoard } from '@/components/plan/PlanBoard';
+import { PlanBrowser } from '@/components/plan/PlanBrowser';
 import {
-  useCreatePlanItem,
-  usePlan,
-  useReorderPlanDay,
-  useRemovePlanItem,
-} from '@/hooks/usePlan';
-import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+  PlanDateSheet,
+  type DateChoice,
+} from '@/components/plan/PlanDateSheet';
+import { PlanSplit } from '@/components/plan/PlanDivider';
+import {
+  PlanDragProvider,
+  usePlanDrag,
+  type DragSource,
+} from '@/components/plan/PlanDrag';
+import { usePlan } from '@/hooks/usePlan';
+import {
+  targetForItem,
+  usePlanScheduler,
+  type PlanTarget,
+} from '@/hooks/usePlanScheduler';
+import { QuietSurface, useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { confirmDestructive } from '@/lib/actions';
 import { MENU_ICONS } from '@/lib/exerciseMenu';
 import {
-  dateLabel,
-  localToday,
-  shiftDate,
-  weekLabel,
-} from '@/lib/practiceHistory';
-import type { PlanItem, PlanTargetType } from '@/lib/types';
-import { toast } from '@/stores/toastStore';
-import {
-  layout,
-  radius,
-  space,
-  stroke,
-  type,
-  type QuietPalette,
-} from '@/theme/quietJoy';
+  PLAN_HORIZONS,
+  type PlanHorizon,
+  browserActions,
+  cardActions,
+  columnWidth,
+  horizonDays,
+  relativeDay,
+  scheduledDates,
+  targetKey,
+} from '@/lib/planWorkspace';
+import { dateLabel, localToday, shiftDate } from '@/lib/practiceHistory';
+import type { PlanItem } from '@/lib/types';
+import { space, type, type QuietPalette } from '@/theme/quietJoy';
 
-const WINDOW_DAYS = 14;
-
-function itemName(item: PlanItem) {
+export default function PlanScreen() {
   return (
-    item.exercise?.name ?? item.collection?.name ?? item.workout?.name ?? ''
+    <QuietSurface context="functional">
+      <Workspace />
+    </QuietSurface>
   );
 }
 
-/**
- * Plan: look a day to two weeks ahead, schedule exercises and collections
- * onto specific days, and reorder or remove them. Native counterpart to
- * the web Plan workspace's drag-and-drop - here, a tap schedules, a long
- * press opens the item, a swipe removes it, and a drag handle reorders the
- * day, the same reordering already used for collections and the focus
- * queue. Workouts aren't offered yet; mobile has no Workouts feature.
- */
-export default function PlanScreen() {
+const calendarIcon = {
+  ios: 'calendar',
+  android: 'calendar_today',
+  web: 'calendar_today',
+} as const;
+
+function Workspace() {
   const styles = useQuietStyles(makeStyles);
-  const { q, gutter } = useQuiet();
+  const { gutter, width } = useQuiet();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const [anchor, setAnchor] = useState(() => localToday());
-  const [selected, setSelected] = useState(() => localToday());
-  const [adding, setAdding] = useState(false);
-  const [dragging, setDragging] = useState(false);
-
-  const days = useMemo(
-    () => Array.from({ length: WINDOW_DAYS }, (_, i) => shiftDate(anchor, i)),
-    [anchor],
+  const today = localToday();
+  const [anchor, setAnchor] = useState(today);
+  const [horizon, setHorizon] = useState<PlanHorizon>('week');
+  const dayCount = PLAN_HORIZONS[horizon];
+  const [selected, setSelected] = useState(today);
+  const [external, setExternal] = useState<PlanTarget | null>(null);
+  const [choice, setChoice] = useState<DateChoice | null>(null);
+  const days = useMemo(() => horizonDays(anchor, dayCount), [anchor, dayCount]);
+  const plan = usePlan(days[0], days[days.length - 1]);
+  const tomorrow = shiftDate(today, 1);
+  const needsQuickDates = !days.includes(today) || !days.includes(tomorrow);
+  const quickDays = usePlan(today, tomorrow, needsQuickDates);
+  const scheduler = usePlanScheduler();
+  const colWidth = columnWidth(width);
+  const dates = useMemo(
+    () =>
+      scheduledDates([
+        ...(plan.data ?? []),
+        ...(needsQuickDates ? (quickDays.data ?? []) : []),
+      ]),
+    [plan.data, quickDays.data, needsQuickDates],
   );
-  const {
-    data: items,
-    isPending,
-    isError,
-    refetch,
-  } = usePlan(days[0], days[days.length - 1]);
-  const createItem = useCreatePlanItem();
-  const reorderDay = useReorderPlanDay();
-  const removeItem = useRemovePlanItem();
-
   const byDate = useMemo(() => {
     const map = new Map<string, PlanItem[]>();
-    for (const item of items ?? []) {
+    for (const item of plan.data ?? []) {
       const list = map.get(item.date) ?? [];
       list.push(item);
       map.set(item.date, list);
@@ -91,353 +98,328 @@ export default function PlanScreen() {
     for (const list of map.values())
       list.sort((a, b) => a.position - b.position);
     return map;
-  }, [items]);
+  }, [plan.data]);
+  const counts = useMemo(
+    () => days.map((date) => byDate.get(date)?.length ?? 0),
+    [days, byDate],
+  );
+  const destination = days.includes(selected) ? selected : days[0];
+  const onDates = (target: PlanTarget) =>
+    dates.get(targetKey(target.targetType, target.targetId)) ?? [];
+  const blocked = (target: PlanTarget, except?: string) =>
+    days.map((date) => date !== except && onDates(target).includes(date));
 
-  const dayItems = byDate.get(selected) ?? [];
-  const today = localToday();
-
-  function schedule(type: PlanTargetType, id: string, name: string) {
-    createItem.mutate(
-      { date: selected, targetType: type, targetId: id, label: name },
-      { onError: () => toast('Could not schedule that') },
-    );
-    setAdding(false);
-  }
-
-  function remove(item: PlanItem) {
-    removeItem.mutate(item.id, {
-      onError: () => toast('Could not remove that'),
+  function chooseDate(target: PlanTarget, item?: PlanItem, copy = false) {
+    Keyboard.dismiss();
+    setChoice({
+      title: item && !copy ? 'Move to date' : 'Schedule on date',
+      initial: item && !copy ? item.date : destination,
+      unavailable: [...onDates(target), ...(item ? [item.date] : [])],
+      onChoose: (date) => {
+        if (item && !copy) void scheduler.moveTo(item, date);
+        else void scheduler.add(target, date);
+      },
     });
   }
 
-  function open(item: PlanItem) {
-    if (item.missing) return;
-    if (item.targetType === 'exercise' && item.exercise)
-      router.push(`/exercises/${item.exercise.id}`);
-    else if (item.targetType === 'collection' && item.collection)
-      router.push(`/collections/${item.collection.id}`);
+  function libraryMenu(
+    target: PlanTarget,
+    inspect: () => void,
+  ): ContextMenuGroups {
+    return browserActions({
+      today,
+      destination,
+      onDates: onDates(target),
+      hasContents: target.targetType !== 'exercise',
+    }).map((group) =>
+      group.flatMap((action) => {
+        switch (action.kind) {
+          case 'add':
+            return [
+              {
+                label: 'Add to ' + relativeDay(action.date, today),
+                icon: calendarIcon,
+                onPress: () => void scheduler.add(target, action.date),
+              },
+            ];
+          case 'choose':
+            return [
+              {
+                label: 'Choose date…',
+                icon: calendarIcon,
+                onPress: () => chooseDate(target),
+              },
+            ];
+          case 'browse':
+            return [
+              {
+                label: 'Browse contents',
+                icon: MENU_ICONS.collections,
+                onPress: inspect,
+              },
+            ];
+          case 'details':
+            if (target.targetType === 'workout') return [];
+            return [
+              {
+                label: 'View details',
+                icon: MENU_ICONS.view,
+                onPress:
+                  target.targetType === 'collection'
+                    ? () =>
+                        router.push({
+                          pathname: '/collections/[id]',
+                          params: { id: target.targetId },
+                        })
+                    : inspect,
+              },
+            ];
+        }
+      }),
+    );
   }
 
-  function renderDay(id: string) {
-    const item = dayItems.find((i) => i.id === id);
-    if (!item) return null;
-    const name = item.missing ? 'Deleted' : itemName(item);
-    return (
-      <SwipeRow
-        right={[
-          {
-            label: 'Remove',
-            icon: { ios: 'xmark.circle', android: 'cancel', web: 'cancel' },
-            tone: 'quiet',
-            onPress: () => remove(item),
-          },
-        ]}
-      >
-        <ContextMenuTrigger
-          menuLabel={name}
-          menu={() => [
-            [
-              ...(item.missing
+  function dayMenu(date: string, items: PlanItem[]): ContextMenuGroups {
+    return [
+      items.some((item) => !item.missing)
+        ? [
+            {
+              label: 'Copy day to…',
+              icon: {
+                ios: 'plus.square.on.square',
+                android: 'content_copy',
+                web: 'content_copy',
+              },
+              onPress: () => {
+                Keyboard.dismiss();
+                setChoice({
+                  title: 'Copy day to',
+                  initial: shiftDate(date, 1),
+                  unavailable: [date],
+                  unavailableDescription: 'source date',
+                  onChoose: (to) => void scheduler.copyDay(date, to),
+                });
+              },
+            },
+          ]
+        : [],
+      [
+        {
+          label: 'Clear day',
+          icon: MENU_ICONS.delete,
+          destructive: true,
+          onPress: () =>
+            confirmDestructive(
+              'Clear ' +
+                dateLabel(date, { month: 'short', day: 'numeric' }) +
+                '?',
+              'Remove all Plan assignments for this date. Practice history is preserved.',
+              'Clear day',
+              () => void scheduler.clearSchedule({ scope: 'day', date }),
+            ),
+        },
+      ],
+    ];
+  }
+
+  function cardMenu(item: PlanItem): ContextMenuGroups {
+    const target = targetForItem(item);
+    return cardActions({ date: item.date, today, missing: item.missing }).map(
+      (group) =>
+        group.flatMap((action) => {
+          switch (action.kind) {
+            case 'move':
+              return onDates(target).includes(action.date)
                 ? []
                 : [
                     {
-                      label: 'View',
-                      icon: MENU_ICONS.view,
-                      onPress: () => open(item),
+                      label: action.label,
+                      icon: calendarIcon,
+                      onPress: () => void scheduler.moveTo(item, action.date),
                     },
-                  ]),
-            ],
-            [
-              {
-                label: 'Remove from Plan',
-                icon: MENU_ICONS.remove,
-                destructive: true,
-                onPress: () => remove(item),
-              },
-            ],
-          ]}
-          onPress={() => open(item)}
-          accessibilityRole="button"
-          accessibilityLabel={name}
-          style={({ pressed }) => [
-            styles.row,
-            pressed && { backgroundColor: q.surface },
-          ]}
-        >
-          <SymbolView
-            name={
-              item.targetType === 'collection'
-                ? MENU_ICONS.collections
-                : {
-                    ios: 'figure.strengthtraining.functional',
-                    android: 'fitness_center',
-                    web: 'fitness_center',
-                  }
-            }
-            size={18}
-            tintColor={item.missing ? q.muted : q.secondary}
-          />
-          <Text
-            style={[styles.name, item.missing && { color: q.muted }]}
-            numberOfLines={1}
-          >
-            {name}
-          </Text>
-        </ContextMenuTrigger>
-      </SwipeRow>
+                  ];
+            case 'moveTo':
+              return [
+                {
+                  label: 'Move to date…',
+                  icon: calendarIcon,
+                  onPress: () => chooseDate(target, item),
+                },
+              ];
+            case 'also':
+              return [
+                {
+                  label: 'Also schedule on…',
+                  icon: calendarIcon,
+                  onPress: () => chooseDate(target, item, true),
+                },
+              ];
+            case 'details':
+              return [
+                {
+                  label: 'View details',
+                  icon: MENU_ICONS.view,
+                  onPress: () => setExternal(target),
+                },
+              ];
+            case 'remove':
+              return [
+                {
+                  label: 'Remove from Plan',
+                  icon: MENU_ICONS.remove,
+                  destructive: true,
+                  onPress: () => void scheduler.removeFromPlan(item),
+                },
+              ];
+          }
+        }),
+    );
+  }
+
+  function drop(source: DragSource, date: string, slot: number) {
+    if (source.kind === 'browser')
+      return void scheduler.add(source.target, date);
+    if (date !== source.item.date)
+      return void scheduler.moveTo(source.item, date);
+    scheduler.reorderWithin(
+      source.item,
+      slot,
+      (byDate.get(date) ?? []).map((item) => item.id),
     );
   }
 
   return (
-    <View style={styles.screen}>
-      <View
-        style={[
-          styles.top,
-          { paddingTop: insets.top + space[3], paddingHorizontal: gutter },
-        ]}
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={[styles.screen, { paddingTop: insets.top }]}
+    >
+      <PlanDragProvider
+        days={days}
+        counts={counts}
+        colWidth={colWidth}
+        ready={!!plan.data}
+        onDrop={drop}
       >
-        <View style={styles.titleRow}>
-          <Text style={styles.title} accessibilityRole="header">
-            Plan
-          </Text>
-          <View style={styles.titleActions}>
-            <Pressable
-              onPress={() => {
-                setAnchor(localToday());
-                setSelected(localToday());
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Jump to today"
-              style={styles.iconButton}
-            >
-              <SymbolView
-                name={{ ios: 'calendar', android: 'today', web: 'today' }}
-                size={20}
-                tintColor={q.secondary}
-              />
-            </Pressable>
-            <MenuButton />
-          </View>
-        </View>
-        <View style={styles.weekNav}>
-          <Pressable
-            onPress={() => setAnchor((a) => shiftDate(a, -WINDOW_DAYS))}
-            accessibilityRole="button"
-            accessibilityLabel="Earlier"
-            style={styles.navButton}
-          >
-            <SymbolView
-              name={{
-                ios: 'chevron.left',
-                android: 'chevron_left',
-                web: 'chevron_left',
-              }}
-              size={16}
-              tintColor={q.secondary}
-            />
-          </Pressable>
-          <Text style={styles.weekLabel}>
-            {weekLabel(days[0])} – {dateLabel(days[days.length - 1])}
-          </Text>
-          <Pressable
-            onPress={() => setAnchor((a) => shiftDate(a, WINDOW_DAYS))}
-            accessibilityRole="button"
-            accessibilityLabel="Later"
-            style={styles.navButton}
-          >
-            <SymbolView
-              name={{
-                ios: 'chevron.right',
-                android: 'chevron_right',
-                web: 'chevron_right',
-              }}
-              size={16}
-              tintColor={q.secondary}
-            />
-          </Pressable>
-        </View>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.dayStrip}
-        >
-          {days.map((d) => {
-            const on = d === selected;
-            const count = byDate.get(d)?.length ?? 0;
-            return (
-              <Pressable
-                key={d}
-                onPress={() => setSelected(d)}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on }}
-                accessibilityLabel={`${dateLabel(d, { weekday: 'long', month: 'long', day: 'numeric' })}${count ? `, ${count} scheduled` : ''}`}
-                style={[styles.day, on && styles.dayOn]}
-              >
-                <Text style={[styles.dayWeekday, on && styles.dayTextOn]}>
-                  {dateLabel(d, { weekday: 'short' }).slice(0, 2)}
-                </Text>
-                <Text style={[styles.dayNumber, on && styles.dayTextOn]}>
-                  {Number(d.slice(8))}
-                </Text>
-                <View
-                  style={[
-                    styles.dayDot,
-                    count > 0 && {
-                      backgroundColor: on ? q.onAccent : q.strongAccent,
-                    },
-                  ]}
-                />
-                {d === today && !on && <View style={styles.todayRing} />}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      </View>
-
-      {isPending ? (
-        <ActivityIndicator color={q.strongAccent} style={styles.loading} />
-      ) : isError ? (
-        <View style={styles.center}>
-          <Text style={styles.muted}>Could not load your plan.</Text>
-          <QuietButton
-            label="Retry"
-            variant="secondary"
-            onPress={() => void refetch()}
-          />
-        </View>
-      ) : (
-        <ScrollView
-          scrollEnabled={!dragging}
-          contentContainerStyle={{
-            paddingHorizontal: gutter,
-            paddingTop: space[4],
-            paddingBottom: space[8],
+        <BoardRange
+          anchor={anchor}
+          today={today}
+          horizon={horizon}
+          onHorizon={(next) => {
+            if (selected >= shiftDate(anchor, PLAN_HORIZONS[next]))
+              setSelected(anchor);
+            setHorizon(next);
+          }}
+          onRange={(next) => {
+            setAnchor(next);
+            setSelected(next);
           }}
         >
-          <Text style={styles.sectionTitle}>
-            {dateLabel(selected, {
-              weekday: 'long',
-              month: 'long',
-              day: 'numeric',
-            })}
-          </Text>
-          {dayItems.length === 0 ? (
-            <Text style={styles.muted}>Nothing scheduled for this day.</Text>
-          ) : (
-            <ReorderCollectionList
-              ids={dayItems.map((i) => i.id)}
-              render={renderDay}
-              onReorder={(ids) =>
-                reorderDay.mutate({ date: selected, itemIds: ids })
-              }
-              onDragging={setDragging}
-            />
+          {(navigate, changeHorizon) => (
+            <>
+              <View style={[styles.top, { paddingHorizontal: gutter }]}>
+                <Text style={styles.title} accessibilityRole="header">
+                  Plan
+                </Text>
+                <MenuButton />
+              </View>
+              <PlanSplit
+                upper={
+                  <PlanBrowser
+                    today={today}
+                    destination={destination}
+                    external={external}
+                    onClearExternal={() => setExternal(null)}
+                    actions={{
+                      menu: libraryMenu,
+                      blocked,
+                      dates: onDates,
+                      choose: chooseDate,
+                      schedule: scheduler.add,
+                    }}
+                  />
+                }
+                lower={
+                  <PlanBoard
+                    days={days}
+                    today={today}
+                    destination={destination}
+                    width={colWidth}
+                    byDate={byDate}
+                    loading={plan.isPending}
+                    error={plan.isError && !plan.data}
+                    onRetry={() => void plan.refetch()}
+                    onSelect={setSelected}
+                    onNavigate={navigate}
+                    onHorizon={changeHorizon}
+                    actions={{
+                      dayMenu,
+                      menu: cardMenu,
+                      open: (item) => setExternal(targetForItem(item)),
+                      blocked: (item) =>
+                        blocked(targetForItem(item), item.date),
+                      reorder: scheduler.reorderWithin,
+                    }}
+                  />
+                }
+              />
+            </>
           )}
-          <View style={styles.addRow}>
-            <QuietButton
-              label="Add to this day"
-              icon={{ ios: 'plus', android: 'add', web: 'add' }}
-              variant="secondary"
-              onPress={() => setAdding(true)}
-            />
-          </View>
-        </ScrollView>
-      )}
+        </BoardRange>
+      </PlanDragProvider>
+      <PlanDateSheet choice={choice} onClose={() => setChoice(null)} />
+    </KeyboardAvoidingView>
+  );
+}
 
-      <PlanAddSheet
-        visible={adding}
-        date={selected}
-        onClose={() => setAdding(false)}
-        onSchedule={schedule}
-      />
-    </View>
+function BoardRange({
+  anchor,
+  today,
+  horizon,
+  onHorizon,
+  onRange,
+  children,
+}: {
+  anchor: string;
+  today: string;
+  horizon: PlanHorizon;
+  onHorizon: (next: PlanHorizon) => void;
+  onRange: (next: string) => void;
+  children: (
+    navigate: (direction: -1 | 0 | 1) => void,
+    changeHorizon: (next: PlanHorizon) => void,
+  ) => React.ReactNode;
+}) {
+  const { scrollX, columnScroll, boardScroll, dragging } = usePlanDrag();
+  return children(
+    (direction) => {
+      Keyboard.dismiss();
+      const next =
+        direction === 0
+          ? today
+          : shiftDate(anchor, direction * PLAN_HORIZONS[horizon]);
+      if (next === anchor)
+        boardScroll.current?.scrollTo({ x: 0, animated: false });
+      else columnScroll.set({});
+      scrollX.set(0);
+      onRange(next);
+    },
+    (next) => {
+      if (next === horizon || dragging) return;
+      scrollX.set(0);
+      columnScroll.set({});
+      onHorizon(next);
+    },
   );
 }
 
 const makeStyles = (q: QuietPalette) =>
   StyleSheet.create({
-    screen: { flex: 1, backgroundColor: q.background },
-    top: { gap: space[3] },
-    titleRow: {
+    screen: { flex: 1, minHeight: 0, backgroundColor: q.background },
+    top: {
       flexDirection: 'row',
-      alignItems: 'center',
       justifyContent: 'space-between',
-    },
-    title: { ...type('page'), color: q.text },
-    titleActions: {
-      flexDirection: 'row',
       alignItems: 'center',
-      columnGap: space[1],
+      paddingBottom: space[1],
     },
-    iconButton: {
-      width: layout.hitTarget,
-      height: layout.hitTarget,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    weekNav: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-    },
-    navButton: {
-      width: layout.hitTarget,
-      height: layout.hitTarget,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    weekLabel: { ...type('label'), color: q.secondary },
-    dayStrip: { columnGap: space[2], paddingVertical: space[1] },
-    day: {
-      width: 48,
-      height: 64,
-      borderRadius: radius.field,
-      backgroundColor: q.surface,
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: space[1],
-    },
-    dayOn: { backgroundColor: q.strongAccent },
-    dayWeekday: { ...type('meta'), color: q.secondary },
-    dayNumber: {
-      ...type('title'),
-      color: q.text,
-      fontVariant: ['tabular-nums'],
-    },
-    dayTextOn: { color: q.onAccent },
-    dayDot: {
-      width: 5,
-      height: 5,
-      borderRadius: 2.5,
-      backgroundColor: 'transparent',
-    },
-    todayRing: {
-      position: 'absolute',
-      top: 0,
-      right: 0,
-      bottom: 0,
-      left: 0,
-      borderRadius: radius.field,
-      borderWidth: stroke.control,
-      borderColor: q.strongAccent,
-    },
-    loading: { marginTop: space[8] },
-    center: {
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: space[3],
-      paddingTop: space[8],
-    },
-    muted: { ...type('body'), color: q.secondary },
-    sectionTitle: { ...type('section'), color: q.text, marginBottom: space[3] },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      columnGap: space[3],
-      minHeight: layout.rowMinHeight,
-      paddingVertical: layout.rowVerticalPadding,
-      backgroundColor: q.background,
-    },
-    name: { ...type('title'), color: q.text, flex: 1 },
-    addRow: { marginTop: space[4], alignItems: 'flex-start' },
+    title: { ...type('page'), fontSize: 27, lineHeight: 34, color: q.text },
   });

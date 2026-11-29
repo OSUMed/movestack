@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import {
   createTestPrisma,
@@ -263,5 +264,158 @@ describe('PlanService', () => {
 
     const items = await plan.list(aliceId, '2026-02-21', '2026-02-21');
     expect(items.some((i) => i.id === item.id)).toBe(false);
+  });
+
+  it('clears only the selected owner’s assignments for one date', async () => {
+    const date = '2026-05-01';
+    const exercise = await exercises.create(aliceId, {
+      name: 'Clear day fixture',
+      visibility: 'private',
+      metadata: {},
+    });
+    const otherExercise = await exercises.create(bobId, {
+      name: 'Other owner fixture',
+      visibility: 'private',
+      metadata: {},
+    });
+    const target = { targetType: 'exercise' as const, targetId: exercise.id };
+    await plan.create(aliceId, { date, ...target });
+    const next = await plan.create(aliceId, { date: '2026-05-02', ...target });
+    const other = await plan.create(bobId, {
+      date,
+      targetType: 'exercise',
+      targetId: otherExercise.id,
+    });
+
+    expect(await plan.clear(aliceId, { scope: 'day', date })).toEqual({
+      count: 1,
+      date,
+    });
+    expect(await plan.clear(aliceId, { scope: 'day', date })).toEqual({
+      count: 0,
+      date,
+    });
+    expect(
+      (await plan.list(aliceId, date, '2026-05-02')).map((row) => row.id),
+    ).toEqual([next.id]);
+    expect((await plan.list(bobId, date, date)).map((row) => row.id)).toEqual([
+      other.id,
+    ]);
+  });
+
+  it('clears from local tomorrow onward and preserves Today, practice logs and other owners', async () => {
+    const today = '2046-01-31';
+    const tomorrow = '2046-02-01';
+    const past = '2046-01-30';
+    const exercise = await exercises.create(aliceId, {
+      name: 'Clear future fixture',
+      visibility: 'private',
+      metadata: {},
+    });
+    const otherExercise = await exercises.create(bobId, {
+      name: 'Keep other account',
+      visibility: 'private',
+      metadata: {},
+    });
+    const target = { targetType: 'exercise' as const, targetId: exercise.id };
+    await plan.create(aliceId, { date: past, ...target });
+    await plan.create(aliceId, { date: today, ...target });
+    await plan.create(aliceId, { date: tomorrow, ...target });
+    await plan.create(aliceId, { date: '2047-09-01', ...target });
+    const other = await plan.create(bobId, {
+      date: tomorrow,
+      targetType: 'exercise',
+      targetId: otherExercise.id,
+    });
+    const todayItem = await prisma.todayItem.create({
+      data: {
+        ownerId: aliceId,
+        exerciseId: exercise.id,
+        scheduledFor: new Date(today),
+        position: 0,
+      },
+    });
+    const log = await prisma.practiceLog.create({
+      data: {
+        ownerId: aliceId,
+        exerciseId: exercise.id,
+        behavioralDate: new Date(today),
+      },
+    });
+
+    const clock = vi
+      .spyOn(Date, 'now')
+      .mockReturnValue(Date.parse('2046-02-01T07:30:00Z'));
+    try {
+      expect(
+        await plan.clear(aliceId, {
+          scope: 'future',
+          timezone: 'America/Los_Angeles',
+        }),
+      ).toEqual({ count: 2, date: tomorrow });
+    } finally {
+      clock.mockRestore();
+    }
+
+    expect(
+      (await plan.list(aliceId, past, '2047-09-01')).map((row) => row.date),
+    ).toEqual([past, today]);
+    expect(
+      (await plan.list(bobId, tomorrow, tomorrow)).map((row) => row.id),
+    ).toEqual([other.id]);
+    expect(
+      await prisma.todayItem.findUnique({ where: { id: todayItem.id } }),
+    ).toBeTruthy();
+    expect(
+      await prisma.practiceLog.findUnique({ where: { id: log.id } }),
+    ).toBeTruthy();
+  });
+
+  it('appends copies in source order, skips duplicates and deleted targets, and leaves the source intact', async () => {
+    const from = '2026-06-01';
+    const to = '2026-06-02';
+    const exercise = await exercises.create(aliceId, {
+      name: 'Keep existing copy',
+      visibility: 'private',
+      metadata: {},
+    });
+    const missing = await exercises.create(aliceId, {
+      name: 'Deleted copy fixture',
+      visibility: 'private',
+      metadata: {},
+    });
+    const group = await collections.create(aliceId, {
+      name: 'Copy group',
+      visibility: 'private',
+    });
+    const workout = await workouts.create(aliceId, { name: 'Copy workout' });
+
+    for (const target of [
+      { targetType: 'exercise' as const, targetId: exercise.id },
+      { targetType: 'workout' as const, targetId: workout.id },
+      { targetType: 'exercise' as const, targetId: missing.id },
+      { targetType: 'collection' as const, targetId: group.id },
+    ])
+      await plan.create(aliceId, { date: from, ...target });
+
+    const existing = await plan.create(aliceId, {
+      date: to,
+      targetType: 'exercise',
+      targetId: exercise.id,
+    });
+    await exercises.remove(aliceId, missing.id);
+    const source = await plan.list(aliceId, from, from);
+
+    expect(await plan.copyDay(bobId, { from, to })).toEqual({ count: 0 });
+    const copies = await Promise.all([
+      plan.copyDay(aliceId, { from, to }),
+      plan.copyDay(aliceId, { from, to }),
+    ]);
+    expect(copies.map(({ count }) => count).sort()).toEqual([0, 2]);
+    expect(
+      (await plan.list(aliceId, to, to)).map((row) => row.targetId),
+    ).toEqual([exercise.id, workout.id, group.id]);
+    expect((await plan.list(aliceId, to, to))[0].id).toBe(existing.id);
+    expect(await plan.list(aliceId, from, from)).toEqual(source);
   });
 });

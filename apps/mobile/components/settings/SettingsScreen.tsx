@@ -7,6 +7,8 @@ import { CelebrationStyles } from '@/components/settings/CelebrationStyles';
 import { NavigationSettings } from '@/components/settings/NavigationSettings';
 import { StarterLibrarySettings } from '@/components/settings/StarterLibrarySettings';
 import { ThemeGallery } from '@/components/settings/ThemeGallery';
+import { usePlanScheduler } from '@/hooks/usePlanScheduler';
+import { confirmDestructive } from '@/lib/actions';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { DEFAULT_API_URL, LOCAL_API_URL } from '@/lib/config';
 import { supabase } from '@/lib/supabaseClient';
@@ -52,6 +54,20 @@ export function SettingsScreen() {
   const setBaseUrl = useApiConfigStore((s) => s.setBaseUrl);
   const email = useAuthStore((s) => s.session?.user.email);
   const router = useRouter();
+  const { clearSchedule, clearing } = usePlanScheduler();
+
+  function clearFuture() {
+    confirmDestructive(
+      'Clear future schedule?',
+      'Remove all Plan assignments from tomorrow onward. Today’s practice and completed history are preserved.',
+      'Clear future schedule',
+      () =>
+        void clearSchedule({
+          scope: 'future',
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }),
+    );
+  }
 
   return (
     <ScrollView
@@ -110,6 +126,42 @@ export function SettingsScreen() {
         BOTTOM NAVIGATION
       </Text>
       <NavigationSettings />
+
+      <Text style={[styles.sectionLabel, styles.spaced]}>PLAN</Text>
+      <Pressable
+        onPress={clearFuture}
+        disabled={clearing}
+        accessibilityRole="button"
+        accessibilityState={{ disabled: clearing, busy: clearing }}
+        style={[styles.card, styles.planAction]}
+      >
+        <SymbolView
+          name={{
+            ios: 'calendar.badge.minus',
+            android: 'event_busy',
+            web: 'event_busy',
+          }}
+          tintColor={q.danger}
+          size={22}
+        />
+        <View style={styles.planText}>
+          <Text style={[styles.cardTitle, { color: q.danger }]}>
+            {clearing ? 'Clearing future schedule…' : 'Clear future schedule'}
+          </Text>
+          <Text style={styles.cardSubtitle}>
+            Preserves today’s practice and completed history.
+          </Text>
+        </View>
+        <SymbolView
+          name={{
+            ios: 'chevron.right',
+            android: 'chevron_right',
+            web: 'chevron_right',
+          }}
+          tintColor={q.secondary}
+          size={14}
+        />
+      </Pressable>
 
       <Text style={[styles.sectionLabel, styles.spaced]}>PRACTICE</Text>
       <Pressable
@@ -216,6 +268,8 @@ const makeStyles = (c: QuietPalette) =>
       borderWidth: 2,
       borderColor: c.divider,
     },
+    planAction: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    planText: { flex: 1 },
     cardActive: { borderColor: c.strongAccent },
     cardTitle: { fontSize: 16, fontWeight: '600', color: c.text },
     cardSubtitle: { fontSize: 13, color: c.secondary, marginTop: 2 },
