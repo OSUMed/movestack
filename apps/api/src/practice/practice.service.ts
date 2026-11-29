@@ -29,7 +29,7 @@ function toDateString(value: Date | null): string | null {
 /** The day a log counts for: the behavioral day recorded when it was logged,
  * or - for logs from before daily lifecycle - its calendar day in
  * `timezone`, exactly as before. */
-function logDay(timezone: string) {
+export function logDay(timezone: string) {
   return Prisma.sql`coalesce(l.behavioral_date, (l.performed_at AT TIME ZONE ${timezone})::date)`;
 }
 

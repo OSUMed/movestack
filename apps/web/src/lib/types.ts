@@ -53,6 +53,16 @@ export interface Exercise {
   archivedAt: string | null;
 }
 
+/** What the Foundations pack writes into collection/workout metadata.
+ * Mirrors apps/api/src/foundations/foundations.service.ts. */
+export interface FoundationTag {
+  pack: 'foundations';
+  key: string;
+  version: string;
+  priority?: number;
+  weeklyTarget?: number;
+}
+
 export interface Collection {
   id: string;
   ownerId: string;
@@ -61,6 +71,9 @@ export interface Collection {
   visibility: Visibility;
   createdAt: string;
   updatedAt: string;
+  /** Flexible attributes; `foundation` marks a Foundations starter-pack
+   * collection. Optional so older fixtures and responses still type-check. */
+  metadata?: { foundation?: FoundationTag } & Record<string, unknown>;
   exercises?: {
     exerciseId: string;
     collectionId: string;
@@ -88,6 +101,8 @@ export interface Workout {
   description: string | null;
   createdAt: string;
   updatedAt: string;
+  /** `foundation` marks a Foundations starter-pack workout. */
+  metadata?: { foundation?: FoundationTag } & Record<string, unknown>;
   exercises?: WorkoutExercise[];
   /** Present on the list endpoint only - the detail endpoint returns the
    * full `exercises` array instead, whose length serves the same purpose. */

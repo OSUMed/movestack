@@ -16,6 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
 import { QuietButton } from '@/components/quiet/Button';
 import { AnimatedBar } from '@/components/quiet/AnimatedBar';
+import { FoundationCoverage } from '@/components/foundations/FoundationCoverage';
 import { MenuButton } from '@/components/quiet/MenuButton';
 import { Segmented } from '@/components/quiet/Segmented';
 import { useAnalytics } from '@/hooks/useAnalytics';
@@ -350,6 +351,8 @@ function ProgressScreen() {
           />
         </View>
       </Pressable>
+
+      <FoundationCoverage onOpenCollection={(id) => openExercises(id)} />
     </ScrollView>
   );
 }
