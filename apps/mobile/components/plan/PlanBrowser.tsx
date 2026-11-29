@@ -684,6 +684,7 @@ const makeStyles = (q: QuietPalette) =>
       alignItems: 'center',
       columnGap: space[2],
       minHeight: 48,
+      marginTop: space[2],
       marginBottom: space[2],
       paddingHorizontal: space[3],
       borderRadius: radius.field,
