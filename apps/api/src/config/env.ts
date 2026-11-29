@@ -27,8 +27,20 @@ const envSchema = z
     // No service-role or anon key needed here: verification only reads
     // Supabase's public signing keys.
     SUPABASE_URL: z.url({ message: 'must be the Supabase project URL' }),
+    MCP_PAT_SHA256: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/, 'must be a lowercase SHA-256 hex digest')
+      .optional(),
+    MCP_OWNER_ID: z.guid().optional(),
   })
   .superRefine((env, ctx) => {
+    if (!!env.MCP_PAT_SHA256 !== !!env.MCP_OWNER_ID) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MCP_PAT_SHA256'],
+        message: 'MCP_PAT_SHA256 and MCP_OWNER_ID must be configured together',
+      });
+    }
     if (env.NODE_ENV === 'production' && env.CORS_ORIGINS.length === 0) {
       ctx.addIssue({
         code: 'custom',

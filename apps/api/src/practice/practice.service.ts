@@ -60,7 +60,12 @@ export class PracticeService {
     )
       throw new NotFoundException('Exercise not found');
   }
-  complete(ownerId: string, exerciseIds: string[], requestId: string) {
+  complete(
+    ownerId: string,
+    exerciseIds: string[],
+    requestId: string,
+    timezone?: string,
+  ) {
     return this.locked(ownerId, async (tx) => {
       const ids = [...exerciseIds].sort();
       const previous = await tx.practiceRequest.findUnique({
@@ -76,7 +81,11 @@ export class PracticeService {
         });
       }
       await this.own(tx, ownerId, ids);
-      const behavioralDate = await this.day.recordingDate(tx, ownerId);
+      const behavioralDate = await this.day.recordingDate(
+        tx,
+        ownerId,
+        timezone,
+      );
       const logs = await tx.practiceLog.createManyAndReturn({
         data: ids.map((exerciseId) => ({
           ownerId,
@@ -103,13 +112,44 @@ export class PracticeService {
   /** A bounded batch, including sleeping exercises. Behavioral dates win
    * over timestamps, matching stats and analytics for legacy logs too. */
   week(ownerId: string, date: string, timezone: string) {
-    return this.prisma.$queryRaw`
+    return this.historyRange(ownerId, {
+      start: date,
+      end: addDays(date, 6),
+      timezone,
+    });
+  }
+
+  historyRange(
+    ownerId: string,
+    query: {
+      start: string;
+      end: string;
+      timezone: string;
+      exerciseIds?: string[];
+      limit?: number;
+      offset?: number;
+    },
+  ) {
+    const { start, end, timezone, exerciseIds, limit, offset = 0 } = query;
+    if (exerciseIds?.length === 0) return Promise.resolve([]);
+    const filter = exerciseIds
+      ? Prisma.sql`AND l.exercise_id IN (${Prisma.join(exerciseIds.map((id) => Prisma.sql`${id}::uuid`))})`
+      : Prisma.empty;
+    const pagination =
+      limit === undefined
+        ? Prisma.empty
+        : Prisma.sql`LIMIT ${limit} OFFSET ${offset}`;
+    return this.prisma.$queryRaw<
+      { id: string; exerciseId: string; performedAt: Date; date: string }[]
+    >`
       SELECT l.id, l.exercise_id AS "exerciseId", l.performed_at AS "performedAt",
         to_char(${logDay(timezone)}, 'YYYY-MM-DD') AS "date"
       FROM practice_logs l
       WHERE l.owner_id=${ownerId}::uuid
-        AND ${logDay(timezone)} BETWEEN ${date}::date AND ${date}::date + 6
-      ORDER BY l.performed_at, l.id`;
+        AND ${logDay(timezone)} BETWEEN ${start}::date AND ${end}::date
+      ${filter}
+      ORDER BY l.performed_at, l.id
+      ${pagination}`;
   }
 
   /** Date-only corrections never start/end a day or change its plan. The
@@ -220,7 +260,10 @@ export class PracticeService {
   }
   remove(ownerId: string, id: string) {
     return this.locked(ownerId, async (tx) => {
-      await tx.todayItem.deleteMany({ where: { ownerId, id } });
+      const { count } = await tx.todayItem.deleteMany({
+        where: { ownerId, id },
+      });
+      return { removed: count > 0 };
     });
   }
   reorder(ownerId: string, date: string, exerciseIds: string[]) {
