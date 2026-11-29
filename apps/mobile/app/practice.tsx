@@ -29,6 +29,7 @@ import { useEndReveal } from '@/hooks/useEndReveal';
 import { QuietSurface, useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { dayCopy, greetingFor, motifFor, practiceMeta } from '@/lib/dayCopy';
 import { eveningSummary } from '@/lib/eveningSummary';
+import { weekWithProgress } from '@/lib/practiceSample';
 import { weeklyGoal, type WeekExercise } from '@/lib/weekReflection';
 import { haptics } from '@/lib/haptics';
 import type { DayStatus, Exercise, TodayItem } from '@/lib/types';
@@ -123,6 +124,10 @@ function PracticeScreenContent() {
   const [status, setStatus] = useState<DayStatus>('not_started');
   const [rows, setRows] = useState<TodayItem[]>(sampleRows);
   const [logs, setLogs] = useState<Record<string, Log[]>>({});
+  // Set by the Fewer / More stepper: what each sample did earlier this week.
+  const [earlier, setEarlier] = useState<number[] | null>(null);
+  // Bumped to replay the journey in place when the stepper moves.
+  const [journeyKey, setJourneyKey] = useState(0);
   const [celebrating, setCelebrating] = useState(false);
   const [closing, setClosing] = useState(false);
   const [holdActive, setHoldActive] = useState(false);
@@ -203,13 +208,14 @@ function PracticeScreenContent() {
   // earlier completions, plus whatever you check off in this practice day.
   const today = localDate();
   const weekStats: WeekExercise[] = rows.map((item) => {
-    const sample = SAMPLES[Number(item.exerciseId.split('-').pop())];
+    const i = Number(item.exerciseId.split('-').pop());
+    const sample = SAMPLES[i];
     const todayLogs = logsFor(item.exerciseId);
     return {
       id: item.exerciseId,
       name: item.exercise.name,
       targetPerWeek: sample?.target ?? 0,
-      weekCount: (sample?.earlier ?? 0) + todayLogs.length,
+      weekCount: (earlier?.[i] ?? sample?.earlier ?? 0) + todayLogs.length,
       todayLogs,
     };
   });
@@ -273,12 +279,58 @@ function PracticeScreenContent() {
     setStatus('not_started');
     setRows(sampleRows());
     setLogs({});
+    setEarlier(null);
     setCelebrating(false);
     setClosing(false);
     setStamped(false);
     setRevealKey(0);
     nightGesture.set(0);
   }
+
+  // The stepper sits by the journey once the day has ended: it changes this
+  // week in place and replays the journey.
+  function setDone(n: number) {
+    const week = weekWithProgress(
+      SAMPLES.map((sample) => sample.target),
+      n,
+    );
+    setEarlier(week.earlier);
+    setLogs(
+      week.doneToday === null
+        ? {}
+        : {
+            [`practice-exercise-${week.doneToday}`]: [
+              { id: uuidv4(), performedAt: new Date().toISOString() },
+            ],
+          },
+    );
+    setStamped(true);
+    setJourneyKey((k) => k + 1);
+  }
+
+  const done = goal?.after ?? 0;
+  const planned = goal?.total ?? 0;
+  const stepper = (
+    <View style={practiceStyles.stepper}>
+      <Text style={practiceStyles.stepperLabel}>
+        Done this week: {done} of {planned}
+      </Text>
+      <View style={practiceStyles.stepperButtons}>
+        <QuietButton
+          label="Fewer"
+          variant="text"
+          disabled={done <= 0}
+          onPress={() => setDone(done - 1)}
+        />
+        <QuietButton
+          label="More"
+          variant="text"
+          disabled={done >= planned}
+          onPress={() => setDone(done + 1)}
+        />
+      </View>
+    </View>
+  );
 
   const { title, subtitle } = dayCopy({
     status: shown,
@@ -324,14 +376,16 @@ function PracticeScreenContent() {
       {shown === 'completed' && (
         <View style={styles.section}>
           <WeeklyJourney
+            key={journeyKey}
             total={goal?.total ?? 0}
             progress={goal?.after ?? 0}
             previous={goal?.before ?? 0}
             insight={summary.insight}
             milestone={summary.milestone}
             animate={stamped}
-            delay={REFLECTION_MS}
+            delay={journeyKey > 0 ? 150 : REFLECTION_MS}
           />
+          {stepper}
         </View>
       )}
 
@@ -454,4 +508,13 @@ const makePracticeStyles = (q: QuietPalette) =>
     },
     bannerText: { flex: 1, ...type('meta'), color: q.secondary },
     heading: { marginTop: space[4] },
+    stepper: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      columnGap: space[3],
+      marginTop: space[2],
+    },
+    stepperLabel: { flex: 1, ...type('label'), color: q.text },
+    stepperButtons: { flexDirection: 'row', columnGap: space[2] },
   });
