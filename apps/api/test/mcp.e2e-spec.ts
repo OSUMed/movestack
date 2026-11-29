@@ -1,10 +1,11 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { vi } from 'vitest';
 import type { PrismaService } from '../src/prisma/prisma.service.js';
+import { FoundationsService } from '../src/foundations/foundations.service.js';
 import { SupabaseAuth } from '../src/auth/supabase-auth.provider.js';
 import { FakeJwtAuth, signTestToken } from './support/fake-jwt-auth.js';
 import {
@@ -194,24 +195,51 @@ describe('MoveStack MCP over Streamable HTTP', () => {
         metadata: { tags: ['rotation'] },
       },
     });
-    expect(await call('get_exercise', { exerciseId })).toMatchObject({
+    const detail = await call<{
+      exercise: { collectionExercises: { collectionId: string }[] };
+    }>('get_exercise', { exerciseId });
+    expect(detail).toMatchObject({
       exercise: {
         id: exerciseId,
         notes: 'Keep ribs supported',
         description: baseExercise.description,
         metadata: { equipment: ['mat'], tags: ['rotation'] },
         media: [{ url: media.url }],
-        collectionExercises: expect.arrayContaining([
-          expect.objectContaining({ collectionId: shoulder.id }),
-          expect.objectContaining({ collectionId: rotation.id }),
-        ]),
       },
     });
+    expect(
+      detail.exercise.collectionExercises
+        .map(({ collectionId }) => collectionId)
+        .sort(),
+    ).toEqual([shoulder.id, rotation.id].sort());
     expect(
       await call('search_exercises', { search: 'snow angel' }),
     ).toMatchObject({
       items: [expect.objectContaining({ id: exerciseId })],
     });
+
+    expect(
+      await call('get_collection', { collectionId: shoulder.id }),
+    ).toMatchObject({
+      exercises: { items: [{ exerciseId, position: 4 }] },
+    });
+    await prisma.exercise.create({
+      data: { ownerId, name: baseExercise.name },
+    });
+    const ambiguous = await call<{
+      status: string;
+      candidates: { id: string }[];
+    }>('create_exercise', baseExercise);
+    expect(ambiguous.status).toBe('ambiguous');
+    expect(ambiguous.candidates.map(({ id }) => id)).toContain(exerciseId);
+    expect(
+      await prisma.exercise.count({
+        where: {
+          ownerId,
+          name: { equals: baseExercise.name, mode: 'insensitive' },
+        },
+      }),
+    ).toBe(2);
 
     const invalid = await client.callTool({
       name: 'update_exercise',
@@ -258,5 +286,216 @@ describe('MoveStack MCP over Streamable HTTP', () => {
       (await prisma.exercise.findUnique({ where: { id: otherExercise.id } }))
         ?.notes,
     ).toBeNull();
+  });
+
+  it('schedules all Plan target types, handles move retries and removes only assignments', async () => {
+    const exercise = await prisma.exercise.create({
+      data: { ownerId, name: 'Plan fixture' },
+    });
+    const collection = await prisma.collection.create({
+      data: { ownerId, name: 'Scheduled collection' },
+    });
+    const workout = await prisma.workout.create({
+      data: { ownerId, name: 'Scheduled workout' },
+    });
+    const other = await prisma.exercise.create({
+      data: { ownerId: otherId, name: 'Foreign Plan fixture' },
+    });
+    const from = '2040-05-01';
+    const to = '2040-05-02';
+    const input = { date: from, targetType: 'exercise', targetId: exercise.id };
+    const { assignment } = await call<{ assignment: { id: string } }>(
+      'schedule_plan_item',
+      input,
+    );
+    expect(await call('schedule_plan_item', input)).toMatchObject({
+      assignment: { id: assignment.id },
+    });
+    await call('schedule_plan_item', {
+      date: to,
+      targetType: 'collection',
+      targetId: collection.id,
+    });
+    await call('modify_plan_item', {
+      assignmentId: assignment.id,
+      action: 'move',
+      date: to,
+    });
+    await call('schedule_plan_item', {
+      date: to,
+      targetType: 'workout',
+      targetId: workout.id,
+    });
+    await call('modify_plan_item', {
+      assignmentId: assignment.id,
+      action: 'move',
+      date: to,
+    });
+    expect(await call('get_plan', { start: from, end: to })).toMatchObject({
+      items: [
+        {
+          date: to,
+          targetType: 'collection',
+          name: collection.name,
+          position: 0,
+        },
+        {
+          assignmentId: assignment.id,
+          date: to,
+          targetType: 'exercise',
+          name: exercise.name,
+          position: 1,
+        },
+        { date: to, targetType: 'workout', name: workout.name, position: 2 },
+      ],
+    });
+    const cross = await client.callTool({
+      name: 'schedule_plan_item',
+      arguments: { ...input, targetId: other.id },
+    });
+    expect(cross.isError).toBe(true);
+    const tooLong = await client.callTool({
+      name: 'get_plan',
+      arguments: { start: from, end: '2041-01-01' },
+    });
+    expect(tooLong.isError).toBe(true);
+    await call('modify_plan_item', {
+      assignmentId: assignment.id,
+      action: 'remove',
+    });
+    expect(
+      await prisma.exercise.findUnique({ where: { id: exercise.id } }),
+    ).not.toBeNull();
+  });
+
+  it('adds to Today, logs once per request ID, and keeps completed logs after removing the assignment', async () => {
+    const exercise = await prisma.exercise.create({
+      data: { ownerId, name: 'Today fixture' },
+    });
+    const input = { exerciseIds: [exercise.id] };
+    const queue = await call<{ date: string }>('add_exercises_to_today', input);
+    expect(await call('add_exercises_to_today', input)).toMatchObject({
+      date: queue.date,
+      added: 0,
+    });
+    const { items } = await call<{
+      items: { assignmentId: string; exerciseId: string; completed: boolean }[];
+    }>('get_today', {});
+    const item = items.find((entry) => entry.exerciseId === exercise.id);
+    expect(item?.completed).toBe(false);
+    const requestId = randomUUID();
+    const first = await call<{ logs: { id: string; date: string }[] }>(
+      'log_practice',
+      { ...input, requestId },
+    );
+    expect(first.logs[0].date).toBe(queue.date);
+    expect(await call('log_practice', { ...input, requestId })).toEqual(first);
+    await call('log_practice', { ...input, requestId: randomUUID() });
+    const completedQueue = await call<{
+      items: { exerciseId: string; completed: boolean }[];
+    }>('get_today', {});
+    expect(
+      completedQueue.items.find(({ exerciseId }) => exerciseId === exercise.id)
+        ?.completed,
+    ).toBe(true);
+    expect(
+      await call('remove_today_assignment', {
+        assignmentId: item?.assignmentId,
+      }),
+    ).toMatchObject({ removed: true });
+    expect(
+      await prisma.practiceLog.count({
+        where: { ownerId, exerciseId: exercise.id },
+      }),
+    ).toBe(2);
+  });
+
+  it('filters dated history, pages logs, and returns existing analytics and Foundation recommendations', async () => {
+    const exercise = await prisma.exercise.create({
+      data: { ownerId, name: 'History fixture', frequency: 'daily' },
+    });
+    const collection = await prisma.collection.create({
+      data: { ownerId, name: 'History collection' },
+    });
+    const foreign = await prisma.collection.create({
+      data: { ownerId: otherId, name: 'Foreign history collection' },
+    });
+    await call('add_exercise_to_collection', {
+      collectionId: collection.id,
+      exerciseId: exercise.id,
+    });
+    for (const date of ['2026-06-01', '2026-06-02']) {
+      await call('log_practice', {
+        exerciseIds: [exercise.id],
+        requestId: randomUUID(),
+        date,
+        timezone: 'America/Los_Angeles',
+      });
+    }
+    const range = {
+      start: '2026-06-01',
+      end: '2026-06-30',
+      timezone: 'America/Los_Angeles',
+    };
+    expect(
+      await call('get_practice_history', {
+        ...range,
+        collectionId: collection.id,
+        limit: 1,
+      }),
+    ).toMatchObject({
+      items: [{ exerciseId: exercise.id, date: '2026-06-01' }],
+      nextOffset: 1,
+    });
+    expect(
+      await call('get_practice_history', {
+        ...range,
+        exerciseId: exercise.id,
+        limit: 1,
+        offset: 1,
+      }),
+    ).toMatchObject({
+      items: [{ exerciseId: exercise.id, date: '2026-06-02' }],
+      nextOffset: null,
+    });
+    expect(
+      (
+        await client.callTool({
+          name: 'get_practice_history',
+          arguments: { ...range, collectionId: foreign.id },
+        })
+      ).isError,
+    ).toBe(true);
+    expect(
+      await call('get_practice_analytics', {
+        date: '2026-06-03',
+        days: 7,
+        timezone: range.timezone,
+        collectionId: collection.id,
+      }),
+    ).toMatchObject({
+      exercises: {
+        items: [
+          {
+            exerciseId: exercise.id,
+            frequency: 'daily',
+            lastPracticedDate: '2026-06-02',
+          },
+        ],
+      },
+      collections: { items: [{ id: collection.id }] },
+    });
+    await app
+      .get(FoundationsService)
+      .install(ownerId, { dryRun: false, resolutions: {} });
+    const overview = await call<{
+      installed: boolean;
+      recommendations: { workoutId: string; reason: string }[];
+    }>('get_foundation_overview', {
+      timezone: 'America/Los_Angeles',
+    });
+    expect(overview.installed).toBe(true);
+    expect(overview.recommendations[0]?.workoutId).toEqual(expect.any(String));
+    expect(overview.recommendations[0]?.reason).toEqual(expect.any(String));
   });
 });

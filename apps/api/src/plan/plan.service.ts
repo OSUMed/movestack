@@ -175,10 +175,26 @@ export class PlanService {
    * same-day reordering is reorderDay(). */
   async move(ownerId: string, id: string, dto: MovePlanItemDto) {
     return this.locked(ownerId, async (tx) => {
-      const item = await tx.planItem.findFirst({ where: { id, ownerId } });
-      assertFound(item, 'Plan item not found');
+      const item = assertFound(
+        await tx.planItem.findFirst({ where: { id, ownerId } }),
+        'Plan item not found',
+      );
 
       const date = new Date(dto.date);
+      if (item.date.getTime() === date.getTime()) return item;
+      const duplicate = await tx.planItem.findFirst({
+        where: {
+          ownerId,
+          date,
+          targetType: item.targetType,
+          targetId: item.targetId,
+        },
+        select: { id: true },
+      });
+      if (duplicate)
+        throw new ConflictException(
+          'Already scheduled on the destination date',
+        );
       const siblings = await tx.planItem.findMany({
         where: { ownerId, date, id: { not: id } },
       });

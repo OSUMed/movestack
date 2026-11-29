@@ -1,4 +1,4 @@
-import { HttpException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import { addCollectionExerciseSchema } from '../collections/collections.schemas.js';
@@ -13,17 +13,9 @@ import {
 import { ExercisesService } from '../exercises/exercises.service.js';
 import { WorkoutsService } from '../workouts/workouts.service.js';
 
-const pagination = {
-  offset: z.number().int().min(0).default(0),
-  limit: z.number().int().min(1).max(100).default(30),
-};
-const read = { readOnlyHint: true, openWorldHint: false };
-const write = {
-  readOnlyHint: false,
-  destructiveHint: false,
-  idempotentHint: true,
-  openWorldHint: false,
-};
+import { page, pagination, read, toolResult, write } from './mcp.result.js';
+import { McpAnalytics } from './mcp.analytics.js';
+import { McpPlanning } from './mcp.planning.js';
 
 const link = z
   .url({ protocol: /^https?$/ })
@@ -68,41 +60,14 @@ const patch = createExerciseSchema
     'Supply at least one change',
   );
 
-function page<T>(rows: T[], offset: number, limit: number) {
-  return {
-    items: rows.slice(offset, offset + limit),
-    nextOffset: offset + limit < rows.length ? offset + limit : null,
-  };
-}
-
-export async function toolResult(work: () => Promise<Record<string, unknown>>) {
-  try {
-    const data = await work();
-    return {
-      content: [{ type: 'text' as const, text: JSON.stringify(data) }],
-      structuredContent: data,
-    };
-  } catch (error) {
-    // Do not relay Prisma diagnostics, request bodies or connection strings.
-    const status = error instanceof HttpException ? error.getStatus() : 500;
-    const text =
-      status === 404
-        ? 'Resource not found in your MoveStack account. Search for a current ID.'
-        : status === 400 || status === 409
-          ? error instanceof HttpException
-            ? error.message
-            : 'Review the supplied data.'
-          : 'MoveStack could not complete the operation. Check service availability before retrying.';
-    return { isError: true, content: [{ type: 'text' as const, text }] };
-  }
-}
-
 @Injectable()
 export class McpTools {
   constructor(
     private readonly exercises: ExercisesService,
     private readonly collections: CollectionsService,
     private readonly workouts: WorkoutsService,
+    private readonly planning: McpPlanning,
+    private readonly analytics: McpAnalytics,
   ) {}
 
   forOwner(ownerId: string) {
@@ -298,6 +263,8 @@ export class McpTools {
         }),
     );
 
+    this.planning.register(server, ownerId);
+    this.analytics.register(server, ownerId);
     return server;
   }
 }

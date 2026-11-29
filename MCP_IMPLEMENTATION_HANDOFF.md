@@ -13,7 +13,7 @@ uses its own guard and keeps the Supabase JWT guard for the REST API. The
 guard checks the configured digest and resolves an existing profile. Tools
 receive only the verified owner ID. The deployment assumes Render's HTTPS
 ingress overwrites the forwarded scheme and is the only production ingress;
-untrusted browser origins are rejected.
+untrusted browser origins are rejected. [Render HTTPS proxy](https://render.com/tutorials/web-service-vs-static-site/web-services)
 
 - `search_exercises`, `get_exercise`, `create_exercise`, `update_exercise`,
   `attach_exercise_video`.
@@ -32,6 +32,47 @@ original media entry. Native library tools keep their existing behavior.
 The MCP module wires the existing feature modules. Shared changes are
 limited to the AppModule import, configuration, and reuse-safe exercise and
 collection operations. No database migration.
+
+## Scheduling, practice and analytics
+
+- `get_plan`, `schedule_plan_item`, and `modify_plan_item` work with Plan
+  assignment IDs and explicit ISO dates. Plan holds exercise, collection
+  and workout references. Same-date retries leave assignments in place.
+- `get_today`, `add_exercises_to_today`, and `remove_today_assignment` use
+  the separate Today exercise queue. Today returns completion status using
+  existing statistics.
+- `log_practice` uses the existing request ledger. Reuse the same UUID for a
+  retry and create a fresh UUID for another legitimate completion. Current-day
+  logging records the resolved behavioral date. A supplied date uses the native
+  historical correction path for one exercise and preserves existing logs.
+- `get_practice_history` returns paged date-stamped logs for up to 93 days.
+  Exercise and collection filters use owner-scoped IDs and current membership.
+  `get_practice_analytics` returns existing 7-, 14-, or 28-day comparison
+  windows and last-practiced dates. There is no practice-duration field in
+  the current log schema.
+- `get_foundation_overview` exposes existing coverage and suggested workout
+  reasons. It reports whether the account already has Foundations installed.
+
+MCP defaults to the account's timezone (UTC when it is unset). Date-aware
+tools accept an explicit IANA timezone where it applies, without changing
+profile settings. Plan stores date-only assignments. Neither tool listing
+nor media attachment fetches external URLs.
+
+Integration points for future merges include the AppModule, Nest provider
+exports for Plan and Practice, Plan's owner-locked move, and the shared
+practice date and history methods. MCP relies on the Foundations module
+already present in its base branch. No migration or recommendation
+algorithm was added.
+
+## Changed paths
+
+- `apps/api/src/mcp/` contains the transport, guard, module, tool handlers,
+  and shared input and result helpers.
+- `apps/api/src/app.module.ts` and the API environment schema wire and
+  configure MCP. The API workspace manifest and lockfile add the MCP SDK.
+- The exercise, collection, day, Plan, and practice modules provide the
+  shared service operations. The Foundations service is reused as shipped.
+- `apps/api/test/mcp.e2e-spec.ts` exercises the endpoint through an SDK client.
 
 ## Configure and connect
 
@@ -52,7 +93,8 @@ collection operations. No database migration.
    only after an approved deploy. Send the bearer header on every request.
 
 **Claude.** In Customize → Connectors, add a custom connector with the public
-HTTPS endpoint and add the `Authorization` request header with the value
+HTTPS endpoint. Choose **No sign in** for OAuth configuration and add the
+`Authorization` request header with the value
 `Bearer <PAT>`. This fixed-credential connection is for personal use.
 Shared workspace connectors would give their users the mapped account's
 access. Claude documents custom remote connectors on Free, Pro, Max, Ultra,
@@ -70,14 +112,18 @@ support for Pro. A supported OAuth design would be a separate milestone.
 
 The local SDK client tests discovery, authentication and REST guard isolation,
 owner scoping, concurrent create retries, partial updates, additive membership,
-and idempotent video attachment against real PostgreSQL. Client setup follows
-official documentation. End-to-end Claude and ChatGPT connections remain
-unverified.
+and idempotent video attachment against real PostgreSQL. The suite also
+checks Plan moves and deletes, Today completion, log retries, history
+pagination, and the existing analytics and Foundation recommendations.
+All 21 API integration tests passed against a disposable local database.
+`npm run check` passed formatting, lint, type checking, and API and web
+builds. The workspace suites passed 520 tests with one mobile test skipped.
+Client setup follows official documentation. End-to-end Claude and ChatGPT
+connections remain unverified.
 
 Render serves `movestack-api` from `deploy`. After approval, configure the
 two MCP values in the service dashboard, deploy through that branch, verify
 `/ready`, then perform MCP discovery with the bearer header. Keep production
 credentials out of repository files and shell history.
 
-Phase 2 covers Plan, Today and practice logging. Phase 3 covers practice
-history, analytics, Foundation Coverage and existing workout recommendations.
+Remaining work is an approved Render rollout and direct connector testing. ChatGPT authenticated connection requires an approved OAuth design.
