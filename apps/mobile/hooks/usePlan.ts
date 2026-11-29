@@ -57,7 +57,17 @@ function usePlanCache() {
           );
       }
     },
-    settle: () => client.invalidateQueries(filter),
+    // A successful change can also change Foundation coverage's "planned"
+    // flags and which workouts it suggests (see useFoundationsOverview).
+    settle: (_data?: unknown, error?: unknown) =>
+      Promise.all([
+        client.invalidateQueries(filter),
+        error
+          ? undefined
+          : client.invalidateQueries({
+              queryKey: ['practice', 'foundations', owner],
+            }),
+      ]),
   };
 }
 

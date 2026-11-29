@@ -34,6 +34,7 @@ import {
   targetKey,
 } from '@/lib/planWorkspace';
 import { todaySuggestions } from '@/lib/todaySuggestions';
+import { isFoundation } from '@/lib/foundations';
 import type { Collection, Exercise, Workout } from '@/lib/types';
 import {
   radius,
@@ -46,7 +47,7 @@ import { chevron } from './PlanBoard';
 import { usePlanDrag } from './PlanDrag';
 import { PlanEntityRow } from './PlanEntityRow';
 
-type Section = 'suggestions' | 'collections' | 'workouts';
+type Section = 'suggestions' | 'foundations' | 'collections' | 'workouts';
 type BrowserView =
   | { kind: 'root' | Section }
   | { kind: 'inspect'; target: PlanTarget; parent?: string };
@@ -70,6 +71,7 @@ export type PlanBrowserActions = {
 
 const titles: Record<Section, string> = {
   suggestions: 'Suggested Exercises',
+  foundations: 'Foundations',
   collections: 'Collections',
   workouts: 'Workouts',
 };
@@ -176,6 +178,31 @@ export function PlanBrowser({
     [exercises.data, practice.stats.data, practice.today.data],
   );
 
+  // Foundations are ordinary collections and workouts, gathered in one place
+  // (most important first) once the pack is installed.
+  const foundationCollections = useMemo(
+    () =>
+      (collections.data ?? [])
+        .filter(isFoundation)
+        .sort(
+          (a, b) =>
+            (b.metadata?.foundation?.priority ?? 0) -
+              (a.metadata?.foundation?.priority ?? 0) ||
+            a.name.localeCompare(b.name),
+        ),
+    [collections.data],
+  );
+  const foundationWorkouts = useMemo(
+    () =>
+      (workouts.data ?? [])
+        .filter(isFoundation)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [workouts.data],
+  );
+  const sections = (Object.keys(titles) as Section[]).filter(
+    (section) => section !== 'foundations' || foundationCollections.length > 0,
+  );
+
   const query = search.trim().toLowerCase();
   const inspector = activeView.kind === 'inspect' ? activeView : null;
   const activeTarget =
@@ -213,6 +240,19 @@ export function PlanBrowser({
       return suggestions.map(({ exercise }) => ({
         target: exerciseTarget(exercise),
       }));
+    if (activeView.kind === 'foundations')
+      return [
+        ...foundationCollections.map((entry) => ({
+          target: collectionTarget(entry),
+          detail: 'Collection',
+        })),
+        ...foundationWorkouts.map((entry) => ({
+          target: workoutTarget(entry),
+          detail: ['Workout', exerciseCountLabel(entry._count?.exercises)]
+            .filter(Boolean)
+            .join(' · '),
+        })),
+      ];
     if (activeView.kind === 'collections')
       return (collections.data ?? []).map((entry) => ({
         target: collectionTarget(entry),
@@ -247,6 +287,8 @@ export function PlanBrowser({
     collection.data,
     workout.data,
     suggestions,
+    foundationCollections,
+    foundationWorkouts,
     collections.data,
     workouts.data,
     exercises.data,
@@ -285,25 +327,29 @@ export function PlanBrowser({
         day.isPending ||
         practice.stats.isPending ||
         practice.today.isPending
-      : activeView.kind === 'collections'
-        ? collections.isPending
-        : activeView.kind === 'workouts'
-          ? workouts.isPending
-          : !!query &&
-            (exercises.isPending ||
-              collections.isPending ||
-              workouts.isPending);
+      : activeView.kind === 'foundations'
+        ? collections.isPending || workouts.isPending
+        : activeView.kind === 'collections'
+          ? collections.isPending
+          : activeView.kind === 'workouts'
+            ? workouts.isPending
+            : !!query &&
+              (exercises.isPending ||
+                collections.isPending ||
+                workouts.isPending);
   const errors = inspector
     ? [detailQuery]
     : activeView.kind === 'suggestions'
       ? [exercises, day, practice.stats, practice.today]
-      : activeView.kind === 'collections'
-        ? [collections]
-        : activeView.kind === 'workouts'
-          ? [workouts]
-          : query
-            ? [exercises, collections, workouts]
-            : [];
+      : activeView.kind === 'foundations'
+        ? [collections, workouts]
+        : activeView.kind === 'collections'
+          ? [collections]
+          : activeView.kind === 'workouts'
+            ? [workouts]
+            : query
+              ? [exercises, collections, workouts]
+              : [];
   const failed = errors.filter((result) => result.isError);
   const isRoot = activeView.kind === 'root';
   const rootSections = isRoot && !query;
@@ -410,7 +456,7 @@ export function PlanBrowser({
             ListHeaderComponent={
               rootSections ? (
                 <View>
-                  {(Object.keys(titles) as Section[]).map((section) => (
+                  {sections.map((section) => (
                     <Pressable
                       key={section}
                       accessibilityRole="button"
