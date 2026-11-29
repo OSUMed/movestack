@@ -282,7 +282,10 @@ export class DayService {
   async recordingDate(
     tx: Prisma.TransactionClient,
     ownerId: string,
+    timezone?: string,
   ): Promise<Date | null> {
+    if (timezone)
+      return toDate((await this.resolve(tx, ownerId, timezone)).date);
     const profile = await tx.profile.findUniqueOrThrow({
       where: { id: ownerId },
       select: { timezone: true },
