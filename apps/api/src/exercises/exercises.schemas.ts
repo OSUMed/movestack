@@ -9,7 +9,7 @@ export const frequencySchema = z.enum(FREQUENCIES);
 const metadataSchema = z.record(z.string(), z.unknown());
 
 export const createExerciseSchema = z.object({
-  priority: z.number().int().min(1).max(5).optional(),
+  priority: z.number().int().min(0).max(5).optional(),
   targetPerWeek: z.number().int().min(0).max(7).optional(),
   /** How often to practice it. Unset = derive from targetPerWeek - see scheduling.util.ts. */
   frequency: frequencySchema.nullable().optional(),
@@ -57,7 +57,7 @@ export type BulkNewCollectionDto = z.infer<typeof bulkNewCollectionSchema>;
 
 export const bulkUpdateExerciseSchema = z.object({
   id: resourceIdSchema,
-  priority: z.number().int().min(1).max(5).optional(),
+  priority: z.number().int().min(0).max(5).optional(),
   frequency: frequencySchema.nullable().optional(),
   /** The exercise's complete desired collection membership - a mix of real
    * collection UUIDs and/or `tempId`s from `newCollections`. Omitted means
