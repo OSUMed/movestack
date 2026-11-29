@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { resourceIdSchema } from '../common/resource-id.schema.js';
-import { dateSchema } from '../practice/practice.schemas.js';
+import { contextSchema, dateSchema } from '../practice/practice.schemas.js';
 
 export { dateSchema };
 
@@ -39,3 +39,17 @@ export const listPlanQuerySchema = z.object({
   end: dateSchema,
 });
 export type ListPlanQuery = z.infer<typeof listPlanQuerySchema>;
+
+export const clearPlanSchema = z.discriminatedUnion('scope', [
+  z.strictObject({ scope: z.literal('day'), date: dateSchema }),
+  z.strictObject({
+    scope: z.literal('future'),
+    timezone: contextSchema.shape.timezone,
+  }),
+]);
+export type ClearPlanDto = z.infer<typeof clearPlanSchema>;
+
+export const copyPlanDaySchema = z
+  .strictObject({ from: dateSchema, to: dateSchema })
+  .refine(({ from, to }) => from !== to, 'Choose a different date');
+export type CopyPlanDayDto = z.infer<typeof copyPlanDaySchema>;

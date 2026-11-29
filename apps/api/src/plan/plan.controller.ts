@@ -15,6 +15,8 @@ import { resourceIdSchema } from '../common/resource-id.schema.js';
 import type { SupabaseUser } from '../auth/supabase-user.interface.js';
 import { PlanService } from './plan.service.js';
 import {
+  clearPlanSchema,
+  copyPlanDaySchema,
   createPlanItemSchema,
   listPlanQuerySchema,
   movePlanItemSchema,
@@ -43,6 +45,24 @@ export class PlanController {
     dto: z.infer<typeof createPlanItemSchema>,
   ) {
     return this.plan.create(user.id, dto);
+  }
+
+  @Post('clear')
+  @HttpCode(200)
+  clear(
+    @CurrentUser() user: SupabaseUser,
+    @Body({ schema: clearPlanSchema }) dto: z.infer<typeof clearPlanSchema>,
+  ) {
+    return this.plan.clear(user.id, dto);
+  }
+
+  @Post('copy-day')
+  @HttpCode(200)
+  copyDay(
+    @CurrentUser() user: SupabaseUser,
+    @Body({ schema: copyPlanDaySchema }) dto: z.infer<typeof copyPlanDaySchema>,
+  ) {
+    return this.plan.copyDay(user.id, dto);
   }
 
   // Declared before :id, mirroring exercises.controller.ts's bulk/update -
