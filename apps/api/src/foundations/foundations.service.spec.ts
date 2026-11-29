@@ -11,6 +11,7 @@ import {
   FOUNDATION_WORKOUTS,
 } from './foundations.data.js';
 import { FoundationsService } from './foundations.service.js';
+import { PracticeService } from '../practice/practice.service.js';
 
 // Real queries against the local database (see test-prisma.ts): the install
 // transaction, ownership triggers and the coverage SQL, not mocks of them.
@@ -26,12 +27,17 @@ describe('FoundationsService', () => {
     'lib-fdn@test.local',
     'cov-fdn@test.local',
     'edit-fdn@test.local',
+    'unified-fdn@test.local',
   ];
   const ids: Record<string, string> = {};
 
   beforeAll(async () => {
     prisma = createTestPrisma();
-    service = new FoundationsService(prisma, day);
+    service = new FoundationsService(
+      prisma,
+      day,
+      new PracticeService(prisma, day),
+    );
     for (const email of emails)
       ids[email] = await createTestUser(prisma, email);
   });
@@ -348,5 +354,58 @@ describe('FoundationsService', () => {
     expect(byKey.get(x)!.scheduled).toBe(false);
     for (const r of overview.recommendations)
       expect(r.exerciseIds.length).toBe(r.exerciseCount);
+  });
+  it('uses the shared collection columns, never recreates a deleted collection, and counts only active goals', async () => {
+    const owner = ids['unified-fdn@test.local'];
+    await service.install(owner, { dryRun: false, resolutions: {} });
+    const collections = await prisma.collection.findMany({
+      where: { ownerId: owner },
+    });
+    expect(collections).toHaveLength(14);
+    // Curated defaults live in the same columns as every collection.
+    expect(collections.every((c) => c.weeklyTarget === 1)).toBe(true);
+    const def = FOUNDATION_COLLECTIONS[0];
+    const first = collections.find((c) => c.name === def.name)!;
+    expect(first.priority).toBe(def.priority);
+    expect(
+      (first.metadata as { foundation: Record<string, unknown> }).foundation,
+    ).not.toHaveProperty('weeklyTarget');
+
+    // Deleting one on purpose: a rerun reports it removed and leaves it gone.
+    const deleted = collections[1];
+    await prisma.collection.delete({ where: { id: deleted.id } });
+    const dry = await service.install(owner, { dryRun: true, resolutions: {} });
+    expect(dry.summary.createCollections).toBe(0);
+    expect(dry.collections.filter((c) => c.action === 'removed')).toHaveLength(
+      1,
+    );
+    await service.install(owner, { dryRun: false, resolutions: {} });
+    expect(await prisma.collection.count({ where: { ownerId: owner } })).toBe(
+      13,
+    );
+
+    // Sleeping one and setting another to target 0 drops them from the total;
+    // their own settings are kept.
+    const [sleepy, zero] = collections.filter((c) => c.id !== deleted.id);
+    await prisma.collection.update({
+      where: { id: sleepy.id },
+      data: { sleeping: true },
+    });
+    await prisma.collection.update({
+      where: { id: zero.id },
+      data: { weeklyTarget: 0 },
+    });
+    const overview = await service.overview(owner);
+    expect(overview.total).toBe(11);
+    const s = overview.collections.find((c) => c.collectionId === sleepy.id)!;
+    expect(s).toMatchObject({
+      sleeping: true,
+      active: false,
+      covered: false,
+      weeklyTarget: 1,
+    });
+    expect(
+      overview.recommendations.flatMap((r) => r.collectionKeys),
+    ).not.toContain(s.key);
   });
 });

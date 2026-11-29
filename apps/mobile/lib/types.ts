@@ -12,22 +12,18 @@ export interface PracticeLog {
   performedAt: string;
 }
 
-export type Frequency =
-  | 'daily'
-  | 'every_other_day'
-  | 'three_per_week'
-  | 'two_per_week'
-  | 'weekly'
-  | 'as_needed';
-
 export type PracticeStatus =
   'on_track' | 'needs_attention' | 'no_target' | 'not_started';
 
 export interface PracticeStats {
   exerciseId: string;
+  /** The exercise's name (stats endpoint). */
+  name?: string;
   priority: number;
+  /** Weekly Target, 0-7; cadence is derived from it. */
   targetPerWeek: number;
-  frequency: Frequency;
+  /** Sleeping: no goal while it sleeps (its target is kept). */
+  sleeping?: boolean;
   trackingStartedDate: string | null;
   lastCompletedDate: string | null;
   count14: number;

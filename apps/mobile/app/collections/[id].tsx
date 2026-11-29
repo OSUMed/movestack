@@ -10,6 +10,9 @@ import {
   View,
 } from 'react-native';
 import { CollectionFormSheet } from '@/components/exercises/CollectionFormSheet';
+import { CollectionGoalControls } from '@/components/exercises/CollectionGoalControls';
+import { AttributePills } from '@/components/quiet/AttributePills';
+import { isFoundation } from '@/lib/foundations';
 import { ExercisePickerSheet } from '@/components/exercises/ExercisePickerSheet';
 import { QuietButton } from '@/components/quiet/Button';
 import { SwipeRow, closeOpenRow } from '@/components/quiet/SwipeRow';
@@ -18,6 +21,7 @@ import {
   removeFromCollection,
   restoreToCollection,
   useCollection,
+  useCollectionProgress,
   useDeleteCollection,
   useInvalidateCollections,
   useUpdateCollection,
@@ -47,6 +51,9 @@ export default function CollectionDetailScreen() {
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: collection, isPending, isError } = useCollection(id);
+  // This week's progress from the shared collection progress (distinct
+  // practice days of its current exercises, completed logs only).
+  const progress = useCollectionProgress().data?.find((c) => c.id === id);
   const update = useUpdateCollection(id);
   const del = useDeleteCollection();
   const invalidate = useInvalidateCollections();
@@ -69,6 +76,13 @@ export default function CollectionDetailScreen() {
   }
 
   const members = collection.exercises ?? [];
+  const target = collection.weeklyTarget ?? 0;
+  const days = progress?.weekDays.length ?? 0;
+  const weekLine = collection.sleeping
+    ? 'Sleeping'
+    : target > 0
+      ? `${Math.min(days, target)} of ${target} this week`
+      : `No weekly goal · active ${days} ${days === 1 ? 'day' : 'days'} this week`;
 
   async function remove(exerciseId: string, name: string, position: number) {
     try {
@@ -111,7 +125,9 @@ export default function CollectionDetailScreen() {
   function deleteCollection() {
     confirmDestructive(
       `Delete ${collection!.name}?`,
-      'The collection is removed. Its exercises stay in your library.',
+      (collection!.weeklyTarget ?? 0) > 0
+        ? 'This collection and its weekly goal will be removed. Its exercises and practice history will be kept.'
+        : 'This collection will be removed. Its exercises and practice history will be kept.',
       'Delete',
       async () => {
         try {
@@ -182,9 +198,16 @@ export default function CollectionDetailScreen() {
                 />
               </Pressable>
             </View>
+            {isFoundation(collection) && (
+              <AttributePills
+                pills={[{ key: 'f', label: 'Foundation', emphasized: true }]}
+              />
+            )}
             {collection.description ? (
               <Text style={styles.muted}>{collection.description}</Text>
             ) : null}
+            <Text style={styles.count}>{weekLine}</Text>
+            <CollectionGoalControls collection={collection} hints />
             <View style={styles.headerRow}>
               <Text style={styles.count}>
                 {members.length}{' '}

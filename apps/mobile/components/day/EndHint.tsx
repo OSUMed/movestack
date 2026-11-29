@@ -21,7 +21,7 @@ export function EndHint({ onPress }: { onPress: () => void }) {
         weight="regular"
         tintColor={q.strongAccent}
       />
-      <Text style={styles.text}>Swipe up to end your day</Text>
+      <Text style={styles.text}>Swipe up to end the day</Text>
     </Pressable>
   );
 }

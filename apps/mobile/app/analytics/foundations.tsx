@@ -60,8 +60,10 @@ function FoundationsBody() {
         <FlatList
           data={rows}
           keyExtractor={(c) => c.key}
+          contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{
             paddingHorizontal: gutter,
+            paddingTop: space[3],
             paddingBottom: space[8],
           }}
           refreshControl={
@@ -74,7 +76,7 @@ function FoundationsBody() {
           ListHeaderComponent={
             <View style={styles.head}>
               <Text style={styles.value}>
-                {data.covered} of {data.total} practiced this week
+                {data.covered} of {data.total} covered this week
               </Text>
               <AnimatedBar
                 percent={data.total ? (data.covered / data.total) * 100 : 0}

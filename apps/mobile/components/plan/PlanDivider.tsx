@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Keyboard, StyleSheet, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
@@ -12,7 +12,6 @@ import { useQuietStyles } from '@/hooks/useQuiet';
 import { haptics } from '@/lib/haptics';
 import {
   nearestSplit,
-  resistSplit,
   SPLITS,
   SPLIT_ORDER,
   type SplitName,
@@ -26,6 +25,7 @@ const splitLabels: Record<SplitName, string> = {
   browse: 'More browse space',
   balanced: 'Balanced',
   schedule: 'More schedule space',
+  board: 'Board only',
 };
 const spring = {
   ...motion.springFallback,
@@ -61,6 +61,7 @@ export function PlanSplit({
   function commit(next: SplitName) {
     const state = usePlanWorkspaceStore.getState();
     if (state.split === next) return;
+    if (next === 'board') Keyboard.dismiss();
     state.setSplit(next);
     haptics.softSnap();
   }
@@ -84,14 +85,10 @@ export function PlanSplit({
       const height = size.get();
       if (!height) return;
       velocity.set(e.velocityY);
-      // Leave enough room for both panes even if a finger travels to an edge.
       fraction.set(
         Math.max(
-          0.27,
-          Math.min(
-            0.7,
-            resistSplit(start.get() + (e.absoluteY - startY.get()) / height),
-          ),
+          0,
+          Math.min(0.7, start.get() + (e.absoluteY - startY.get()) / height),
         ),
       );
     },
@@ -130,7 +127,15 @@ export function PlanSplit({
         size.set(Math.max(0, e.nativeEvent.layout.height - DIVIDER_HEIGHT))
       }
     >
-      <Animated.View style={[styles.pane, upperStyle]}>{upper}</Animated.View>
+      <Animated.View
+        style={[styles.pane, upperStyle]}
+        accessibilityElementsHidden={saved === 'board'}
+        importantForAccessibility={
+          saved === 'board' ? 'no-hide-descendants' : 'auto'
+        }
+      >
+        {upper}
+      </Animated.View>
       <GestureDetector gesture={pan}>
         <View
           collapsable={false}

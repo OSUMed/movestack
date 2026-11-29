@@ -43,7 +43,7 @@ export const TOUR_STEPS: TourStepDef[] = [
     selector: '[data-tour="tour-edit"]',
     title: 'Edit Exercises',
     description:
-      'Manage practice goals and collections for many exercises at once - set priority, frequency, and organize everything in one save.',
+      'Manage practice goals and collections for many exercises at once - set priority, weekly targets, and organize everything in one save.',
   },
   {
     id: 'analytics',

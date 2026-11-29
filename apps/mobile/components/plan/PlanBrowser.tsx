@@ -21,18 +21,24 @@ import Animated, {
 } from 'react-native-reanimated';
 import { QuietButton } from '@/components/quiet/Button';
 import type { ContextMenuGroups } from '@/components/quiet/ContextMenu';
-import { useCollection, useCollections } from '@/hooks/useCollections';
+import {
+  useCollection,
+  useCollectionProgress,
+  useCollections,
+} from '@/hooks/useCollections';
 import { useDay } from '@/hooks/useDay';
 import { useExercise, useExercises } from '@/hooks/useExercises';
 import type { PlanTarget } from '@/hooks/usePlanScheduler';
 import { usePractice } from '@/hooks/usePractice';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { useSpotlight } from '@/hooks/useSpotlight';
 import { useWorkout, useWorkouts } from '@/hooks/useWorkouts';
 import {
   exerciseCountLabel,
   relativeDay,
   targetKey,
 } from '@/lib/planWorkspace';
+import { MENU_ICONS } from '@/lib/exerciseMenu';
 import { todaySuggestions } from '@/lib/todaySuggestions';
 import { isFoundation } from '@/lib/foundations';
 import type { Collection, Exercise, Workout } from '@/lib/types';
@@ -47,7 +53,8 @@ import { chevron } from './PlanBoard';
 import { usePlanDrag } from './PlanDrag';
 import { PlanEntityRow } from './PlanEntityRow';
 
-type Section = 'suggestions' | 'foundations' | 'collections' | 'workouts';
+type Section =
+  'suggestions' | 'foundations' | 'spotlight' | 'collections' | 'workouts';
 type BrowserView =
   | { kind: 'root' | Section }
   | { kind: 'inspect'; target: PlanTarget; parent?: string };
@@ -70,6 +77,7 @@ export type PlanBrowserActions = {
 };
 
 const titles: Record<Section, string> = {
+  spotlight: 'Spotlight',
   suggestions: 'Suggested Exercises',
   foundations: 'Foundations',
   collections: 'Collections',
@@ -168,14 +176,23 @@ export function PlanBrowser({
   const workout = useWorkout(workoutId);
   const { day } = useDay();
   const practice = usePractice(day.data?.behavioralDate);
+  const progress = useCollectionProgress();
   const suggestions = useMemo(
     () =>
       todaySuggestions(
         exercises.data ?? [],
         practice.stats.data ?? [],
         (practice.today.data ?? []).map((row) => row.exerciseId),
+        progress.data,
+        day.data?.behavioralDate,
       ),
-    [exercises.data, practice.stats.data, practice.today.data],
+    [
+      exercises.data,
+      practice.stats.data,
+      practice.today.data,
+      progress.data,
+      day.data?.behavioralDate,
+    ],
   );
 
   // Foundations are ordinary collections and workouts, gathered in one place
@@ -186,8 +203,7 @@ export function PlanBrowser({
         .filter(isFoundation)
         .sort(
           (a, b) =>
-            (b.metadata?.foundation?.priority ?? 0) -
-              (a.metadata?.foundation?.priority ?? 0) ||
+            (b.priority ?? 0) - (a.priority ?? 0) ||
             a.name.localeCompare(b.name),
         ),
     [collections.data],
@@ -199,8 +215,24 @@ export function PlanBrowser({
         .sort((a, b) => a.name.localeCompare(b.name)),
     [workouts.data],
   );
+  // Spotlight is the collections and exercises already starred for Analytics.
+  const spotlight = useSpotlight();
+  const spotlightCollections = useMemo(
+    () => (collections.data ?? []).filter((c) => spotlight.hasCollection(c.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [collections.data, spotlight.selection],
+  );
+  const spotlightExercises = useMemo(
+    () => (exercises.data ?? []).filter((e) => spotlight.hasExercise(e.id)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [exercises.data, spotlight.selection],
+  );
+  const spotlightCount =
+    spotlightCollections.length + spotlightExercises.length;
   const sections = (Object.keys(titles) as Section[]).filter(
-    (section) => section !== 'foundations' || foundationCollections.length > 0,
+    (section) =>
+      (section !== 'foundations' || foundationCollections.length > 0) &&
+      (section !== 'spotlight' || !spotlight.isEmpty),
   );
 
   const query = search.trim().toLowerCase();
@@ -253,6 +285,16 @@ export function PlanBrowser({
             .join(' · '),
         })),
       ];
+    if (activeView.kind === 'spotlight')
+      return [
+        ...spotlightCollections.map((entry) => ({
+          target: collectionTarget(entry),
+          detail: 'Collection',
+        })),
+        ...spotlightExercises.map((entry) => ({
+          target: exerciseTarget(entry),
+        })),
+      ];
     if (activeView.kind === 'collections')
       return (collections.data ?? []).map((entry) => ({
         target: collectionTarget(entry),
@@ -289,6 +331,8 @@ export function PlanBrowser({
     suggestions,
     foundationCollections,
     foundationWorkouts,
+    spotlightCollections,
+    spotlightExercises,
     collections.data,
     workouts.data,
     exercises.data,
@@ -327,29 +371,33 @@ export function PlanBrowser({
         day.isPending ||
         practice.stats.isPending ||
         practice.today.isPending
-      : activeView.kind === 'foundations'
-        ? collections.isPending || workouts.isPending
-        : activeView.kind === 'collections'
-          ? collections.isPending
-          : activeView.kind === 'workouts'
-            ? workouts.isPending
-            : !!query &&
-              (exercises.isPending ||
-                collections.isPending ||
-                workouts.isPending);
+      : activeView.kind === 'spotlight'
+        ? collections.isPending || exercises.isPending
+        : activeView.kind === 'foundations'
+          ? collections.isPending || workouts.isPending
+          : activeView.kind === 'collections'
+            ? collections.isPending
+            : activeView.kind === 'workouts'
+              ? workouts.isPending
+              : !!query &&
+                (exercises.isPending ||
+                  collections.isPending ||
+                  workouts.isPending);
   const errors = inspector
     ? [detailQuery]
     : activeView.kind === 'suggestions'
       ? [exercises, day, practice.stats, practice.today]
-      : activeView.kind === 'foundations'
-        ? [collections, workouts]
-        : activeView.kind === 'collections'
-          ? [collections]
-          : activeView.kind === 'workouts'
-            ? [workouts]
-            : query
-              ? [exercises, collections, workouts]
-              : [];
+      : activeView.kind === 'spotlight'
+        ? [collections, exercises]
+        : activeView.kind === 'foundations'
+          ? [collections, workouts]
+          : activeView.kind === 'collections'
+            ? [collections]
+            : activeView.kind === 'workouts'
+              ? [workouts]
+              : query
+                ? [exercises, collections, workouts]
+                : [];
   const failed = errors.filter((result) => result.isError);
   const isRoot = activeView.kind === 'root';
   const rootSections = isRoot && !query;
@@ -365,12 +413,8 @@ export function PlanBrowser({
             .map(({ collection }) => collection.name)
             .join(', '),
         currentExercise.archivedAt ? 'Sleeping' : '',
-        currentExercise.frequency &&
-        !currentExercise.frequency.endsWith('_per_week')
-          ? currentExercise.frequency.replaceAll('_', ' ')
-          : '',
         currentExercise.targetPerWeek
-          ? currentExercise.targetPerWeek + '× per week'
+          ? currentExercise.targetPerWeek + '× a week'
           : '',
       ]
         .filter(Boolean)
@@ -456,21 +500,52 @@ export function PlanBrowser({
             ListHeaderComponent={
               rootSections ? (
                 <View>
-                  {sections.map((section) => (
-                    <Pressable
-                      key={section}
-                      accessibilityRole="button"
-                      style={styles.section}
-                      onPress={() => push({ kind: section })}
-                    >
-                      <Text style={styles.sectionLabel}>{titles[section]}</Text>
-                      <SymbolView
-                        name={chevron.next}
-                        size={14}
-                        tintColor={q.secondary}
-                      />
-                    </Pressable>
-                  ))}
+                  {sections.map((section) =>
+                    section === 'spotlight' ? (
+                      // The one section with flair: the theme's soft accent
+                      // and star, so it follows every theme and light/dark.
+                      <Pressable
+                        key={section}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Spotlight, ${spotlightCount} items`}
+                        style={styles.spotlight}
+                        onPress={() => push({ kind: section })}
+                      >
+                        <SymbolView
+                          name={MENU_ICONS.spotlightOn}
+                          size={18}
+                          tintColor={q.strongAccent}
+                        />
+                        <Text style={styles.sectionLabel}>
+                          {titles[section]}
+                        </Text>
+                        <Text style={styles.spotlightCount}>
+                          {spotlightCount}
+                        </Text>
+                        <SymbolView
+                          name={chevron.next}
+                          size={14}
+                          tintColor={q.secondary}
+                        />
+                      </Pressable>
+                    ) : (
+                      <Pressable
+                        key={section}
+                        accessibilityRole="button"
+                        style={styles.section}
+                        onPress={() => push({ kind: section })}
+                      >
+                        <Text style={styles.sectionLabel}>
+                          {titles[section]}
+                        </Text>
+                        <SymbolView
+                          name={chevron.next}
+                          size={14}
+                          tintColor={q.secondary}
+                        />
+                      </Pressable>
+                    ),
+                  )}
                 </View>
               ) : activeTarget ? (
                 <View style={styles.inspector}>
@@ -612,6 +687,22 @@ const makeStyles = (q: QuietPalette) =>
       borderBottomColor: q.divider,
     },
     sectionLabel: { ...type('label'), color: q.text, flex: 1 },
+    spotlight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      columnGap: space[2],
+      minHeight: 48,
+      marginTop: space[2],
+      marginBottom: space[2],
+      paddingHorizontal: space[3],
+      borderRadius: radius.field,
+      backgroundColor: q.accentSoft,
+    },
+    spotlightCount: {
+      ...type('meta'),
+      color: q.secondary,
+      fontVariant: ['tabular-nums'],
+    },
     schedule: { flexDirection: 'row', flexWrap: 'wrap', gap: space[1] },
     inspector: { gap: space[2], paddingBottom: space[2] },
     loading: { margin: space[3] },

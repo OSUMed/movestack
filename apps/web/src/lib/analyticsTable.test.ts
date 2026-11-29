@@ -5,9 +5,7 @@ import {
   sortAnalytics,
   ANALYTICS_SORT_OPTIONS,
   comparisonText,
-  withCollectionFallback,
   type AnalyticsExercise,
-  type AnalyticsResponse,
 } from './analyticsTable';
 
 const row = (
@@ -18,7 +16,7 @@ const row = (
   exerciseId,
   name,
   priority: 3,
-  frequency: 'three_per_week',
+  targetPerWeek: 3,
   sleeping: false,
   expected: 6,
   current: 3,
@@ -119,75 +117,6 @@ describe('sort options', () => {
   it('every option has a unique id', () => {
     const ids = ANALYTICS_SORT_OPTIONS.map((o) => o.id);
     expect(new Set(ids).size).toBe(ids.length);
-  });
-});
-
-describe('collection fallback', () => {
-  const base = (over: Partial<AnalyticsExercise>[]): AnalyticsResponse => ({
-    days: 14 as const,
-    exercises: over.map((o, i) =>
-      row(`e${i}`, `E${i}`, { pace: 'no_target', goalFulfillment: null, ...o }),
-    ),
-    collections: [
-      {
-        id: 'c',
-        name: 'C',
-        exerciseCount: over.length,
-        score: null,
-        previousScore: null,
-        deltaPp: null,
-      },
-    ],
-  });
-
-  it('scores a collection with no targets against 5 practices a week, scaled', () => {
-    const res = withCollectionFallback(
-      base([
-        { current: 4, previous: 2 },
-        { current: 3, previous: 1 },
-      ]),
-      5,
-      () => [{ id: 'c' }],
-    );
-    expect(res.collections[0]).toMatchObject({
-      practices: 7,
-      target: 10,
-      score: 70,
-      previousScore: 30,
-      deltaPp: 40,
-      usesDefaultTarget: true,
-    });
-  });
-
-  it('never replaces a score the API already computed', () => {
-    const scored = base([{ current: 4 }]);
-    scored.collections[0] = {
-      ...scored.collections[0],
-      score: 83,
-      previousScore: 80,
-      deltaPp: 3,
-    };
-    const res = withCollectionFallback(scored, 5, () => [{ id: 'c' }]);
-    expect(res.collections[0]).toEqual(scored.collections[0]);
-  });
-
-  it('shows no change when a member is new, and ignores empty collections', () => {
-    const res = withCollectionFallback(
-      base([{ current: 4, previous: 2, insufficientHistory: true }]),
-      5,
-      () => [{ id: 'c' }],
-    );
-    expect(res.collections[0].deltaPp).toBeNull();
-    expect(res.collections[0].score).toBe(40);
-    const empty = withCollectionFallback(base([{ current: 4 }]), 5, () => []);
-    expect(empty.collections[0].score).toBeNull();
-  });
-
-  it('caps at 100%', () => {
-    const res = withCollectionFallback(base([{ current: 20 }]), 5, () => [
-      { id: 'c' },
-    ]);
-    expect(res.collections[0].score).toBe(100);
   });
 });
 

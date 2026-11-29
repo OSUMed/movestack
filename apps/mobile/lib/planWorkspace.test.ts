@@ -19,7 +19,6 @@ import {
   nearestSplit,
   rangeLabel,
   relativeDay,
-  resistSplit,
   scheduledDates,
 } from './planWorkspace';
 import type { PlanItem } from './types';
@@ -55,6 +54,13 @@ describe('board geometry', () => {
     expect(columnAt(x, 650, rect, end, colW, count, 2)).toBe(-1);
   });
 
+  it('keeps the resized week divider outside both drop targets', () => {
+    const options = [14, 2, 0.7, 44] as const;
+    expect(columnAt(50, 665, rect, 0, colW, ...options)).toBe(0);
+    expect(columnAt(50, 701, rect, 0, colW, ...options)).toBe(-1);
+    expect(columnAt(50, 751, rect, 0, colW, ...options)).toBe(7);
+  });
+
   it('reports no column outside the board or past the last day', () => {
     expect(columnAt(50, 400, rect, 0, colW, 5)).toBe(-1);
     expect(columnAt(5, 600, rect, 0, colW, 5)).toBe(-1);
@@ -87,10 +93,9 @@ describe('divider', () => {
     expect(nearestSplit(0.5, 1.5)).toBe('browse');
   });
 
-  it('resists past the outer limits', () => {
-    expect(resistSplit(0.5)).toBe(0.5);
-    expect(resistSplit(0.1)).toBeGreaterThan(0.1);
-    expect(resistSplit(0.9)).toBeLessThan(0.9);
+  it('snaps fully closed when the board is expanded', () => {
+    expect(nearestSplit(0.04, 0)).toBe('board');
+    expect(nearestSplit(0.32, 0)).toBe('schedule');
   });
 });
 

@@ -2,6 +2,9 @@ import { create } from 'zustand';
 import type { SortKey, StatusFilter } from '@/lib/library';
 
 export type ExercisesSegment = 'library' | 'edit' | 'collections';
+/** Library or Edit, each over Exercises or Collections. */
+export type ExercisesMode = 'library' | 'edit';
+export type ExercisesEntity = 'exercises' | 'collections';
 
 /**
  * The Exercises tab's working context - segment, search, filters, sort,
@@ -10,7 +13,12 @@ export type ExercisesSegment = 'library' | 'edit' | 'collections';
  * Deliberately not persisted across launches.
  */
 interface LibraryState {
-  segment: ExercisesSegment;
+  /** Library (browse) or Edit (configure). */
+  segment: ExercisesMode;
+  /** Exercises or Collections, inside either mode. */
+  entity: ExercisesEntity;
+  /** The new-collection sheet is open (from Add, or an empty state). */
+  creatingCollection: boolean;
   search: string;
   collectionId: string | null;
   status: StatusFilter;
@@ -24,6 +32,8 @@ interface LibraryState {
 
 export const useLibraryStore = create<LibraryState>((set) => ({
   segment: 'library',
+  entity: 'exercises',
+  creatingCollection: false,
   search: '',
   collectionId: null,
   status: 'all',

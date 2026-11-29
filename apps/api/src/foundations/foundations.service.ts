@@ -2,7 +2,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client.js';
 import { DayService } from '../day/day.service.js';
 import { addDays } from '../practice/scheduling.util.js';
-import { logDay } from '../practice/practice.service.js';
+import { PracticeService } from '../practice/practice.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
   FOUNDATIONS_PACK,
@@ -28,8 +28,6 @@ type Json = Prisma.JsonValue;
 interface CollectionFoundation {
   pack: string;
   key: string;
-  priority: number;
-  weeklyTarget: number;
   version: string;
   /** Every exercise key this pack has ever added - a rerun never re-adds
    * one the user removed. */
@@ -55,8 +53,6 @@ function collectionFoundation(metadata: Json): CollectionFoundation | null {
     ? {
         pack: FOUNDATIONS_PACK,
         key: f.key,
-        priority: typeof f.priority === 'number' ? f.priority : 3,
-        weeklyTarget: typeof f.weeklyTarget === 'number' ? f.weeklyTarget : 1,
         version: typeof f.version === 'string' ? f.version : '',
         installedExerciseKeys: Array.isArray(f.installedExerciseKeys)
           ? f.installedExerciseKeys.filter(
@@ -108,7 +104,8 @@ export interface InstallReport {
   collections: {
     key: string;
     name: string;
-    action: 'installed' | 'create';
+    /** removed: the user deleted it after installing; it stays deleted. */
+    action: 'installed' | 'create' | 'removed';
     addExercises: number;
   }[];
   workouts: { key: string; name: string; action: 'installed' | 'create' }[];
@@ -143,6 +140,7 @@ export class FoundationsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly day: DayService,
+    private readonly practice: PracticeService,
   ) {}
 
   /** Same per-owner row lock Plan and Day use, so a double-tapped install
@@ -293,18 +291,28 @@ export class FoundationsService {
         .map((c) => [collectionFoundation(c.metadata)?.key, c] as const)
         .filter(([key]) => !!key),
     );
+    // Collections are only created on the first install: once the pack is
+    // in, a missing one was deleted on purpose and is never recreated.
+    const packInstalled = installedCollections.size > 0;
     const collectionPlans = FOUNDATION_COLLECTIONS.map((def) => {
       const existing = installedCollections.get(def.key);
       const installedKeys = existing
         ? collectionFoundation(existing.metadata)!.installedExerciseKeys
         : [];
+      const action = existing
+        ? ('installed' as const)
+        : packInstalled
+          ? ('removed' as const)
+          : ('create' as const);
       return {
         key: def.key,
         name: def.name,
-        action: existing ? ('installed' as const) : ('create' as const),
-        addExercises: membersOf(def.key).filter(
-          (e) => !installedKeys.includes(e.key),
-        ).length,
+        action,
+        addExercises:
+          action === 'removed'
+            ? 0
+            : membersOf(def.key).filter((e) => !installedKeys.includes(e.key))
+                .length,
       };
     });
 
@@ -378,7 +386,6 @@ export class FoundationsService {
             notes: def.notes,
             priority: 3,
             targetPerWeek: 0,
-            frequency: 'as_needed',
             metadata: {
               foundationKey: def.key,
               source: `MoveStack Foundations v${FOUNDATIONS_VERSION}`,
@@ -405,8 +412,10 @@ export class FoundationsService {
         .filter(([key]) => !!key),
     );
 
+    const packInstalled = byKey.size > 0;
     for (const def of FOUNDATION_COLLECTIONS) {
       const current = byKey.get(def.key);
+      if (!current && packInstalled) continue; // deleted on purpose
       const before = current
         ? collectionFoundation(current.metadata)!.installedExerciseKeys
         : [];
@@ -414,13 +423,6 @@ export class FoundationsService {
       const foundation: CollectionFoundation = {
         pack: FOUNDATIONS_PACK,
         key: def.key,
-        // A user's own priority/target edits survive a rerun.
-        priority: current
-          ? collectionFoundation(current.metadata)!.priority
-          : def.priority,
-        weeklyTarget: current
-          ? collectionFoundation(current.metadata)!.weeklyTarget
-          : def.weeklyTarget,
         version: FOUNDATIONS_VERSION,
         installedExerciseKeys: [...before, ...toAdd.map((e) => e.key)],
       };
@@ -449,6 +451,10 @@ export class FoundationsService {
             ownerId,
             name: def.name,
             description: def.description,
+            // Curated defaults in the same columns as every collection; a
+            // user's later edits are never overwritten by a rerun.
+            weeklyTarget: def.weeklyTarget,
+            priority: def.priority,
             metadata: { foundation: { ...foundation } },
           },
         });
@@ -528,16 +534,9 @@ export class FoundationsService {
     const start = weekStart(today);
     const end = addDays(start, 6);
 
-    const [collections, workouts] = await Promise.all([
-      this.prisma.collection.findMany({
-        where: { ownerId },
-        select: {
-          id: true,
-          name: true,
-          metadata: true,
-          exercises: { select: { exerciseId: true } },
-        },
-      }),
+    // The same collection progress as weekly goals and collection details.
+    const [progress, workouts] = await Promise.all([
+      this.practice.collectionProgress(ownerId, today, zone),
       this.prisma.workout.findMany({
         where: { ownerId },
         select: {
@@ -551,14 +550,9 @@ export class FoundationsService {
         },
       }),
     ]);
-    const foundations = collections
-      .map((c) => ({ c, f: collectionFoundation(c.metadata) }))
-      .filter(
-        (
-          x,
-        ): x is { c: (typeof collections)[number]; f: CollectionFoundation } =>
-          !!x.f,
-      );
+    const foundations = progress.filter(
+      (c): c is typeof c & { foundationKey: string } => !!c.foundationKey,
+    );
     if (foundations.length === 0)
       return {
         installed: false,
@@ -569,27 +563,6 @@ export class FoundationsService {
         collections: [],
         recommendations: [],
       };
-
-    const exerciseIds = [
-      ...new Set(
-        foundations.flatMap(({ c }) => c.exercises.map((e) => e.exerciseId)),
-      ),
-    ];
-    const practice = exerciseIds.length
-      ? await this.prisma.$queryRaw<
-          { exerciseId: string; last: string | null; weekDays: string[] }[]
-        >`
-          SELECT l.exercise_id AS "exerciseId",
-            to_char(max(${logDay(zone)}), 'YYYY-MM-DD') AS "last",
-            coalesce(array_agg(DISTINCT to_char(${logDay(zone)}, 'YYYY-MM-DD'))
-              FILTER (WHERE ${logDay(zone)} BETWEEN ${start}::date AND ${today}::date), '{}') AS "weekDays"
-          FROM practice_logs l
-          WHERE l.owner_id = ${ownerId}::uuid
-            AND l.exercise_id = ANY(${exerciseIds}::uuid[])
-            AND ${logDay(zone)} <= ${today}::date
-          GROUP BY l.exercise_id`
-      : [];
-    const byExercise = new Map(practice.map((p) => [p.exerciseId, p]));
 
     const plan = await this.prisma.planItem.findMany({
       where: {
@@ -605,10 +578,10 @@ export class FoundationsService {
     // workout covers what its exercises cover *now* - edits to the workout or
     // the collections are reflected, not the pack's original intent.
     const keysByExercise = new Map<string, Set<string>>();
-    for (const { c, f } of foundations)
-      for (const { exerciseId } of c.exercises) {
+    for (const c of foundations)
+      for (const exerciseId of c.exerciseIds) {
         const keys = keysByExercise.get(exerciseId) ?? new Set<string>();
-        keys.add(f.key);
+        keys.add(c.foundationKey);
         keysByExercise.set(exerciseId, keys);
       }
     const foundationWorkouts = workouts
@@ -631,32 +604,31 @@ export class FoundationsService {
 
     const order = new Map(FOUNDATION_COLLECTIONS.map((d, i) => [d.key, i]));
     const coverage: CollectionCoverage[] = foundations
-      .map(({ c, f }) => {
-        const members = new Set(c.exercises.map((e) => e.exerciseId));
-        const days = new Set<string>();
-        let last: string | null = null;
-        for (const id of members) {
-          const p = byExercise.get(id);
-          if (!p) continue;
-          p.weekDays.forEach((d) => days.add(d));
-          if (p.last && (!last || p.last > last)) last = p.last;
-        }
+      .map((c) => {
+        const members = new Set(c.exerciseIds);
         const scheduled = restOfWeek.some(
           (p) =>
             (p.targetType === 'exercise' && members.has(p.targetId)) ||
             (p.targetType === 'collection' && p.targetId === c.id) ||
             (p.targetType === 'workout' &&
-              !!workoutById.get(p.targetId)?.collectionKeys.includes(f.key)),
+              !!workoutById
+                .get(p.targetId)
+                ?.collectionKeys.includes(c.foundationKey)),
         );
+        // Covered = an active goal met this week. Sleeping or target-0
+        // collections have no goal, so they are neither covered nor unmet.
+        const active = !c.sleeping && c.weeklyTarget > 0;
         return {
-          key: f.key,
+          key: c.foundationKey,
           collectionId: c.id,
           name: c.name,
-          priority: f.priority,
-          weeklyTarget: f.weeklyTarget,
-          practiceDays: days.size,
-          covered: days.size >= f.weeklyTarget,
-          lastPracticed: last,
+          priority: c.priority,
+          weeklyTarget: c.weeklyTarget,
+          sleeping: c.sleeping,
+          active,
+          practiceDays: c.weekDays.length,
+          covered: active && c.weekDays.length >= c.weeklyTarget,
+          lastPracticed: c.lastPracticed,
           scheduled,
         };
       })
@@ -685,7 +657,8 @@ export class FoundationsService {
       today,
       weekStart: start,
       covered: coverage.filter((c) => c.covered).length,
-      total: coverage.length,
+      // Active goals only: sleeping and target-0 collections don't count.
+      total: coverage.filter((c) => c.active).length,
       collections: coverage,
       recommendations,
     };

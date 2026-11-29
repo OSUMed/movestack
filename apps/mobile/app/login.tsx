@@ -86,8 +86,7 @@ function LoginForm({ q }: { q: QuietPalette }) {
         </View>
 
         <View style={styles.copy}>
-          <Text style={styles.headline}>A little better every day.</Text>
-          <Text style={styles.subtitle}>Welcome back to your practice.</Text>
+          <Text style={styles.subtitle}>Welcome back.</Text>
         </View>
 
         <View style={styles.form}>

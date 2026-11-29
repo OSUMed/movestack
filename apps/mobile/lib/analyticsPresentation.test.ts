@@ -10,7 +10,6 @@ const collection = (over: Partial<AnalyticsCollection> = {}) =>
     previousScore: 74,
     deltaPp: 6,
     exerciseCount: 3,
-    usesDefaultTarget: false,
     practices: 4,
     target: 5,
     ...over,
@@ -42,14 +41,30 @@ describe('describeCollection', () => {
     expect(d.count).toBe('3 exercises');
   });
 
-  it('reports an unscored collection without a target', () => {
+  it('reports a collection without a goal by its activity, not a hidden default', () => {
     const d = describeCollection(
-      collection({ score: null, exerciseCount: 0 }),
+      collection({ score: null, weeklyTarget: 0, activeDays: 3 }),
       14,
     );
     expect(d.scored).toBe(false);
     expect(d.value).toBe('—');
-    expect(d.lines).toContain('No exercises yet');
+    expect(d.lines).toEqual(['No weekly target', 'Active 3 days']);
+  });
+
+  it('reports a goal as days against the expectation', () => {
+    const d = describeCollection(
+      collection({ score: 50, weeklyTarget: 1, expected: 2, activeDays: 1 }),
+      14,
+    );
+    expect(d.lines[0]).toBe('1 of 2 days');
+  });
+
+  it('says a sleeping collection is sleeping', () => {
+    const d = describeCollection(
+      collection({ score: null, sleeping: true, weeklyTarget: 1 }),
+      14,
+    );
+    expect(d.lines[0]).toBe('Sleeping');
   });
 });
 

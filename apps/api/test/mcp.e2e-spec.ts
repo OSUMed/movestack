@@ -412,7 +412,7 @@ describe('MoveStack MCP over Streamable HTTP', () => {
 
   it('filters dated history, pages logs, and returns existing analytics and Foundation recommendations', async () => {
     const exercise = await prisma.exercise.create({
-      data: { ownerId, name: 'History fixture', frequency: 'daily' },
+      data: { ownerId, name: 'History fixture', targetPerWeek: 7 },
     });
     const collection = await prisma.collection.create({
       data: { ownerId, name: 'History collection' },
@@ -478,7 +478,7 @@ describe('MoveStack MCP over Streamable HTTP', () => {
         items: [
           {
             exerciseId: exercise.id,
-            frequency: 'daily',
+            targetPerWeek: 7,
             lastPracticedDate: '2026-06-02',
           },
         ],

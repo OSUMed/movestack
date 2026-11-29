@@ -21,6 +21,7 @@ import { useExercises, useSleepExercise } from '@/hooks/useExercises';
 import { useFocusBasket } from '@/hooks/useFocusBasket';
 import { usePractice } from '@/hooks/usePractice';
 import { usePracticeActions } from '@/hooks/usePracticeActions';
+import { useCollections } from '@/hooks/useCollections';
 import { useSpotlight } from '@/hooks/useSpotlight';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { pickOne } from '@/lib/actions';
@@ -34,6 +35,11 @@ import {
   sortExercises,
   statsLookup,
 } from '@/lib/library';
+import {
+  FOUNDATIONS_FILTER,
+  foundationCollectionIds,
+  inFoundations,
+} from '@/lib/foundations';
 import type { Exercise } from '@/lib/types';
 import { useLibraryStore } from '@/stores/libraryStore';
 import {
@@ -75,16 +81,31 @@ export function LibraryView() {
 
   const stat = useMemo(() => statsLookup(p.stats.data), [p.stats.data]);
   const collections = useMemo(() => collectionsIn(data), [data]);
+  // "Foundations" is one more pill, shown once the pack is installed.
+  const allCollections = useCollections();
+  const foundationIds = useMemo(
+    () => foundationCollectionIds(allCollections.data),
+    [allCollections.data],
+  );
+  const foundationsOn =
+    s.collectionId === FOUNDATIONS_FILTER && foundationIds.size > 0;
   // Search runs on the data already here, so results follow every keystroke.
   const query = s.search.trim().toLowerCase();
   const filtered = useMemo(
     () =>
       filterExercises(
-        (data ?? []).filter((e) => e.name.toLowerCase().includes(query)),
-        { collectionId: s.collectionId, status: s.status },
+        (foundationsOn
+          ? inFoundations(data ?? [], foundationIds)
+          : (data ?? [])
+        ).filter((e) => e.name.toLowerCase().includes(query)),
+        {
+          collectionId:
+            s.collectionId === FOUNDATIONS_FILTER ? null : s.collectionId,
+          status: s.status,
+        },
         stat,
       ),
-    [data, query, s.collectionId, s.status, stat],
+    [data, query, s.collectionId, s.status, stat, foundationsOn, foundationIds],
   );
   const groups = useMemo(
     () =>
@@ -211,9 +232,16 @@ export function LibraryView() {
         <PillRow
           options={[
             { value: '__all__', label: 'All' },
+            ...(foundationIds.size > 0
+              ? [{ value: FOUNDATIONS_FILTER, label: 'Foundations' }]
+              : []),
             ...collections.map((c) => ({ value: c.id, label: c.name })),
           ]}
-          value={s.collectionId ?? '__all__'}
+          value={
+            s.collectionId === FOUNDATIONS_FILTER && !foundationsOn
+              ? '__all__'
+              : (s.collectionId ?? '__all__')
+          }
           onChange={(v) => s.set({ collectionId: v === '__all__' ? null : v })}
           accessibilityLabel="Filter by collection"
         />

@@ -20,15 +20,12 @@ import { FoundationsRow } from '@/components/foundations/FoundationCoverage';
 import { MenuButton } from '@/components/quiet/MenuButton';
 import { Segmented } from '@/components/quiet/Segmented';
 import { useAnalytics } from '@/hooks/useAnalytics';
-import { useExercises } from '@/hooks/useExercises';
 import { QuietSurface, useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { useSpotlight } from '@/hooks/useSpotlight';
 import { MENU_ICONS } from '@/lib/exerciseMenu';
 import { describeCollection } from '@/lib/analyticsPresentation';
 import {
   ANALYTICS_PERIODS,
-  COLLECTION_WEEKLY_TARGET,
-  withCollectionFallback,
   type AnalyticsCollection,
   type AnalyticsDays,
 } from '@/lib/library';
@@ -117,31 +114,9 @@ function ProgressScreen() {
     refetch,
     isRefetching,
   } = useAnalytics(s.days, s.includeSleeping);
-  const library = useExercises(undefined, 'all');
-
-  const memberships = useMemo(
-    () =>
-      new Map(
-        (library.data ?? []).map((e) => [
-          e.id,
-          (e.collectionExercises ?? []).map((c) => c.collection),
-        ]),
-      ),
-    [library.data],
-  );
-  // Every collection, however it is named. One the API couldn't score (none of
-  // its exercises has a target) falls back to a default of five practices a week.
-  const data = useMemo(
-    () =>
-      raw
-        ? withCollectionFallback(
-            raw,
-            COLLECTION_WEEKLY_TARGET,
-            (id) => memberships.get(id) ?? [],
-          )
-        : undefined,
-    [raw, memberships],
-  );
+  // Collections are scored against their own weekly target by the API; one
+  // without a target reports activity only - there is no default goal.
+  const data = raw;
   // Sorted by the saved custom order first, regardless of which view is
   // showing, so that order is never rewritten by filtering down to it.
   const orderedCollections = [...(data?.collections ?? [])].sort(
@@ -228,6 +203,8 @@ function ProgressScreen() {
         <MenuButton />
       </View>
 
+      <FoundationsRow onPress={() => router.push('/analytics/foundations')} />
+
       <Animated.View
         key={spotlightOnly ? 'spotlight' : 'all'}
         entering={reduced ? undefined : FadeIn.duration(motion.fade)}
@@ -277,22 +254,8 @@ function ProgressScreen() {
         />
       </View>
 
-      {spotlightEmpty ? (
-        <View style={styles.spotlightEmpty}>
-          <SymbolView
-            name={{ ios: 'star', android: 'star_border', web: 'star_border' }}
-            size={28}
-            tintColor={q.secondary}
-          />
-          <Text style={styles.sectionTitle}>Nothing spotlighted yet</Text>
-          <Text style={styles.muted}>
-            Long-press a collection or exercise anywhere in the app, or tap its
-            star here, to watch it here.
-          </Text>
-        </View>
-      ) : collections.length === 0 ? (
-        <Text style={[styles.muted, styles.section]}>No collections yet.</Text>
-      ) : spotlightOnly ? (
+      {/* Nothing to list means nothing is said: no empty-state messages. */}
+      {spotlightEmpty || collections.length === 0 ? null : spotlightOnly ? (
         // Reordering is only ever done from All, so a filtered view never
         // has to merge a partial order back into the saved one.
         <View style={styles.section}>
@@ -351,8 +314,6 @@ function ProgressScreen() {
           />
         </View>
       </Pressable>
-
-      <FoundationsRow onPress={() => router.push('/analytics/foundations')} />
     </ScrollView>
   );
 }
@@ -479,11 +440,6 @@ const makeStyles = (q: QuietPalette) =>
       ...type('body'),
       color: q.secondary,
       fontVariant: ['tabular-nums'],
-    },
-    spotlightEmpty: {
-      alignItems: 'flex-start',
-      gap: space[2],
-      paddingVertical: space[6],
     },
     star: {
       minWidth: layout.hitTarget,

@@ -12,16 +12,6 @@ export interface EveningSummary {
   milestone: boolean;
 }
 
-const ORDINALS = [
-  'first',
-  'second',
-  'third',
-  'fourth',
-  'fifth',
-  'sixth',
-  'seventh',
-];
-
 const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
 
@@ -44,8 +34,8 @@ export function eveningSummary(stats: readonly WeekExercise[]): EveningSummary {
   const practiced = stats.filter((s) => s.todayLogs.length > 0);
   if (practiced.length === 0) {
     return {
-      headline: 'Rest well.',
-      detail: 'Tomorrow is a fresh start.',
+      headline: 'Day complete.',
+      detail: '',
       insight: null,
       milestone: false,
     };
@@ -63,10 +53,10 @@ export function eveningSummary(stats: readonly WeekExercise[]): EveningSummary {
   let insight: string;
   if (allMetNow && !allMetBefore && planned.length > 1) {
     // 1. A milestone today: the whole week's plan is complete.
-    insight = 'Your weekly practice is complete.';
+    insight = 'Weekly goals complete.';
   } else if (reached.length === 1) {
     // 2. A weekly exercise goal reached.
-    insight = `${named(reached[0])} reached its weekly goal.`;
+    insight = `${named(reached[0])} — weekly goal reached.`;
   } else if (reached.length > 1) {
     insight = `${plural(reached.length, 'weekly goal', 'weekly goals')} reached today.`;
   } else {
@@ -80,22 +70,24 @@ export function eveningSummary(stats: readonly WeekExercise[]): EveningSummary {
       const left = open.targetPerWeek - open.weekCount;
       insight =
         open.weekCount * 2 === open.targetPerWeek
-          ? `${named(open)} is halfway to its weekly goal.`
+          ? `${named(open)} — 50% of weekly goal.`
           : left === 1
-            ? `${named(open)} is one practice from its weekly goal.`
+            ? `${named(open)} — one session remaining.`
             : `${named(open)}: ${open.weekCount} of ${open.targetPerWeek} this week.`;
-    } else if (practiceDays >= 2 && practiceDays <= ORDINALS.length) {
+    } else if (practiceDays >= 2) {
       // 4. Consistency across days.
-      insight = `That's your ${ORDINALS[practiceDays - 1]} practice day this week.`;
+      insight = `${practiceDays} active days this week.`;
     } else {
-      // 5. A warm acknowledgment of today.
-      insight = `You moved on ${plural(practiced.length, 'exercise', 'exercises')} today.`;
+      // 5. What was completed today (exercises only; a collection's target
+      // is not an extra exercise).
+      const done = practiced.filter((s) => !s.collection);
+      insight = `${plural(done.length, 'exercise', 'exercises')} completed today.`;
     }
   }
 
   return {
-    headline: 'Rest well.',
-    detail: "That's enough for today.",
+    headline: 'Day complete.',
+    detail: '',
     insight,
     milestone: reached.length > 0,
   };

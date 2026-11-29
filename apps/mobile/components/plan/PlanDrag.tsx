@@ -18,6 +18,7 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { usePlanWorkspaceStore } from '@/stores/planWorkspaceStore';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import type { PlanTarget } from '@/hooks/usePlanScheduler';
 import { haptics } from '@/lib/haptics';
@@ -30,6 +31,8 @@ import {
   autoScrollStep,
   boardContentWidth,
   boardRowRect,
+  WEEK_ROW_GAP,
+  WEEK_RESIZE_GAP,
   PLAN_WEEK_DAYS,
   columnAt,
   insertionIndex,
@@ -111,6 +114,9 @@ function useDragController({
 
   const columnsPerRow = PLAN_WEEK_DAYS;
   const rows = days.length / columnsPerRow;
+  const weekFraction = useSharedValue(0.5);
+  const boardOnly = usePlanWorkspaceStore((state) => state.split === 'board');
+  const rowGap = boardOnly ? WEEK_RESIZE_GAP : WEEK_ROW_GAP;
 
   function pickup(next: DragSource) {
     setSource(next);
@@ -136,6 +142,8 @@ function useDragController({
       colWidth,
       days.length,
       rows,
+      boardOnly ? weekFraction.get() : 0.5,
+      rowGap,
     );
     const next = blocked.get()[raw] ? -1 : raw;
     if (next !== column.get()) {
@@ -146,7 +154,13 @@ function useDragController({
       next >= 0 && next === homeColumn.get()
         ? insertionIndex(
             fingerY.get(),
-            boardRowRect(boardRect, Math.floor(next / columnsPerRow), rows),
+            boardRowRect(
+              boardRect,
+              Math.floor(next / columnsPerRow),
+              rows,
+              boardOnly ? weekFraction.get() : 0.5,
+              rowGap,
+            ),
             columnScroll.get()[next] ?? 0,
             counts[next],
           )
@@ -242,6 +256,8 @@ function useDragController({
       rect.get(),
       Math.floor(dest / columnsPerRow),
       rows,
+      boardOnly ? weekFraction.get() : 0.5,
+      rowGap,
     );
     const index = insertAt >= 0 ? insertAt : counts[dest];
     const top = pane.pageY + COL_HEADER_H;
@@ -309,6 +325,9 @@ function useDragController({
   }));
 
   return {
+    weekFraction,
+    boardOnly,
+    rowGap,
     root,
     board,
     boardScroll,

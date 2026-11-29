@@ -10,9 +10,11 @@ import {
   Text,
   View,
 } from 'react-native';
+import { AttributePills } from '@/components/quiet/AttributePills';
 import { QuietButton } from '@/components/quiet/Button';
 import { ExerciseHistory } from '@/components/history/ExerciseHistory';
 import { gridGutter } from '@/lib/practiceHistory';
+import { useCollections } from '@/hooks/useCollections';
 import { useDay } from '@/hooks/useDay';
 import {
   useDeleteExercise,
@@ -25,7 +27,8 @@ import { usePractice } from '@/hooks/usePractice';
 import { usePracticeActions } from '@/hooks/usePracticeActions';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { confirmDestructive } from '@/lib/actions';
-import { adherence14, secondaryLine } from '@/lib/library';
+import { foundationCollectionIds } from '@/lib/foundations';
+import { adherence14, secondaryLine, weeklyTargetLabel } from '@/lib/library';
 import { openLink, youtubeThumbnail } from '@/lib/video';
 import { toast } from '@/stores/toastStore';
 import {
@@ -62,8 +65,14 @@ export default function ExerciseDetailScreen() {
     () =>
       library.data
         ?.find((e) => e.id === id)
-        ?.collectionExercises?.map((c) => c.collection.name) ?? [],
+        ?.collectionExercises?.map((c) => c.collection) ?? [],
     [library.data, id],
+  );
+  // Foundation membership is read from the collections themselves.
+  const allCollections = useCollections();
+  const foundationIds = useMemo(
+    () => foundationCollectionIds(allCollections.data),
+    [allCollections.data],
   );
 
   if (isPending || isError || !exercise) {
@@ -153,7 +162,17 @@ export default function ExerciseDetailScreen() {
             {tags.map((t) => t.replace(/_/g, ' ')).join(' · ')}
           </Text>
         )}
-        {sleeping && <Text style={styles.tags}>Sleeping</Text>}
+        <Text style={styles.goal}>
+          {[
+            exercise.targetPerWeek > 0
+              ? `Weekly target ${weeklyTargetLabel(exercise.targetPerWeek)}`
+              : 'No weekly target',
+            exercise.priority > 0
+              ? `Priority ${exercise.priority}`
+              : 'Priority 0 · not suggested',
+            sleeping ? 'Sleeping' : 'Active',
+          ].join(' · ')}
+        </Text>
       </View>
 
       {exercise.notes ? (
@@ -270,7 +289,13 @@ export default function ExerciseDetailScreen() {
       {collections.length > 0 && (
         <View style={styles.gap8}>
           <Text style={styles.heading}>Collections</Text>
-          <Text style={styles.body}>{collections.join(', ')}</Text>
+          <AttributePills
+            pills={collections.map((c) => ({
+              key: c.id,
+              label: c.name,
+              emphasized: foundationIds.has(c.id),
+            }))}
+          />
         </View>
       )}
 
@@ -327,6 +352,7 @@ const makeStyles = (q: QuietPalette) =>
     flex: { flex: 1 },
     title: { ...type('page'), color: q.text },
     tags: { ...type('meta'), color: q.secondary, textTransform: 'capitalize' },
+    goal: { ...type('meta'), color: q.secondary },
     heading: { ...type('label'), color: q.text },
     cues: { ...type('body'), fontSize: 17, lineHeight: 26, color: q.text },
     body: { ...type('body'), color: q.text },

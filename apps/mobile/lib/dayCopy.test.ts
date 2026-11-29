@@ -15,8 +15,8 @@ const base: DayCopyInput = {
   revealed: false,
   greeting: 'Good morning',
   summary: {
-    headline: 'Rest well.',
-    detail: 'Tomorrow is a fresh start.',
+    headline: 'Day complete.',
+    detail: '',
     insight: null,
     milestone: false,
   },
@@ -34,19 +34,19 @@ describe('greetingFor', () => {
 });
 
 describe('dayCopy', () => {
-  it('greets you warmly while the start slider shows', () => {
+  it('greets by time of day while the start slider shows', () => {
     const copy = dayCopy({
       ...base,
       status: 'not_started',
       sliderShowing: true,
     });
     expect(copy.title).toBe('Good morning.');
-    expect(copy.subtitle).toBe('A little better, a little freer.');
+    expect(copy.subtitle).toBe('');
   });
 
-  it('counts the scheduled exercises beside the practice heading', () => {
-    expect(practiceMeta(3)).toBe('3 exercises');
-    expect(practiceMeta(1)).toBe('1 exercise');
+  it('counts the scheduled exercises beside the exercises heading', () => {
+    expect(practiceMeta(3)).toBe('3 scheduled');
+    expect(practiceMeta(1)).toBe('1 scheduled');
     expect(practiceMeta(0)).toBeUndefined();
   });
 
@@ -56,18 +56,18 @@ describe('dayCopy', () => {
     );
   });
 
-  it('suggests the first exercise on an active day', () => {
-    expect(dayCopy(base).subtitle).toBe('Start with Deadbugs.');
+  it('names the next exercise on an active day', () => {
+    expect(dayCopy(base).subtitle).toBe('Up next: Deadbugs');
   });
 
-  it('changes its headline after the day was just started', () => {
-    expect(dayCopy(base).title).toBe('Every little movement counts.');
-    expect(dayCopy({ ...base, revealed: true }).title).toBe("Let's move.");
+  it('uses the same plain headline on an active day, started now or not', () => {
+    expect(dayCopy(base).title).toBe('Today');
+    expect(dayCopy({ ...base, revealed: true }).title).toBe('Today');
   });
 
-  it('is calm when everything is done, or nothing is scheduled', () => {
+  it('is plain when everything is done, or nothing is scheduled', () => {
     expect(dayCopy({ ...base, firstUpName: undefined }).subtitle).toBe(
-      'Everything on today is done. Add more, or call it a day.',
+      'All exercises completed.',
     );
     // Nothing scheduled: the empty state below says so; no subtitle here.
     expect(
@@ -75,11 +75,11 @@ describe('dayCopy', () => {
     ).toBe('');
   });
 
-  it('closes with a short, warm message once the day is over', () => {
+  it('closes with a plain statement once the day is over', () => {
     const copy = dayCopy({ ...base, status: 'completed' });
     expect(copy).toEqual({
-      title: 'Rest well.',
-      subtitle: 'Tomorrow is a fresh start.',
+      title: 'Day complete.',
+      subtitle: '',
     });
   });
 });

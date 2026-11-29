@@ -168,6 +168,26 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="exercise-preview"
+                options={{
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: [0.65, 0.95],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 24,
+                  headerShown: false,
+                }}
+              />
+              <Stack.Screen
+                name="workout-preview"
+                options={{
+                  presentation: 'formSheet',
+                  sheetAllowedDetents: [0.65, 0.95],
+                  sheetGrabberVisible: true,
+                  sheetCornerRadius: 24,
+                  headerShown: false,
+                }}
+              />
+              <Stack.Screen
                 name="focus-video"
                 options={{
                   presentation: 'formSheet',

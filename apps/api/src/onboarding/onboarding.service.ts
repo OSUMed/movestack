@@ -121,7 +121,6 @@ export class OnboardingService {
             notes: buildNotes(exercise),
             priority: 3,
             targetPerWeek: 0,
-            frequency: 'as_needed',
             metadata: {
               category: exercise.category,
               equipment: [exercise.equipment],

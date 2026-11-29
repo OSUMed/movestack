@@ -2,19 +2,20 @@ import { expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { todaySuggestions } from './todaySuggestions';
 import type { Exercise, PracticeStats } from './types';
-it('keeps existing due/behind priority rules, excludes assigned and sleeping exercises, and restores removed suggestions', () => {
+it('suggests outstanding goals, excludes assigned and sleeping exercises, and restores removed suggestions', () => {
   const exercises = ['a', 'b', 'sleep'].map((id, i) => ({
     id,
     name: id,
     priority: i + 1,
+    targetPerWeek: 2,
     archivedAt: id === 'sleep' ? '2020-01-01' : null,
   })) as Exercise[];
   const stats = exercises.map((e) => ({
     exerciseId: e.id,
-    dueToday: true,
-    status14: 'on_track',
-    status28: 'on_track',
+    weekCount: 0,
+    targetPerWeek: 2,
   })) as PracticeStats[];
+  // Equal need: higher priority first.
   expect(
     todaySuggestions(exercises, stats, []).map((s) => s.exercise.id),
   ).toEqual(['b', 'a']);

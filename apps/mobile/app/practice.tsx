@@ -98,7 +98,6 @@ function sampleRows(): TodayItem[] {
       metadata: {},
       priority: index,
       targetPerWeek: sample.target,
-      frequency: null,
       createdAt: NOW,
       updatedAt: NOW,
       archivedAt: null,
@@ -451,7 +450,7 @@ function PracticeScreenContent() {
 
       <View style={styles.section}>
         <SectionHeader
-          title="Your practice"
+          title="Exercises"
           meta={
             shown === 'active' && rows.length > 0
               ? `${completedCount} of ${rows.length} done`
@@ -494,7 +493,7 @@ function PracticeScreenContent() {
                 <DaySlider
                   tone="evening"
                   label="End day"
-                  doneLabel="Rest well"
+                  doneLabel="Day complete"
                   fallbackLabel="End day"
                   progress={nightGesture}
                   onComplete={endDay}

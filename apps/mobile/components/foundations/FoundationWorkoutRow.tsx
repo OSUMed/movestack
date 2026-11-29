@@ -1,23 +1,33 @@
-import { Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { QuietButton } from '@/components/quiet/Button';
+import { AttributePills } from '@/components/quiet/AttributePills';
 import { useQuiet } from '@/hooks/useQuiet';
-import type { FoundationRecommendation } from '@/lib/foundations';
+import { useWorkoutPreview } from '@/hooks/useWorkoutPreview';
+import {
+  foundationNames,
+  type FoundationCoverage,
+  type FoundationRecommendation,
+} from '@/lib/foundations';
 import { space, type } from '@/theme/quietJoy';
 
-/** A recommended Foundation workout: its name, why, and Add - which puts its
- * exercises on Today like any other suggestion. The same row in Today's
- * suggestions and in Analytics, so there's one way to act on it. */
+/** A recommended Foundation workout: name, why, and the Foundations it
+ * covers. Tap to preview it; Add puts its exercises on Today. The same row
+ * in Today's suggestions and the Foundations screen. */
 export function FoundationWorkoutRow({
   workout,
+  coverage,
   disabled,
   onAdd,
 }: {
   workout: FoundationRecommendation;
+  coverage: readonly FoundationCoverage[];
   disabled?: boolean;
   onAdd: () => void;
 }) {
   const { q } = useQuiet();
+  const preview = useWorkoutPreview();
   const count = `${workout.exerciseCount} ${workout.exerciseCount === 1 ? 'exercise' : 'exercises'}`;
+  const names = foundationNames(workout.collectionKeys, coverage);
   return (
     <View
       style={{
@@ -29,12 +39,25 @@ export function FoundationWorkoutRow({
         borderBottomColor: q.divider,
       }}
     >
-      <View style={{ flex: 1, gap: space[1] }}>
+      <Pressable
+        onPress={() => preview.open(workout.workoutId)}
+        accessibilityRole="button"
+        accessibilityLabel={`${workout.name}. ${count}. ${workout.reason}`}
+        accessibilityHint="Opens the workout"
+        style={({ pressed }) => [
+          { flex: 1, gap: space[1] },
+          pressed && { opacity: 0.6 },
+        ]}
+      >
         <Text style={[type('title'), { color: q.text }]}>{workout.name}</Text>
         <Text style={[type('meta'), { color: q.secondary }]}>
           {`Workout · ${count} · ${workout.reason}`}
         </Text>
-      </View>
+        <AttributePills
+          max={2}
+          pills={names.map((name) => ({ key: name, label: name }))}
+        />
+      </Pressable>
       <QuietButton
         label="Add"
         variant="text"

@@ -19,7 +19,7 @@ export function FoundationsRow({ onPress }: { onPress: () => void }) {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`Foundations, ${data.covered} of ${data.total} practiced this week`}
+      accessibilityLabel={`Foundations, ${data.covered} of ${data.total} covered this week`}
       style={({ pressed }) => [
         styles.navRow,
         pressed && { backgroundColor: q.surface },
@@ -111,6 +111,7 @@ const makeStyles = (q: QuietPalette) =>
       justifyContent: 'space-between',
       minHeight: layout.rowMinHeight,
       paddingVertical: layout.rowVerticalPadding,
+      marginBottom: space[3],
     },
     navLabel: { ...type('title'), color: q.text },
     navRight: {

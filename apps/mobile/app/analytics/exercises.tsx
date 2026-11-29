@@ -28,11 +28,9 @@ import {
 import { MENU_ICONS, choiceGroup } from '@/lib/exerciseMenu';
 import {
   ANALYTICS_SORT_OPTIONS,
-  COLLECTION_WEEKLY_TARGET,
   collectionsIn,
   filterAnalytics,
   sortAnalytics,
-  withCollectionFallback,
   type AnalyticsExercise,
   type AnalyticsPace,
   type PaceFilter,
@@ -111,17 +109,7 @@ function ExerciseAnalyticsScreenBody() {
     () => collectionsIn(library.data),
     [library.data],
   );
-  const data = useMemo(
-    () =>
-      raw
-        ? withCollectionFallback(
-            raw,
-            COLLECTION_WEEKLY_TARGET,
-            (id) => memberships.get(id) ?? [],
-          )
-        : undefined,
-    [raw, memberships],
-  );
+  const data = raw;
   const collection = collectionId
     ? data?.collections.find((c) => c.id === collectionId)
     : undefined;
