@@ -1,9 +1,8 @@
 /**
  * Today's list order: pending exercises first, ticked ones after. While the
- * day is in progress (`grouping`) the ticked ones fold behind a "Completed"
- * entry that expands on tap; otherwise (before the day, while it closes, and
- * once it has ended) every row shows, in that same order, so ending the day
- * never reorders what's on screen.
+ * active layout is shown (`grouping`), ticked rows fold behind a "Completed"
+ * entry that expands on tap. The closed layout shows every row in the same
+ * order.
  */
 export type TodayEntry<T> = T | { id: string; group: true };
 

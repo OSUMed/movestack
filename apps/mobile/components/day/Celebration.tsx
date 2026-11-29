@@ -51,9 +51,7 @@ export function CelebrationHost() {
   const event = useCelebrationStore((s) => s.event);
   const clear = useCelebrationStore((s) => s.clear);
   if (!event) return null;
-  return (
-    <Celebration key={event.id} event={event} onDone={() => clear(event.id)} />
-  );
+  return <Celebration key={event.id} event={event} onDone={clear} />;
 }
 
 function Celebration({
@@ -61,7 +59,7 @@ function Celebration({
   onDone,
 }: {
   event: CelebrationEvent;
-  onDone: () => void;
+  onDone: (id: number) => void;
 }) {
   const { colors, dark } = useTheme();
   const reduced = useReducedMotion();
@@ -79,16 +77,16 @@ function Celebration({
           : 'Day ended',
     );
     if (reduced) {
-      onDone();
+      onDone(event.id);
       return;
     }
     clock.set(
       withTiming(total, { duration: total, easing: Easing.linear }, (done) => {
         'worklet';
-        if (done) scheduleOnRN(onDone);
+        if (done) scheduleOnRN(onDone, event.id);
       }),
     );
-  }, [clock, total, onDone, tone, reduced, event.preview]);
+  }, [clock, total, onDone, tone, reduced, event.id, event.preview]);
 
   // The ripple, night ring and inward sparkles are drawn where the slider
   // was. When the screen scrolls away from it they fade out together,

@@ -203,6 +203,14 @@ function ProgressScreen() {
         <MenuButton />
       </View>
 
+      <View style={styles.periodGap}>
+        <Segmented
+          options={PERIODS}
+          value={String(s.days)}
+          onChange={(v) => s.set({ days: Number(v) as AnalyticsDays })}
+        />
+      </View>
+
       <FoundationsRow onPress={() => router.push('/analytics/foundations')} />
 
       <Animated.View
@@ -245,14 +253,6 @@ function ProgressScreen() {
           </>
         )}
       </Animated.View>
-
-      <View style={styles.periodGap}>
-        <Segmented
-          options={PERIODS}
-          value={String(s.days)}
-          onChange={(v) => s.set({ days: Number(v) as AnalyticsDays })}
-        />
-      </View>
 
       {/* Nothing to list means nothing is said: no empty-state messages. */}
       {spotlightEmpty || collections.length === 0 ? null : spotlightOnly ? (

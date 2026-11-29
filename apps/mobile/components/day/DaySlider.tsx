@@ -32,7 +32,13 @@ import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { haptics } from '@/lib/haptics';
+import {
+  advanceStartDayCharge,
+  START_DAY_CHARGE_MARKS,
+  type StartDayCharge,
+} from '@/lib/startDayHaptics';
 import { readableOn } from '@/theme/contrast';
+import { useThemeStore } from '@/stores/themeStore';
 import { layout, radius, type, type QuietPalette } from '@/theme/quietJoy';
 import { clamp01, type Origin, type Tone } from './celebrationMath';
 import {
@@ -85,11 +91,13 @@ interface DaySliderProps {
   /** 0-1 gesture progress, written live so the screen can respond to the
    * drag as it happens (and reverse if it's abandoned). */
   progress: SharedValue<number>;
-  /** Persists the transition and plays the celebration from `origin`. If it
-   * rejects, the slider springs back. `impact` resolves when the thumb has
-   * hit the end of the track: wait for it before celebrating, so the
-   * confetti reads as the slider's release and never lands before it. */
-  onComplete: (origin: Origin, impact: Promise<void>) => Promise<unknown>;
+  /** Persists the transition and plays the celebration from the measured
+   * handle position. If it rejects, the slider springs back. Wait for
+   * `impact` before celebrating so the effect follows the thumb. */
+  onComplete: (
+    measureOrigin: () => Promise<Origin>,
+    impact: Promise<void>,
+  ) => Promise<unknown>;
 }
 
 /**
@@ -99,8 +107,8 @@ interface DaySliderProps {
  * layered on top: it compresses when pressed, stretches with the finger's
  * speed (keeping its volume), coils in the last stretch of travel, and
  * squashes and rebounds at the end. All the tunable numbers live in
- * sliderMotion.ts. Morning and evening share every mechanic and differ only
- * in color, icon, and the completion haptic.
+ * sliderMotion.ts. Morning and evening share the gesture and animation
+ * mechanics, with different color, icon, and haptic feedback.
  */
 export function DaySlider({
   tone,
@@ -112,6 +120,7 @@ export function DaySlider({
 }: DaySliderProps) {
   const styles = useQuietStyles(makeStyles);
   const { q } = useQuiet();
+  const chargeLevel = useThemeStore((s) => s.startDayHapticLevel);
   const reducedMotion = useReducedMotion();
   const motion = reducedMotion ? 0 : 1;
   const [phase, setPhase] = useState<'idle' | 'saving' | 'done'>('idle');
@@ -122,6 +131,11 @@ export function DaySlider({
   const x = useSharedValue(0);
   const maxX = useSharedValue(0);
   const lastTick = useSharedValue(0);
+  const charge = useSharedValue<StartDayCharge>({
+    furthest: 0,
+    step: 0,
+    lastImpactAt: 0,
+  });
   const velocity = useSharedValue(0);
   // Deformation inputs: each springs independently of position.
   const press = useSharedValue(0);
@@ -243,7 +257,7 @@ export function DaySlider({
       setTimeout(resolve, motion ? IMPACT_DELAY_MS + IMPACT_SQUASH_MS : 0),
     );
     try {
-      await onComplete(await measureOrigin(), impactReady);
+      await onComplete(measureOrigin, impactReady);
       setPhase('done');
     } catch {
       haptics.error();
@@ -280,6 +294,9 @@ export function DaySlider({
       'worklet';
       // Pressing in: an immediate, springy compression.
       press.set(withSpring(1, PRESS_IN));
+      if (tone === 'morning') {
+        charge.set({ furthest: 0, step: 0, lastImpactAt: Date.now() });
+      }
       scheduleOnRN(haptics.engage);
     },
     onUpdate: (event) => {
@@ -302,6 +319,23 @@ export function DaySlider({
       );
       const p = clamp01(next / max);
       progress.set(p);
+      if (tone === 'morning') {
+        const previous = charge.get();
+        const advanced = advanceStartDayCharge(
+          previous,
+          p,
+          Date.now(),
+          chargeLevel,
+        );
+        if (advanced !== previous) charge.set(advanced);
+        if (advanced.step > previous.step) {
+          scheduleOnRN(
+            haptics.startDayCharge,
+            START_DAY_CHARGE_MARKS[chargeLevel][advanced.step - 1].intensity,
+          );
+        }
+        return;
+      }
       // A tick a third of the way, and another as the commit point is
       // passed: that second one says "armed".
       const step = p >= COMMIT_AT ? 2 : p >= 0.33 ? 1 : 0;

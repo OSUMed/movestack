@@ -16,7 +16,7 @@ export function Segmented<T extends string>({
   value,
   onChange,
 }: {
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; accessibilityLabel?: string }[];
   value: T;
   onChange: (value: T) => void;
 }) {
@@ -33,6 +33,7 @@ export function Segmented<T extends string>({
               onChange(o.value);
             }}
             accessibilityRole="tab"
+            accessibilityLabel={o.accessibilityLabel}
             accessibilityState={{ selected: on }}
             style={[styles.segment, on && styles.segmentOn]}
           >
