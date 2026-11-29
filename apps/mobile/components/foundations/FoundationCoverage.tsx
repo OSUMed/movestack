@@ -1,111 +1,50 @@
 import { SymbolView } from 'expo-symbols';
-import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { AnimatedBar } from '@/components/quiet/AnimatedBar';
 import { useFoundationsOverview } from '@/hooks/useFoundations';
-import { usePracticeActions } from '@/hooks/usePracticeActions';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import {
   coverageLine,
-  neglectedFoundations,
   type FoundationCoverage as Coverage,
 } from '@/lib/foundations';
-import {
-  layout,
-  space,
-  stroke,
-  type,
-  type QuietPalette,
-} from '@/theme/quietJoy';
-import { FoundationWorkoutRow } from './FoundationWorkoutRow';
+import { layout, space, type, type QuietPalette } from '@/theme/quietJoy';
 
-const NEGLECTED_SHOWN = 3;
-
-/**
- * Analytics' Foundation Coverage: how many foundations got practice this
- * week (Monday-start, completed logs only), the ones most in need, and up to
- * three workouts for them. Rows open the existing collection drill-down.
- * Renders nothing until Foundations is installed.
- */
-export function FoundationCoverage({
-  onOpenCollection,
-}: {
-  onOpenCollection: (collectionId: string) => void;
-}) {
+/** Analytics' entry to Foundation coverage: one row, like "Individual
+ * exercises", that opens the list. Renders nothing until installed. */
+export function FoundationsRow({ onPress }: { onPress: () => void }) {
   const styles = useQuietStyles(makeStyles);
   const { q } = useQuiet();
-  const overview = useFoundationsOverview();
-  const actions = usePracticeActions();
-  const [showAll, setShowAll] = useState(false);
-  const data = overview.data;
+  const data = useFoundationsOverview().data;
   if (!data?.installed) return null;
-
-  const neglected = neglectedFoundations(data.collections, data.today);
-  const rows = showAll ? data.collections : neglected.slice(0, NEGLECTED_SHOWN);
-  const percent = data.total ? (data.covered / data.total) * 100 : 0;
-
   return (
-    <View style={styles.section}>
-      <View style={styles.rule} />
-      <View style={styles.head}>
-        <Text style={styles.sectionTitle} accessibilityRole="header">
-          Foundations
-        </Text>
-        <Text style={styles.value}>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Foundations, ${data.covered} of ${data.total} practiced this week`}
+      style={({ pressed }) => [
+        styles.navRow,
+        pressed && { backgroundColor: q.surface },
+      ]}
+    >
+      <Text style={styles.navLabel}>Foundations</Text>
+      <View style={styles.navRight}>
+        <Text style={styles.navCount}>
           {data.covered} of {data.total}
         </Text>
+        <SymbolView
+          name={{
+            ios: 'chevron.right',
+            android: 'chevron_right',
+            web: 'chevron_right',
+          }}
+          size={14}
+          tintColor={q.secondary}
+        />
       </View>
-      <AnimatedBar percent={percent} />
-      <Text style={styles.meta}>
-        {data.covered === data.total
-          ? 'Every foundation practiced this week'
-          : 'Practiced this week'}
-      </Text>
-
-      {rows.length > 0 && (
-        <View>
-          {!showAll && <Text style={styles.label}>Needs attention</Text>}
-          {rows.map((c) => (
-            <CoverageRow
-              key={c.key}
-              c={c}
-              today={data.today}
-              onPress={() => onOpenCollection(c.collectionId)}
-            />
-          ))}
-        </View>
-      )}
-      <Pressable
-        onPress={() => setShowAll((v) => !v)}
-        accessibilityRole="button"
-        style={({ pressed }) => [
-          styles.toggle,
-          pressed && { backgroundColor: q.surface },
-        ]}
-      >
-        <Text style={styles.toggleText}>
-          {showAll ? 'Show less' : `All ${data.total} foundations`}
-        </Text>
-      </Pressable>
-
-      {data.recommendations.length > 0 && (
-        <View>
-          <Text style={styles.label}>Suggested workouts</Text>
-          {data.recommendations.map((w) => (
-            <FoundationWorkoutRow
-              key={w.workoutId}
-              workout={w}
-              disabled={actions.adding}
-              onAdd={() => void actions.addToToday(w.exerciseIds)}
-            />
-          ))}
-        </View>
-      )}
-    </View>
+    </Pressable>
   );
 }
 
-function CoverageRow({
+export function CoverageRow({
   c,
   today,
   onPress,
@@ -166,25 +105,23 @@ function CoverageRow({
 
 const makeStyles = (q: QuietPalette) =>
   StyleSheet.create({
-    section: { gap: space[2], marginTop: space[2] },
-    rule: {
-      height: stroke.divider,
-      backgroundColor: q.divider,
-      marginBottom: space[3],
-    },
-    head: {
+    navRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
-      columnGap: space[3],
+      minHeight: layout.rowMinHeight,
+      paddingVertical: layout.rowVerticalPadding,
     },
-    sectionTitle: { ...type('section'), color: q.text },
-    value: { ...type('title'), color: q.text, fontVariant: ['tabular-nums'] },
-    label: {
-      ...type('label'),
+    navLabel: { ...type('title'), color: q.text },
+    navRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      columnGap: space[2],
+    },
+    navCount: {
+      ...type('body'),
       color: q.secondary,
-      marginTop: space[3],
-      marginBottom: space[1],
+      fontVariant: ['tabular-nums'],
     },
     row: {
       flexDirection: 'row',
@@ -195,9 +132,4 @@ const makeStyles = (q: QuietPalette) =>
     },
     name: { ...type('title'), color: q.text, flexShrink: 1 },
     meta: { ...type('meta'), color: q.secondary },
-    toggle: {
-      minHeight: layout.hitTarget,
-      justifyContent: 'center',
-    },
-    toggleText: { ...type('label'), color: q.strongAccent },
   });

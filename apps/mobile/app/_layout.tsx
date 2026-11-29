@@ -204,6 +204,13 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="analytics/foundations"
+                options={{
+                  title: 'Foundations',
+                  headerBackButtonDisplayMode: 'minimal',
+                }}
+              />
+              <Stack.Screen
                 name="exercises/[id]"
                 options={{
                   title: 'Exercise',
