@@ -1,6 +1,9 @@
 import { expect, it } from 'vitest';
 import {
   coverageLine,
+  foundationCollectionsOf,
+  foundationNames,
+  prescription,
   foundationCollectionIds,
   inFoundations,
   installSummary,
@@ -140,4 +143,54 @@ it('finds Foundation exercises by their current collection membership', () => {
     ).map((e) => e.id),
   ).toEqual(['a', 'c']);
   expect(foundationCollectionIds(undefined).size).toBe(0);
+});
+
+it("names a workout's Foundation collections from its current exercises", () => {
+  const lib = [
+    {
+      id: 'a',
+      collectionExercises: [
+        { collection: { id: 'mine', name: 'Mine' } },
+        { collection: { id: 'f2', name: 'Hip Rotation' } },
+      ],
+    },
+    {
+      id: 'b',
+      collectionExercises: [{ collection: { id: 'f1', name: 'Foot' } }],
+    },
+    {
+      id: 'c',
+      collectionExercises: [{ collection: { id: 'f2', name: 'Hip Rotation' } }],
+    },
+  ];
+  const f = new Set(['f1', 'f2']);
+  expect(foundationCollectionsOf(['a', 'b', 'c'], lib, f)).toEqual([
+    { id: 'f2', name: 'Hip Rotation' },
+    { id: 'f1', name: 'Foot' },
+  ]);
+  expect(foundationCollectionsOf(['x'], lib, f)).toEqual([]);
+});
+
+it('maps recommendation keys to names in pack order', () => {
+  const coverage = [
+    cov('foot', { name: 'Foot & Ankle' }),
+    cov('hip', { name: 'Hip' }),
+  ];
+  expect(foundationNames(['hip', 'foot'], coverage)).toEqual([
+    'Foot & Ankle',
+    'Hip',
+  ]);
+  expect(foundationNames([], coverage)).toEqual([]);
+});
+
+it('describes what a workout asks of an exercise', () => {
+  expect(prescription({ sets: 3, reps: 10, durationSeconds: null })).toBe(
+    '3 sets · 10 reps',
+  );
+  expect(prescription({ sets: null, reps: null, durationSeconds: 45 })).toBe(
+    '45 sec',
+  );
+  expect(prescription({ sets: null, reps: null, durationSeconds: null })).toBe(
+    '',
+  );
 });

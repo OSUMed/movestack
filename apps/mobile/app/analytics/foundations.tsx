@@ -9,9 +9,11 @@ import {
   View,
 } from 'react-native';
 import { CoverageRow } from '@/components/foundations/FoundationCoverage';
+import { FoundationWorkoutRow } from '@/components/foundations/FoundationWorkoutRow';
 import { AnimatedBar } from '@/components/quiet/AnimatedBar';
 import { QuietButton } from '@/components/quiet/Button';
 import { useFoundationsOverview } from '@/hooks/useFoundations';
+import { usePracticeActions } from '@/hooks/usePracticeActions';
 import { QuietSurface, useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { neglectedFoundations } from '@/lib/foundations';
 import { space, type, type QuietPalette } from '@/theme/quietJoy';
@@ -31,6 +33,7 @@ function FoundationsBody() {
   const { q, gutter } = useQuiet();
   const router = useRouter();
   const overview = useFoundationsOverview();
+  const actions = usePracticeActions();
   const data = overview.data;
   const rows = useMemo(() => {
     if (!data) return [];
@@ -81,6 +84,23 @@ function FoundationsBody() {
               <AnimatedBar
                 percent={data.total ? (data.covered / data.total) * 100 : 0}
               />
+              {data.recommendations.length > 0 && (
+                <View>
+                  <Text style={styles.label}>Suggested workouts</Text>
+                  {data.recommendations.map((w) => (
+                    <FoundationWorkoutRow
+                      key={w.workoutId}
+                      workout={w}
+                      coverage={data.collections}
+                      disabled={actions.adding}
+                      onAdd={() => void actions.addToToday(w.exerciseIds)}
+                    />
+                  ))}
+                  <Text style={[styles.label, { marginTop: space[4] }]}>
+                    Foundations
+                  </Text>
+                </View>
+              )}
             </View>
           }
           renderItem={({ item }) => (
@@ -113,4 +133,5 @@ const makeStyles = (q: QuietPalette) =>
     muted: { ...type('body'), color: q.secondary },
     head: { gap: space[2], paddingVertical: space[4] },
     value: { ...type('title'), color: q.text },
+    label: { ...type('label'), color: q.secondary, marginTop: space[4] },
   });

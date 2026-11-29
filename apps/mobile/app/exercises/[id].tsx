@@ -10,9 +10,11 @@ import {
   Text,
   View,
 } from 'react-native';
+import { AttributePills } from '@/components/quiet/AttributePills';
 import { QuietButton } from '@/components/quiet/Button';
 import { ExerciseHistory } from '@/components/history/ExerciseHistory';
 import { gridGutter } from '@/lib/practiceHistory';
+import { useCollections } from '@/hooks/useCollections';
 import { useDay } from '@/hooks/useDay';
 import {
   useDeleteExercise,
@@ -25,6 +27,7 @@ import { usePractice } from '@/hooks/usePractice';
 import { usePracticeActions } from '@/hooks/usePracticeActions';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { confirmDestructive } from '@/lib/actions';
+import { foundationCollectionIds } from '@/lib/foundations';
 import { adherence14, secondaryLine } from '@/lib/library';
 import { openLink, youtubeThumbnail } from '@/lib/video';
 import { toast } from '@/stores/toastStore';
@@ -62,8 +65,14 @@ export default function ExerciseDetailScreen() {
     () =>
       library.data
         ?.find((e) => e.id === id)
-        ?.collectionExercises?.map((c) => c.collection.name) ?? [],
+        ?.collectionExercises?.map((c) => c.collection) ?? [],
     [library.data, id],
+  );
+  // Foundation membership is read from the collections themselves.
+  const allCollections = useCollections();
+  const foundationIds = useMemo(
+    () => foundationCollectionIds(allCollections.data),
+    [allCollections.data],
   );
 
   if (isPending || isError || !exercise) {
@@ -270,7 +279,13 @@ export default function ExerciseDetailScreen() {
       {collections.length > 0 && (
         <View style={styles.gap8}>
           <Text style={styles.heading}>Collections</Text>
-          <Text style={styles.body}>{collections.join(', ')}</Text>
+          <AttributePills
+            pills={collections.map((c) => ({
+              key: c.id,
+              label: c.name,
+              emphasized: foundationIds.has(c.id),
+            }))}
+          />
         </View>
       )}
 

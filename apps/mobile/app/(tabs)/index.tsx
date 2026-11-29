@@ -545,6 +545,7 @@ function TodayScreenContent() {
                         <FoundationWorkoutRow
                           key={w.workoutId}
                           workout={w}
+                          coverage={foundations.data?.collections ?? []}
                           disabled={actions.adding}
                           onAdd={() => void actions.addToToday(w.exerciseIds)}
                         />

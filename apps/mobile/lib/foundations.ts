@@ -87,6 +87,50 @@ export function inFoundations<
   );
 }
 
+/** Names of the Foundation collections for a recommendation's keys, in the
+ * pack's own order (the overview lists collections that way). */
+export function foundationNames(
+  keys: readonly string[],
+  coverage: readonly FoundationCoverage[],
+) {
+  return coverage.filter((c) => keys.includes(c.key)).map((c) => c.name);
+}
+
+/** The Foundation collections a set of exercises currently belongs to, in
+ * order of first appearance. Derived from real memberships, so edits to the
+ * workout or the collections are always reflected. */
+export function foundationCollectionsOf(
+  exerciseIds: readonly string[],
+  library: readonly {
+    id: string;
+    collectionExercises?: { collection: { id: string; name: string } }[];
+  }[],
+  foundationIds: ReadonlySet<string>,
+) {
+  const byId = new Map(library.map((e) => [e.id, e]));
+  const found = new Map<string, string>();
+  for (const id of exerciseIds)
+    for (const { collection } of byId.get(id)?.collectionExercises ?? [])
+      if (foundationIds.has(collection.id) && !found.has(collection.id))
+        found.set(collection.id, collection.name);
+  return [...found].map(([id, name]) => ({ id, name }));
+}
+
+/** "3 sets · 10 reps" or "45 sec" - what a workout asks of one exercise. */
+export function prescription(entry: {
+  sets: number | null;
+  reps: number | null;
+  durationSeconds: number | null;
+}) {
+  return [
+    entry.sets != null ? `${entry.sets} sets` : '',
+    entry.reps != null ? `${entry.reps} reps` : '',
+    entry.durationSeconds != null ? `${entry.durationSeconds} sec` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 const daysBetween = (from: string, to: string) =>
   Math.round(
     (Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) /
