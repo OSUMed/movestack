@@ -18,6 +18,7 @@ import Animated, {
   useReducedMotion,
 } from 'react-native-reanimated';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
+import { haptics } from '@/lib/haptics';
 import { targetForItem } from '@/hooks/usePlanScheduler';
 import {
   BOARD_PAD,
@@ -28,6 +29,8 @@ import {
   itemSublabel,
   rangeLabel,
   PLAN_WEEK_DAYS,
+  WEEK_ROW_GAP,
+  type PlanHorizon,
 } from '@/lib/planWorkspace';
 import { dateLabel } from '@/lib/practiceHistory';
 import type { PlanItem } from '@/lib/types';
@@ -76,6 +79,7 @@ export function PlanBoard({
   error,
   onRetry,
   onNavigate,
+  onHorizon,
   onSelect,
   actions,
 }: {
@@ -88,6 +92,7 @@ export function PlanBoard({
   error: boolean;
   onRetry: () => void;
   onNavigate: (direction: -1 | 0 | 1) => void;
+  onHorizon: (next: PlanHorizon) => void;
   onSelect: (date: string) => void;
   actions: BoardActions;
 }) {
@@ -99,12 +104,32 @@ export function PlanBoard({
     scrollX.set(e.contentOffset.x),
   );
 
+  const twoWeeks = days.length > PLAN_WEEK_DAYS;
+  const weeks = twoWeeks
+    ? [days.slice(0, PLAN_WEEK_DAYS), days.slice(PLAN_WEEK_DAYS)]
+    : [days];
+
   return (
     <View style={styles.board}>
       <View style={styles.toolbar}>
         <Text style={styles.range} numberOfLines={1}>
           {rangeLabel(days)}
         </Text>
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityLabel="Show two weeks"
+          accessibilityState={{ checked: twoWeeks, disabled: dragging }}
+          disabled={dragging}
+          style={styles.toggle}
+          onPress={() => {
+            haptics.tick();
+            onHorizon(twoWeeks ? 'week' : 'fortnight');
+          }}
+        >
+          <Text style={[styles.toggleLabel, twoWeeks && styles.toggleOn]}>
+            2 weeks
+          </Text>
+        </Pressable>
         {([-1, 0, 1] as const).map((direction) => (
           <Pressable
             key={direction}
@@ -172,22 +197,28 @@ export function PlanBoard({
               contentContainerStyle={styles.columns}
               automaticallyAdjustContentInsets={false}
             >
-              {days.map((date, index) => (
-                <DayColumn
-                  key={date}
-                  {...{
-                    date,
-                    index,
-                    today,
-                    destination,
-                    width,
-                    onSelect,
-                    actions,
-                    scrollGesture,
-                    items: byDate.get(date) ?? [],
-                  }}
-                />
-              ))}
+              <View style={styles.weeks}>
+                {weeks.map((week, rowIndex) => (
+                  <View key={week[0]} style={styles.week}>
+                    {week.map((date, columnIndex) => (
+                      <DayColumn
+                        key={date}
+                        {...{
+                          date,
+                          index: rowIndex * PLAN_WEEK_DAYS + columnIndex,
+                          today,
+                          destination,
+                          width,
+                          onSelect,
+                          actions,
+                          scrollGesture,
+                          items: byDate.get(date) ?? [],
+                        }}
+                      />
+                    ))}
+                  </View>
+                ))}
+              </View>
             </Animated.ScrollView>
           </GestureDetector>
         )}
@@ -342,11 +373,26 @@ const makeStyles = (q: QuietPalette) =>
     toolbar: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingHorizontal: BOARD_PAD,
+      paddingHorizontal: space[2],
       borderTopWidth: stroke.divider,
       borderColor: q.divider,
     },
-    range: { ...type('label'), color: q.text, flex: 1 },
+    range: { ...type('meta'), color: q.text, flex: 1, paddingLeft: space[2] },
+    toggle: {
+      minHeight: 44,
+      justifyContent: 'center',
+      paddingHorizontal: space[1],
+    },
+    toggleLabel: {
+      ...type('meta'),
+      color: q.secondary,
+      backgroundColor: q.surface,
+      borderRadius: radius.pill,
+      overflow: 'hidden',
+      paddingHorizontal: space[2],
+      paddingVertical: space[1],
+    },
+    toggleOn: { color: q.strongAccent, backgroundColor: q.accentSoft },
     nav: {
       minHeight: 44,
       minWidth: 44,
@@ -356,7 +402,9 @@ const makeStyles = (q: QuietPalette) =>
     todayButton: { ...type('label'), color: q.strongAccent },
     viewport: { flex: 1, minHeight: 0 },
     message: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-    columns: { paddingHorizontal: BOARD_PAD, gap: COL_GAP },
+    columns: { paddingHorizontal: BOARD_PAD },
+    weeks: { alignSelf: 'stretch', gap: WEEK_ROW_GAP },
+    week: { flex: 1, minHeight: 0, flexDirection: 'row', gap: COL_GAP },
     column: {
       backgroundColor: q.surface,
       borderRadius: radius.field,

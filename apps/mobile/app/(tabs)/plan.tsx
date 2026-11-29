@@ -9,7 +9,6 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Segmented } from '@/components/quiet/Segmented';
 import { MenuButton } from '@/components/quiet/MenuButton';
 import type { ContextMenuGroups } from '@/components/quiet/ContextMenu';
 import { PlanBoard } from '@/components/plan/PlanBoard';
@@ -315,23 +314,12 @@ function Workspace() {
             setSelected(next);
           }}
         >
-          {(navigate, changeHorizon, dragging) => (
+          {(navigate, changeHorizon) => (
             <>
               <View style={[styles.top, { paddingHorizontal: gutter }]}>
                 <Text style={styles.title} accessibilityRole="header">
                   Plan
                 </Text>
-                <View style={styles.horizon}>
-                  <Segmented
-                    options={[
-                      { value: 'week', label: '1 week' },
-                      { value: 'fortnight', label: '2 weeks' },
-                    ]}
-                    value={horizon}
-                    onChange={changeHorizon}
-                    disabled={dragging}
-                  />
-                </View>
                 <MenuButton />
               </View>
               <PlanSplit
@@ -362,6 +350,7 @@ function Workspace() {
                     onRetry={() => void plan.refetch()}
                     onSelect={setSelected}
                     onNavigate={navigate}
+                    onHorizon={changeHorizon}
                     actions={{
                       dayMenu,
                       menu: cardMenu,
@@ -398,7 +387,6 @@ function BoardRange({
   children: (
     navigate: (direction: -1 | 0 | 1) => void,
     changeHorizon: (next: PlanHorizon) => void,
-    dragging: boolean,
   ) => React.ReactNode;
 }) {
   const { scrollX, columnScroll, boardScroll, dragging } = usePlanDrag();
@@ -421,7 +409,6 @@ function BoardRange({
       columnScroll.set({});
       onHorizon(next);
     },
-    dragging,
   );
 }
 
@@ -434,6 +421,5 @@ const makeStyles = (q: QuietPalette) =>
       alignItems: 'center',
       paddingBottom: space[1],
     },
-    horizon: { flex: 1, maxWidth: 180, marginLeft: 'auto' },
     title: { ...type('page'), fontSize: 27, lineHeight: 34, color: q.text },
   });

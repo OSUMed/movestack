@@ -19,6 +19,7 @@ export const COL_GAP = 10;
 /** A sliver of the next column, so it's obvious the board scrolls. */
 export const COL_GLIMPSE = 36;
 export const COL_HEADER_H = 52;
+export const WEEK_ROW_GAP = 8;
 export const CARD_H = 68;
 export const CARD_GAP = 8;
 /** How close to the board's side edge a drag starts auto-scrolling. */
@@ -55,6 +56,16 @@ export interface BoardRect {
   height: number;
 }
 
+export function boardRowRect(
+  rect: BoardRect,
+  row: number,
+  rows: number,
+): BoardRect {
+  'worklet';
+  const height = (rect.height - WEEK_ROW_GAP * (rows - 1)) / rows;
+  return { ...rect, pageY: rect.pageY + row * (height + WEEK_ROW_GAP), height };
+}
+
 /** The day column under a point (window coords), or -1. */
 export function columnAt(
   x: number,
@@ -63,6 +74,7 @@ export function columnAt(
   scrollX: number,
   colW: number,
   count: number,
+  rows = 1,
 ) {
   'worklet';
   if (
@@ -76,7 +88,15 @@ export function columnAt(
   if (local < 0) return -1;
   const col = Math.floor(local / (colW + COL_GAP));
   // The gap after a column still counts as that column - generous targets.
-  return col >= 0 && col < count ? col : -1;
+  const columns = count / rows;
+  if (col >= columns) return -1;
+  const first = boardRowRect(rect, 0, rows);
+  const row = Math.min(
+    rows - 1,
+    Math.floor((y - rect.pageY) / (first.height + WEEK_ROW_GAP)),
+  );
+  const bounds = boardRowRect(rect, row, rows);
+  return y <= bounds.pageY + bounds.height ? row * columns + col : -1;
 }
 
 /** Where a card dropped at window y would land within its column's list

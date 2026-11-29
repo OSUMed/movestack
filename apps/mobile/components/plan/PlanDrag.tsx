@@ -29,6 +29,8 @@ import {
   COL_HEADER_H,
   autoScrollStep,
   boardContentWidth,
+  boardRowRect,
+  PLAN_WEEK_DAYS,
   columnAt,
   insertionIndex,
   type BoardRect,
@@ -107,6 +109,9 @@ function useDragController({
   const blocked = useSharedValue<boolean[]>([]);
   const width = useSharedValue(colWidth);
 
+  const columnsPerRow = PLAN_WEEK_DAYS;
+  const rows = days.length / columnsPerRow;
+
   function pickup(next: DragSource) {
     setSource(next);
     setDragging(true);
@@ -130,6 +135,7 @@ function useDragController({
       scrollX.get(),
       colWidth,
       days.length,
+      rows,
     );
     const next = blocked.get()[raw] ? -1 : raw;
     if (next !== column.get()) {
@@ -140,7 +146,7 @@ function useDragController({
       next >= 0 && next === homeColumn.get()
         ? insertionIndex(
             fingerY.get(),
-            boardRect,
+            boardRowRect(boardRect, Math.floor(next / columnsPerRow), rows),
             columnScroll.get()[next] ?? 0,
             counts[next],
           )
@@ -232,7 +238,11 @@ function useDragController({
       opacity.set(withTiming(0, { duration: 220 }, done));
       return;
     }
-    const pane = rect.get();
+    const pane = boardRowRect(
+      rect.get(),
+      Math.floor(dest / columnsPerRow),
+      rows,
+    );
     const index = insertAt >= 0 ? insertAt : counts[dest];
     const top = pane.pageY + COL_HEADER_H;
     const lastY = Math.max(top, pane.pageY + pane.height - CARD_H);
@@ -241,7 +251,7 @@ function useDragController({
         pane.pageX -
           rootOrigin.get().x +
           BOARD_PAD +
-          dest * (colWidth + COL_GAP) -
+          (dest % columnsPerRow) * (colWidth + COL_GAP) -
           scrollX.get(),
         { duration: 135 },
       ),
@@ -272,7 +282,7 @@ function useDragController({
     if (!step) return;
     const limit = Math.max(
       0,
-      boardContentWidth(days.length, colWidth) - pane.width,
+      boardContentWidth(columnsPerRow, colWidth) - pane.width,
     );
     const next = Math.max(
       0,

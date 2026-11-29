@@ -15,12 +15,10 @@ export function Segmented<T extends string>({
   options,
   value,
   onChange,
-  disabled = false,
 }: {
   options: readonly { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
-  disabled?: boolean;
 }) {
   const styles = useQuietStyles(makeStyles);
   return (
@@ -34,9 +32,8 @@ export function Segmented<T extends string>({
               if (!on) haptics.tick();
               onChange(o.value);
             }}
-            disabled={disabled}
             accessibilityRole="tab"
-            accessibilityState={{ selected: on, disabled }}
+            accessibilityState={{ selected: on }}
             style={[styles.segment, on && styles.segmentOn]}
           >
             <Text

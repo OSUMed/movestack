@@ -46,12 +46,13 @@ describe('board geometry', () => {
     expect(columnAt(BOARD_PAD + 5, y, rect, colW + COL_GAP, colW, 5)).toBe(1);
   });
 
-  it('can reach the last column of the two-week board during a drag', () => {
+  it('uses the same horizontal positions for two stacked weeks', () => {
     const count = PLAN_HORIZONS.fortnight;
-    const end = boardContentWidth(count, colW) - rect.width;
-    expect(
-      columnAt(rect.width - BOARD_PAD - 1, 600, rect, end, colW, count),
-    ).toBe(13);
+    const end = boardContentWidth(PLAN_HORIZONS.week, colW) - rect.width;
+    const x = rect.width - BOARD_PAD - 1;
+    expect(columnAt(x, 600, rect, end, colW, count, 2)).toBe(6);
+    expect(columnAt(x, 700, rect, end, colW, count, 2)).toBe(13);
+    expect(columnAt(x, 650, rect, end, colW, count, 2)).toBe(-1);
   });
 
   it('reports no column outside the board or past the last day', () => {

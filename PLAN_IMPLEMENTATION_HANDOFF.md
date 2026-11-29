@@ -189,12 +189,11 @@ locked. This installation predates the bulk actions below.
 
 ## 10. Week range toggle
 
-Plan opens with seven days starting at today. The header toggle expands the
-same horizontally scrolling Kanban row to fourteen days, with previous and
-next advancing by the chosen range. Switching keeps the range start and
-browser state, resets the board scroll, and retains a destination that is
-still in range. The existing API handles both range lengths.
+Plan opens with one seven-day row. The **2 weeks** switch beside Today adds
+a second row below the first, with matching weekdays aligned and one shared
+horizontal scroll. Switching keeps the anchor and browser state, resets the
+board scroll and retains an in-range destination. Drag hit testing resolves
+both the week row and the day column.
 
-Verified on the iPhone simulator that the toggle and paging work in both
-directions. An edge drag auto-scrolled into the second week and scheduled a
-fixture exercise for December 8, the eleventh day of the range.
+Verified the aligned week rows and toolbar placement on the iPhone simulator.
+Geometry tests cover the last day of both rows and the gap between them.
