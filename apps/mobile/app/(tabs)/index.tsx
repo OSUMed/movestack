@@ -168,8 +168,10 @@ function TodayScreenContent() {
         library.data ?? [],
         p.stats.data ?? [],
         (rows ?? []).map((r) => r.exerciseId),
+        collectionProgress.data,
+        state?.behavioralDate,
       ),
-    [library.data, p.stats.data, rows],
+    [library.data, p.stats.data, rows, collectionProgress.data, state],
   );
   // Foundation workouts join the same suggestions (only once installed), so
   // there's one place for possibilities, not two.
@@ -743,11 +745,7 @@ function TodayScreenContent() {
           })();
         }}
         presentIds={(rows ?? []).map((item) => item.exerciseId)}
-        suggestions={todaySuggestions(
-          library.data ?? [],
-          p.stats.data ?? [],
-          (rows ?? []).map((item) => item.exerciseId),
-        )}
+        suggestions={suggestions}
         addLabel={(n) => (n === 0 ? 'Add to Today' : `Add ${n} to Today`)}
         saving={p.add.isPending || p.remove.isPending}
         onClose={() => setAdding(false)}

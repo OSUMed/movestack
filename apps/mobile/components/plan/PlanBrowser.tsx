@@ -21,7 +21,11 @@ import Animated, {
 } from 'react-native-reanimated';
 import { QuietButton } from '@/components/quiet/Button';
 import type { ContextMenuGroups } from '@/components/quiet/ContextMenu';
-import { useCollection, useCollections } from '@/hooks/useCollections';
+import {
+  useCollection,
+  useCollectionProgress,
+  useCollections,
+} from '@/hooks/useCollections';
 import { useDay } from '@/hooks/useDay';
 import { useExercise, useExercises } from '@/hooks/useExercises';
 import type { PlanTarget } from '@/hooks/usePlanScheduler';
@@ -172,14 +176,23 @@ export function PlanBrowser({
   const workout = useWorkout(workoutId);
   const { day } = useDay();
   const practice = usePractice(day.data?.behavioralDate);
+  const progress = useCollectionProgress();
   const suggestions = useMemo(
     () =>
       todaySuggestions(
         exercises.data ?? [],
         practice.stats.data ?? [],
         (practice.today.data ?? []).map((row) => row.exerciseId),
+        progress.data,
+        day.data?.behavioralDate,
       ),
-    [exercises.data, practice.stats.data, practice.today.data],
+    [
+      exercises.data,
+      practice.stats.data,
+      practice.today.data,
+      progress.data,
+      day.data?.behavioralDate,
+    ],
   );
 
   // Foundations are ordinary collections and workouts, gathered in one place

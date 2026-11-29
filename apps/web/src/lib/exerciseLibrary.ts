@@ -23,6 +23,10 @@ export interface LibraryStats {
   dueToday: boolean;
   latest: string | null;
   weekCount: number;
+  /** Most recent completed day (YYYY-MM-DD), for recency. */
+  lastCompletedDate?: string | null;
+  /** Sleeping: no goal and never suggested. */
+  sleeping?: boolean;
 }
 
 /** The subset of an exercise the library reads. */
@@ -218,34 +222,158 @@ export interface Suggestion<E> {
   reasons: string[];
 }
 
-/** "Suggested for Today": exercises that are due, or behind their 14- or
- * 28-day target, with the reasons, highest priority first. Recommendations
- * only - nothing is scheduled until the user chooses. Priority 0 opts an
- * exercise out of suggestions; it stays everywhere else. */
+/** A collection's goal as suggestions read it (from collection progress). */
+export interface GoalCollection {
+  id: string;
+  name: string;
+  weeklyTarget: number;
+  priority: number;
+  sleeping: boolean;
+  weekDays: readonly string[];
+}
+
+/** Days left in the Monday-Sunday week, today included (Mon 7 ... Sun 1). */
+function daysLeftInWeek(today: string | undefined) {
+  if (!today) return 7;
+  const day = new Date(`${today}T12:00:00Z`).getUTCDay();
+  return day === 0 ? 1 : 8 - day;
+}
+
+const daysSince = (from: string, to: string) =>
+  Math.round(
+    (Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) /
+      86_400_000,
+  );
+
+/**
+ * Suggested exercises, simply and predictably: weekly targets set the need,
+ * priority the importance, recency the variety.
+ *
+ * - Outstanding goals are active collections and exercises with a weekly
+ *   target not yet met this week (sleeping or priority 0: never). A
+ *   collection's urgency grows with what's left against the days left, its
+ *   priority, and whether it has had any attention yet.
+ * - Picks are greedy for breadth: each next exercise must advance a goal the
+ *   earlier picks didn't. Advancing more goals at once ranks first (a
+ *   two-for-one), then the most urgent goal, then the exercise's own
+ *   priority, then the longest since practised. Priorities are never summed
+ *   across memberships. An exercise with target 0 is still eligible through
+ *   its collections.
+ * - With every goal met, a few discretionary picks by priority and recency.
+ */
 export function suggestionsFor<E extends LibraryExercise>(
   exercises: readonly E[],
   stat: StatsLookup,
   {
     exclude = [],
     limit = 8,
-  }: { exclude?: readonly string[]; limit?: number } = {},
+    collections = [],
+    today,
+  }: {
+    exclude?: readonly string[];
+    limit?: number;
+    collections?: readonly GoalCollection[];
+    today?: string;
+  } = {},
 ): Suggestion<E>[] {
-  return exercises
+  const left = daysLeftInWeek(today);
+  const goals = new Map<string, { name: string; urgency: number }>();
+  for (const c of collections) {
+    const done = c.weekDays.length;
+    if (c.sleeping || c.priority <= 0 || c.weeklyTarget <= 0) continue;
+    if (done >= c.weeklyTarget) continue;
+    const remaining = c.weeklyTarget - done;
+    goals.set(c.id, {
+      name: c.name,
+      urgency: (remaining / left) * 10 + c.priority + (done === 0 ? 3 : 0),
+    });
+  }
+
+  const recency = (e: E) => {
+    const last = stat(e.id)?.lastCompletedDate;
+    return last && today ? daysSince(last, today) : last ? 0 : Infinity;
+  };
+  const candidates = exercises
     .filter((e) => e.priority > 0 && !exclude.includes(e.id))
+    .filter((e) => !stat(e.id)?.sleeping)
     .map((e) => {
       const s = stat(e.id);
-      if (!s) return null;
-      const reasons: string[] = [];
-      if (s.dueToday) reasons.push('Due today');
-      if (s.status14 === 'needs_attention') {
-        reasons.push(`${s.days14}/${s.expected14} in the last 14 days`);
-      }
-      if (s.status28 === 'needs_attention') {
-        reasons.push(`${s.days28}/${s.expected28} in the last 28 days`);
-      }
-      return reasons.length > 0 ? { exercise: e, reasons } : null;
-    })
-    .filter((x): x is Suggestion<E> => x !== null)
-    .sort((a, b) => b.exercise.priority - a.exercise.priority)
-    .slice(0, limit);
+      const weekCount = s?.weekCount ?? 0;
+      const own =
+        e.targetPerWeek > 0 && weekCount < e.targetPerWeek
+          ? {
+              urgency: ((e.targetPerWeek - weekCount) / left) * 10 + e.priority,
+              reason: `${weekCount}/${e.targetPerWeek} this week`,
+            }
+          : null;
+      const via = (e.collectionExercises ?? [])
+        .map((ce) => ce.collection.id)
+        .filter((id) => goals.has(id));
+      return { e, own, via, recency: recency(e) };
+    });
+
+  const picks: Suggestion<E>[] = [];
+  const addressed = new Set<string>();
+  const used = new Set<string>();
+  while (picks.length < limit) {
+    let best: {
+      c: (typeof candidates)[number];
+      fresh: string[];
+      score: number[];
+    } | null = null;
+    for (const c of candidates) {
+      if (used.has(c.e.id)) continue;
+      const fresh = c.via.filter((id) => !addressed.has(id));
+      const count = fresh.length + (c.own ? 1 : 0);
+      if (count === 0) continue;
+      const top = Math.max(
+        c.own?.urgency ?? 0,
+        ...fresh.map((id) => goals.get(id)!.urgency),
+      );
+      const score = [count, top, c.e.priority, c.recency];
+      if (!best || compareScores(score, best.score) > 0)
+        best = { c, fresh, score };
+    }
+    if (!best) break;
+    used.add(best.c.e.id);
+    best.fresh.forEach((id) => addressed.add(id));
+    const named = [...best.fresh]
+      .sort((a, b) => goals.get(b)!.urgency - goals.get(a)!.urgency)
+      .map((id) => `${goals.get(id)!.name} goal`);
+    picks.push({
+      exercise: best.c.e,
+      reasons: [
+        ...(best.c.own ? [best.c.own.reason] : []),
+        ...named.slice(0, 2),
+      ],
+    });
+  }
+  const anyOutstanding = goals.size > 0 || candidates.some((c) => c.own);
+  if (picks.length > 0 || anyOutstanding) return picks;
+
+  // Every goal met: a few discretionary picks, without new obligations.
+  return candidates
+    .sort(
+      (a, b) =>
+        b.e.priority - a.e.priority ||
+        b.recency - a.recency ||
+        a.e.name.localeCompare(b.e.name),
+    )
+    .slice(0, Math.min(limit, 4))
+    .map(({ e, recency: days }) => ({
+      exercise: e,
+      reasons: [
+        days === Infinity
+          ? 'Not practiced yet'
+          : days === 0
+            ? 'Practiced today'
+            : `Last practiced ${days} ${days === 1 ? 'day' : 'days'} ago`,
+      ],
+    }));
+}
+
+/** Lexicographic: higher first at the first difference. */
+function compareScores(a: number[], b: number[]) {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return 0;
 }

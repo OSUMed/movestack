@@ -1,7 +1,10 @@
+import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useExercises } from './useExercises';
 import { localDate, usePractice } from './usePractice';
-import type { Exercise } from '@/lib/types';
+import { apiClient } from '@/services/apiClient';
+import { useAuthStore } from '@/stores/authStore';
+import type { CollectionProgress, Exercise } from '@/lib/types';
 import { statsLookup, suggestionsFor } from '@/lib/exerciseLibrary';
 
 export interface SuggestedExercise {
@@ -9,10 +12,9 @@ export interface SuggestedExercise {
   reasons: string[];
 }
 
-/** Due, or behind the 14/28-day target - same selection Today's "Suggested
- * for Today" section always used, now shared so Plan's "Suggested
- * Exercises" category reuses it rather than building a second
- * recommendation system. */
+/** Outstanding exercise and collection weekly goals, then priority and
+ * recency - the same shared rule as mobile (see suggestionsFor), used by
+ * Today and Plan's "Suggested Exercises". */
 export function useSuggestedExercises({
   excludeExerciseIds = [],
   limit = 8,
@@ -24,15 +26,34 @@ export function useSuggestedExercises({
 } = {}) {
   const exercises = useExercises();
   const practice = usePractice(date);
+  const session = useAuthStore((st) => st.session);
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const progress = useQuery({
+    queryKey: [
+      'practice',
+      'collection-progress',
+      session?.user.id,
+      date,
+      timezone,
+    ],
+    queryFn: ({ signal }) =>
+      apiClient.get<CollectionProgress[]>(
+        `/practice/collection-progress?date=${date}&timezone=${encodeURIComponent(timezone)}`,
+        { signal },
+      ),
+    enabled: !!session,
+  });
 
   const suggestions = useMemo<SuggestedExercise[]>(
     () =>
       suggestionsFor(exercises.data ?? [], statsLookup(practice.stats.data), {
         exclude: excludeExerciseIds,
         limit,
+        collections: progress.data ?? [],
+        today: date,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [exercises.data, practice.stats.data, limit],
+    [exercises.data, practice.stats.data, progress.data, limit, date],
   );
 
   return {
