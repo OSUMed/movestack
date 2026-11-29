@@ -613,7 +613,11 @@ function TodayScreenContent() {
               )}
             </View>
 
-            {status === 'active' && (
+            {/* Held while the closing plays: the server flips the day to
+                completed almost at once, but the slider stays through its
+                convergence and shimmer, then folds away, before the ended
+                layout takes over. */}
+            {(shown === 'active' || closing) && (
               <View>
                 <View style={styles.endSeparator} />
                 <Dismissable visible={!showEndSlider}>
