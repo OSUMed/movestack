@@ -1,7 +1,7 @@
 # Foundations v1.0 — Implementation Handoff
 
 Worktree: `movestack-foundations-wt`, branch `feat/foundations` (rebased on `origin/dev` at `d2b7605`, which includes Codex's Plan Workspace).
-Status: **API and mobile integrations complete, verified and committed on `feat/foundations`. Not pushed or deployed.** Backend approved by the owner (see section 6).
+Status: **Shipped.** Merged to `dev` (6adb851), `main` (ef9efe3) and `deploy` (7f5b7fd); API live on Render; installed on the owner's iPhone. Installation stays opt-in (Settings), and nothing has been installed into any account yet.
 
 ## 1. Product requirements (from the spec)
 
@@ -183,7 +183,7 @@ For the root check in this worktree (no `.env` files), use placeholder public va
   - Dry run, then install, then status and overview.
   - Rejecting another user's exercise as a resolution.
   - Per-owner isolation.
-- **Not verified visually.** Mobile UI is covered by typecheck, lint and unit tests only. Production doesn't have the routes yet, and the simulator dev client is stale. First look will be on device after the API deploy.
+- **Not verified visually.** Mobile UI is covered by typecheck, lint and unit tests only. The simulator dev client is stale, so the first visual check is on the owner's iPhone, using their real data.
 - **`foundations.service.spec.ts`** covers:
   - Dry run writes nothing.
   - A fresh install creates 14 collections, 16 workouts and all memberships.
@@ -210,10 +210,11 @@ For the root check in this worktree (no `.env` files), use placeholder public va
 
 ## 7. Next steps
 
-1. **Owner approval needed:** API deploy (migration plus `/foundations` routes) via the deploy branch. After that, a phone build to see the mobile surfaces against real data.
-2. Merge `feat/foundations` to `dev` when the owner asks.
-3. `docs/schema.md` (outside git): add the two `metadata` columns and the `foundation` shapes from section 2.
+1. The owner installs Foundations from Settings and evaluates it with their own library, then iterates from real usage.
+2. `docs/schema.md` (outside git): add the two `metadata` columns and the `foundation` shapes from section 2.
 
 ## 8. Current checkpoint
 
-API and mobile are complete and verified (section 5), and committed on `feat/foundations`. Nothing is pushed, merged, deployed, or installed into any real account.
+Shipped (see Status). Production checks after the Render deploy: `/health` and `/ready` return 200 and the three `/foundations` routes return 401 without a token. The migration was applied by Render's build (`prisma migrate deploy`); the build going live implies it succeeded, and the Settings card's status call is the first real end-to-end confirmation.
+
+iPhone build: Release, built from this worktree with a copied (gitignored) `ios/` project and `.env.local`.
