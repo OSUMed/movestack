@@ -222,7 +222,8 @@ export interface Suggestion<E> {
 
 /** "Suggested for Today": exercises that are due, or behind their 14- or
  * 28-day target, with the reasons, highest priority first. Recommendations
- * only - nothing is scheduled until the user chooses. */
+ * only - nothing is scheduled until the user chooses. Priority 0 opts an
+ * exercise out of suggestions; it stays everywhere else. */
 export function suggestionsFor<E extends LibraryExercise>(
   exercises: readonly E[],
   stat: StatsLookup,
@@ -232,7 +233,7 @@ export function suggestionsFor<E extends LibraryExercise>(
   }: { exclude?: readonly string[]; limit?: number } = {},
 ): Suggestion<E>[] {
   return exercises
-    .filter((e) => !exclude.includes(e.id))
+    .filter((e) => e.priority > 0 && !exclude.includes(e.id))
     .map((e) => {
       const s = stat(e.id);
       if (!s) return null;

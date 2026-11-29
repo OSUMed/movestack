@@ -271,7 +271,7 @@ function EditForm({
           <Stepper
             label="Priority"
             value={priority}
-            min={1}
+            min={0}
             max={5}
             onChange={setPriority}
           />

@@ -89,17 +89,37 @@ algorithm was added.
    Rotate by replacing the digest and updating the client. Revoke by removing
    both variables and restarting the backend.
 4. Use an SDK client or MCP Inspector with Streamable HTTP. Use
-   `http://127.0.0.1:3001/mcp` for local testing and the production HTTPS URL
-   only after an approved deploy. Send the bearer header on every request.
+   `http://127.0.0.1:3001/mcp` locally. Production serves
+   `https://movestack-api.onrender.com/mcp`. Send the bearer header on each
+   request.
+
+For production setup, find the existing MoveStack login under **Authentication
+→ Users** in the Supabase dashboard and copy its **User UID**. On Render,
+open **movestack-api → Environment** and add that UUID as `MCP_OWNER_ID`
+and the digest as `MCP_PAT_SHA256` in the same edit. Choose **Save and deploy**
+to apply both to the existing build. [Supabase users](https://supabase.com/docs/guides/auth/users) · [Render environment settings](https://render.com/docs/configure-environment-variables)
+
+On macOS, generate a token and copy it directly to the clipboard:
+
+```sh
+mcp_token="$(openssl rand -hex 32)" && printf '%s' "$mcp_token" | pbcopy
+```
+
+Paste it into a password manager, then run the following in the same
+terminal to copy the digest for Render:
+
+```sh
+printf '%s' "$mcp_token" | openssl dgst -sha256 -binary | xxd -p -c 32 | tr -d '\n' | pbcopy
+unset mcp_token
+```
 
 **Claude.** In Customize → Connectors, add a custom connector with the public
 HTTPS endpoint. Choose **No sign in** for OAuth configuration and add the
-`Authorization` request header with the value
-`Bearer <PAT>`. This fixed-credential connection is for personal use.
-Shared workspace connectors would give their users the mapped account's
-access. Claude documents custom remote connectors on Free, Pro, Max, Ultra,
-Team, and Enterprise, with one custom connector on Free and admin controls
-on team plans. [Claude custom connector setup](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp)
+`Authorization` request header with the value `Bearer <PAT>`. Keep this
+connector personal. Shared workspace connectors would give their users the
+mapped account's access. Anthropic marks request headers as a limited beta.
+If the field is unavailable, Claude Code supports a configured
+`Authorization` header for Streamable HTTP. [Claude request headers](https://claude.com/docs/connectors/custom/add-unlisted#authenticate-with-request-headers) · [Claude Code MCP](https://code.claude.com/docs/en/mcp)
 
 **ChatGPT.** The custom connector form accepts OAuth or unauthenticated
 connections and has no fixed bearer-token input. This PAT endpoint therefore
@@ -121,9 +141,14 @@ builds. The workspace suites passed 520 tests with one mobile test skipped.
 Client setup follows official documentation. End-to-end Claude and ChatGPT
 connections remain unverified.
 
-Render serves `movestack-api` from `deploy`. After approval, configure the
-two MCP values in the service dashboard, deploy through that branch, verify
-`/ready`, then perform MCP discovery with the bearer header. Keep production
-credentials out of repository files and shell history.
+Render serves `movestack-api` from `deploy`. The approved release
+`9d9fcc6` is live and includes the released Plan and Foundations changes.
+Production `/health` and `/ready` returned HTTP 200. Exercises, Plan,
+and Foundations protected routes returned their expected HTTP 401 without a
+session, and the web origin's exercises preflight returned 204. The new
+MCP route returned its own HTTP 401 with both absent and dummy credentials.
+The release did not add either MCP environment value.
 
-Remaining work is an approved Render rollout and direct connector testing. ChatGPT authenticated connection requires an approved OAuth design.
+The first authenticated production request needs the owner to configure both
+values. Test the personal Claude connection by listing collections with
+`list_collections`. OAuth and ChatGPT are deferred.
