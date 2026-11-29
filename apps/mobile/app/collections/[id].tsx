@@ -10,9 +10,9 @@ import {
   View,
 } from 'react-native';
 import { CollectionFormSheet } from '@/components/exercises/CollectionFormSheet';
-import { CollectionGoalControls } from '@/components/exercises/CollectionGoalControls';
 import { AttributePills } from '@/components/quiet/AttributePills';
 import { isFoundation } from '@/lib/foundations';
+import { goalLine } from '@/lib/library';
 import { ExercisePickerSheet } from '@/components/exercises/ExercisePickerSheet';
 import { QuietButton } from '@/components/quiet/Button';
 import { SwipeRow, closeOpenRow } from '@/components/quiet/SwipeRow';
@@ -79,10 +79,10 @@ export default function CollectionDetailScreen() {
   const target = collection.weeklyTarget ?? 0;
   const days = progress?.weekDays.length ?? 0;
   const weekLine = collection.sleeping
-    ? 'Sleeping'
+    ? 'Paused while sleeping'
     : target > 0
       ? `${Math.min(days, target)} of ${target} this week`
-      : `No weekly goal · active ${days} ${days === 1 ? 'day' : 'days'} this week`;
+      : `Active ${days} ${days === 1 ? 'day' : 'days'} this week`;
 
   async function remove(exerciseId: string, name: string, position: number) {
     try {
@@ -206,8 +206,13 @@ export default function CollectionDetailScreen() {
             {collection.description ? (
               <Text style={styles.muted}>{collection.description}</Text>
             ) : null}
+            <Text style={styles.count}>
+              {[
+                goalLine(target, collection.priority ?? 3),
+                collection.sleeping ? 'Sleeping' : 'Active',
+              ].join(' · ')}
+            </Text>
             <Text style={styles.count}>{weekLine}</Text>
-            <CollectionGoalControls collection={collection} hints />
             <View style={styles.headerRow}>
               <Text style={styles.count}>
                 {members.length}{' '}

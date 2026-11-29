@@ -15,6 +15,7 @@ import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { useSpotlight } from '@/hooks/useSpotlight';
 import { confirmDestructive } from '@/lib/actions';
 import { COLLECTION_KINDS, isFoundation, matchesKind } from '@/lib/foundations';
+import { goalLine } from '@/lib/library';
 import type { Collection } from '@/lib/types';
 import { toast } from '@/stores/toastStore';
 import {
@@ -207,6 +208,9 @@ export function CollectionsView() {
                   {(item as Collection & { sleeping?: boolean }).sleeping
                     ? ' · Sleeping'
                     : ''}
+                </Text>
+                <Text style={styles.meta} numberOfLines={1}>
+                  {goalLine(item.weeklyTarget ?? 0, item.priority ?? 3)}
                 </Text>
                 {item.description ? (
                   <Text style={styles.meta} numberOfLines={2}>

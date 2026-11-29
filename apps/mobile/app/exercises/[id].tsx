@@ -28,7 +28,7 @@ import { usePracticeActions } from '@/hooks/usePracticeActions';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { confirmDestructive } from '@/lib/actions';
 import { foundationCollectionIds } from '@/lib/foundations';
-import { adherence14, secondaryLine, weeklyTargetLabel } from '@/lib/library';
+import { adherence14, goalLine, secondaryLine } from '@/lib/library';
 import { openLink, youtubeThumbnail } from '@/lib/video';
 import { toast } from '@/stores/toastStore';
 import {
@@ -164,12 +164,7 @@ export default function ExerciseDetailScreen() {
         )}
         <Text style={styles.goal}>
           {[
-            exercise.targetPerWeek > 0
-              ? `Weekly target ${weeklyTargetLabel(exercise.targetPerWeek)}`
-              : 'No weekly target',
-            exercise.priority > 0
-              ? `Priority ${exercise.priority}`
-              : 'Priority 0 · not suggested',
+            goalLine(exercise.targetPerWeek, exercise.priority),
             sleeping ? 'Sleeping' : 'Active',
           ].join(' · ')}
         </Text>
