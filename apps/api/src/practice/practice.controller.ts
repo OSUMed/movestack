@@ -62,6 +62,14 @@ export class PracticeController {
   ) {
     return this.service.stats(u.id, q.date, q.timezone);
   }
+  /** Each collection's goal attributes and this week's distinct practice
+   * days - the shared collection progress for weekly goals and details. */
+  @Get('collection-progress') collectionProgress(
+    @CurrentUser() u: SupabaseUser,
+    @Query({ schema: contextSchema }) q: z.infer<typeof contextSchema>,
+  ) {
+    return this.service.collectionProgress(u.id, q.date, q.timezone);
+  }
   @Get('analytics') analytics(
     @CurrentUser() u: SupabaseUser,
     @Query({ schema: analyticsSchema }) q: z.infer<typeof analyticsSchema>,

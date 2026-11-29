@@ -1,18 +1,16 @@
 import { z } from 'zod';
 import { resourceIdSchema } from '../common/resource-id.schema.js';
-import { FREQUENCIES } from '../practice/scheduling.util.js';
 
 export const visibilitySchema = z.enum(['private', 'unlisted', 'public']);
-export const frequencySchema = z.enum(FREQUENCIES);
 
 /** Must stay a JSON object: matches the exercises_metadata_is_object_check DB constraint. */
 const metadataSchema = z.record(z.string(), z.unknown());
 
 export const createExerciseSchema = z.object({
+  /** Importance for suggestions only; 0 = never suggested. */
   priority: z.number().int().min(0).max(5).optional(),
+  /** Weekly Target: counts toward weekly goals; also sets the cadence. */
   targetPerWeek: z.number().int().min(0).max(7).optional(),
-  /** How often to practice it. Unset = derive from targetPerWeek - see scheduling.util.ts. */
-  frequency: frequencySchema.nullable().optional(),
   name: z.string().trim().min(1).max(200),
   description: z.string().trim().max(2000).nullable().optional(),
   notes: z.string().trim().max(2000).nullable().optional(),
@@ -58,7 +56,7 @@ export type BulkNewCollectionDto = z.infer<typeof bulkNewCollectionSchema>;
 export const bulkUpdateExerciseSchema = z.object({
   id: resourceIdSchema,
   priority: z.number().int().min(0).max(5).optional(),
-  frequency: frequencySchema.nullable().optional(),
+  targetPerWeek: z.number().int().min(0).max(7).optional(),
   /** The exercise's complete desired collection membership - a mix of real
    * collection UUIDs and/or `tempId`s from `newCollections`. Omitted means
    * "don't touch memberships"; `[]` means "remove from every collection". */

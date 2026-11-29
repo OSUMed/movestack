@@ -106,16 +106,7 @@ export class PlanService {
     return (item: { targetType: string; targetId: string }) => {
       if (item.targetType === 'exercise') {
         const exercise = exerciseById.get(item.targetId);
-        return exercise
-          ? {
-              exercise: {
-                ...exercise,
-                archivedAt:
-                  exercise.archivedAt ??
-                  (exercise.collectionSleeping ? exercise.updatedAt : null),
-              },
-            }
-          : { missing: true as const };
+        return exercise ? { exercise } : { missing: true as const };
       }
       if (item.targetType === 'collection') {
         const collection = collectionById.get(item.targetId);

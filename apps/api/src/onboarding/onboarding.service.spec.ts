@@ -79,7 +79,6 @@ describe('OnboardingService', () => {
     expect(exercises).toHaveLength(STARTER_LIBRARY_EXERCISES.length);
     expect(exercises.every((e) => e.priority === 3)).toBe(true);
     expect(exercises.every((e) => e.targetPerWeek === 0)).toBe(true);
-    expect(exercises.every((e) => e.frequency === 'as_needed')).toBe(true);
     expect(exercises.every((e) => e.archivedAt === null)).toBe(true);
 
     const collections = await prisma.collection.findMany({

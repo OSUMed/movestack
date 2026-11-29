@@ -12,12 +12,10 @@ import {
   addDays,
   adherenceTargets,
   expectedForWindow,
-  frequencyFromTargetPerWeek,
   goalFulfillmentPercent,
   isDueToday,
   paceFor,
   practiceStatus,
-  type Frequency,
 } from './scheduling.util.js';
 
 /** Postgres returns `date` columns as a JS Date at UTC midnight; this reads
@@ -229,7 +227,7 @@ export class PracticeService {
       where: {
         ownerId,
         scheduledFor: new Date(date),
-        exercise: { archivedAt: null, collectionSleeping: false },
+        exercise: { archivedAt: null },
       },
       include: { exercise: true },
       orderBy: [{ position: 'asc' }, { id: 'asc' }],
@@ -287,32 +285,31 @@ export class PracticeService {
   async stats(ownerId: string, date: string, timezone: string) {
     const rows = await this.rawStats(ownerId, date, timezone);
     return rows.map((row) => {
-      const frequency: Frequency =
-        (row.frequency as Frequency | null) ??
-        frequencyFromTargetPerWeek(row.targetPerWeek);
+      // Cadence comes from the weekly target alone; a sleeping exercise has
+      // no goal while it sleeps (its target is kept for when it wakes).
+      const target = row.sleeping ? 0 : row.targetPerWeek;
       const trackingStartedDate = toDateString(row.trackingStartedDate);
       const lastCompletedDate = toDateString(row.lastCompletedDate);
       const { expected14, expected28 } = adherenceTargets(
-        frequency,
+        target,
         trackingStartedDate,
         date,
       );
       return {
         ...row,
-        frequency,
         trackingStartedDate,
         lastCompletedDate,
-        dueToday: isDueToday(frequency, lastCompletedDate, date),
+        dueToday: isDueToday(target, lastCompletedDate, date),
         expected14,
         expected28,
         status14: practiceStatus(
-          frequency,
+          target,
           trackingStartedDate,
           row.days14,
           expected14,
         ),
         status28: practiceStatus(
-          frequency,
+          target,
           trackingStartedDate,
           row.days28,
           expected28,
@@ -328,9 +325,10 @@ export class PracticeService {
   ): Promise<RawStatsRow[]> {
     return this.prisma.$queryRaw<RawStatsRow[]>`
    SELECT e.id AS "exerciseId",
+    e.name AS "name",
     e.priority AS "priority",
     e.target_per_week AS "targetPerWeek",
-    e.frequency AS "frequency",
+    (e.archived_at IS NOT NULL) AS "sleeping",
     (e.tracking_started_at AT TIME ZONE ${timezone})::date AS "trackingStartedDate",
     count(l.id) FILTER (WHERE ${logDay(timezone)} BETWEEN ${date}::date-13 AND ${date}::date)::int AS "count14",
     count(l.id) FILTER (WHERE ${logDay(timezone)} BETWEEN ${date}::date-27 AND ${date}::date)::int AS "count28",
@@ -353,8 +351,8 @@ export class PracticeService {
    * calendar days with at least one log, not a raw log count - multiple
    * logs on one day aren't double-counted, matching days14/days28 above.
    *
-   * Frequency history isn't stored, so both windows are measured against
-   * the exercise's *current* configured frequency - exercises are flagged
+   * Target history isn't stored, so both windows are measured against the
+   * *current* weekly target - exercises are flagged
    * `insufficientHistory` when they didn't exist for the full previous
    * window, so the frontend can show "New" there instead of a misleading
    * comparison, rather than silently comparing against a period before the
@@ -367,22 +365,24 @@ export class PracticeService {
     timezone: string,
     includeArchived = false,
   ) {
-    const [rows, collections] = await Promise.all([
+    const previousWindowStart = addDays(date, -(2 * days - 1));
+    const [rows, collections, collectionDays] = await Promise.all([
       this.rawAnalytics(ownerId, days, date, timezone, includeArchived),
       this.prisma.collection.findMany({
-        where: { ownerId },
+        where: { ownerId, ...(includeArchived ? {} : { sleeping: false }) },
         orderBy: { name: 'asc' },
         include: { exercises: { select: { exerciseId: true } } },
       }),
+      this.rawCollectionWindows(ownerId, days, date, timezone),
     ]);
 
-    const previousWindowStart = addDays(date, -(2 * days - 1));
-
     const exercises = rows.map((row) => {
-      const frequency: Frequency =
-        (row.frequency as Frequency | null) ??
-        frequencyFromTargetPerWeek(row.targetPerWeek);
-      const expected = expectedForWindow(frequency, days);
+      const sleeping = row.archivedAt != null;
+      // Goal achievement uses the configured weekly target only; target 0
+      // (or sleeping) means no goal - activity is still reported.
+      const expected = sleeping
+        ? 0
+        : expectedForWindow(row.targetPerWeek, days);
       const createdDate = toDateString(row.createdAt);
       const insufficientHistory =
         createdDate != null && createdDate > previousWindowStart;
@@ -390,20 +390,15 @@ export class PracticeService {
         exerciseId: row.exerciseId,
         name: row.name,
         priority: row.priority,
-        frequency,
-        sleeping: row.archivedAt != null,
+        targetPerWeek: row.targetPerWeek,
+        sleeping,
         expected,
         current: row.currentCount,
         previous: row.previousCount,
         delta: row.currentCount - row.previousCount,
-        pace: paceFor(frequency, row.currentCount, expected),
-        goalFulfillment: goalFulfillmentPercent(
-          frequency,
-          row.currentCount,
-          expected,
-        ),
+        pace: paceFor(row.currentCount, expected),
+        goalFulfillment: goalFulfillmentPercent(row.currentCount, expected),
         previousGoalFulfillment: goalFulfillmentPercent(
-          frequency,
           row.previousCount,
           expected,
         ),
@@ -411,41 +406,116 @@ export class PracticeService {
       };
     });
 
-    const exerciseById = new Map(exercises.map((e) => [e.exerciseId, e]));
-    const average = (values: number[]) =>
-      values.length === 0
-        ? null
-        : values.reduce((a, b) => a + b, 0) / values.length;
-
+    const windows = new Map(collectionDays.map((w) => [w.collectionId, w]));
+    // A collection's goal is its own weekly target, met by distinct practice
+    // days of its current exercises - the same rule as weekly progress.
     const collectionCards = collections.map((c) => {
-      const members = c.exercises
-        .map((ce) => exerciseById.get(ce.exerciseId))
-        .filter((e): e is (typeof exercises)[number] => e != null);
-      const currentScore = average(
-        members
-          .map((e) => e.goalFulfillment)
-          .filter((v): v is number => v != null),
-      );
-      const previousScore = average(
-        members
-          .filter((e) => !e.insufficientHistory)
-          .map((e) => e.previousGoalFulfillment)
-          .filter((v): v is number => v != null),
-      );
+      const w = windows.get(c.id);
+      const current = w?.currentDays ?? 0;
+      const previous = w?.previousDays ?? 0;
+      const expected = c.sleeping ? 0 : expectedForWindow(c.weeklyTarget, days);
+      const score = goalFulfillmentPercent(current, expected);
+      const previousScore = goalFulfillmentPercent(previous, expected);
       return {
         id: c.id,
         name: c.name,
-        exerciseCount: members.length,
-        score: currentScore,
+        exerciseCount: c.exercises.length,
+        weeklyTarget: c.weeklyTarget,
+        priority: c.priority,
+        sleeping: c.sleeping,
+        expected,
+        activeDays: current,
+        previousActiveDays: previous,
+        score,
         previousScore,
         deltaPp:
-          currentScore != null && previousScore != null
-            ? currentScore - previousScore
-            : null,
+          score != null && previousScore != null ? score - previousScore : null,
       };
     });
 
     return { days, exercises, collections: collectionCards };
+  }
+
+  /**
+   * Every collection with its goal attributes and this week's distinct
+   * practice days (Monday-start, behavioral day, completed logs only) from
+   * its *current* exercises - the one collection progress calculation that
+   * weekly progress, Foundation Coverage, collection details and suggestions
+   * all read. Two exercises on one day are one day; scheduling never counts.
+   */
+  async collectionProgress(ownerId: string, date: string, timezone: string) {
+    const [collections, practice] = await Promise.all([
+      this.prisma.collection.findMany({
+        where: { ownerId },
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          weeklyTarget: true,
+          priority: true,
+          sleeping: true,
+          metadata: true,
+          exercises: { select: { exerciseId: true } },
+        },
+      }),
+      this.prisma.$queryRaw<
+        {
+          collectionId: string;
+          weekDays: string[];
+          lastPracticed: string | null;
+        }[]
+      >`
+        SELECT ce.collection_id AS "collectionId",
+          coalesce(array_agg(DISTINCT to_char(${logDay(timezone)}, 'YYYY-MM-DD'))
+            FILTER (WHERE ${logDay(timezone)} BETWEEN date_trunc('week', ${date}::date)::date AND ${date}::date), '{}') AS "weekDays",
+          to_char(max(${logDay(timezone)}) FILTER (WHERE ${logDay(timezone)} <= ${date}::date), 'YYYY-MM-DD') AS "lastPracticed"
+        FROM collection_exercises ce
+        JOIN collections c ON c.id = ce.collection_id AND c.owner_id = ${ownerId}::uuid
+        JOIN practice_logs l ON l.exercise_id = ce.exercise_id AND l.owner_id = c.owner_id
+        GROUP BY ce.collection_id`,
+    ]);
+    const byId = new Map(practice.map((p) => [p.collectionId, p]));
+    return collections.map((c) => {
+      const p = byId.get(c.id);
+      const weekDays = [...(p?.weekDays ?? [])].sort();
+      const foundation = (c.metadata as { foundation?: { key?: unknown } })
+        ?.foundation;
+      return {
+        id: c.id,
+        name: c.name,
+        weeklyTarget: c.weeklyTarget,
+        priority: c.priority,
+        sleeping: c.sleeping,
+        foundationKey:
+          typeof foundation?.key === 'string' ? foundation.key : null,
+        exerciseIds: c.exercises.map((e) => e.exerciseId),
+        weekDays,
+        practicedToday: weekDays.includes(date),
+        lastPracticed: p?.lastPracticed ?? null,
+      };
+    });
+  }
+
+  /** Distinct practice days per collection in the current and previous
+   * analytics windows, from its current exercises. */
+  private rawCollectionWindows(
+    ownerId: string,
+    days: number,
+    date: string,
+    timezone: string,
+  ) {
+    return this.prisma.$queryRaw<
+      { collectionId: string; currentDays: number; previousDays: number }[]
+    >`
+      SELECT ce.collection_id AS "collectionId",
+        count(DISTINCT ${logDay(timezone)}) FILTER (WHERE ${logDay(timezone)}
+          BETWEEN ${date}::date - (${days}::int - 1) AND ${date}::date)::int AS "currentDays",
+        count(DISTINCT ${logDay(timezone)}) FILTER (WHERE ${logDay(timezone)}
+          BETWEEN ${date}::date - (2 * ${days}::int - 1) AND ${date}::date - ${days}::int)::int AS "previousDays"
+      FROM collection_exercises ce
+      JOIN collections c ON c.id = ce.collection_id AND c.owner_id = ${ownerId}::uuid
+      JOIN practice_logs l ON l.exercise_id = ce.exercise_id AND l.owner_id = c.owner_id
+      GROUP BY ce.collection_id`;
   }
 
   private async rawAnalytics(
@@ -460,8 +530,7 @@ export class PracticeService {
     e.name AS "name",
     e.priority AS "priority",
     e.target_per_week AS "targetPerWeek",
-    e.frequency AS "frequency",
-    CASE WHEN e.collection_sleeping THEN coalesce(e.archived_at, e.updated_at) ELSE e.archived_at END AS "archivedAt",
+    e.archived_at AS "archivedAt",
     (e.created_at AT TIME ZONE ${timezone})::date AS "createdAt",
     count(DISTINCT ${logDay(timezone)})
       FILTER (WHERE ${logDay(timezone)}
@@ -474,16 +543,17 @@ export class PracticeService {
       AS "previousCount"
    FROM exercises e LEFT JOIN practice_logs l ON l.exercise_id=e.id AND l.owner_id=e.owner_id
    WHERE e.owner_id=${ownerId}::uuid
-    AND (${includeArchived} OR (e.archived_at IS NULL AND NOT e.collection_sleeping))
+    AND (${includeArchived} OR e.archived_at IS NULL)
    GROUP BY e.id`;
   }
 }
 
 interface RawStatsRow {
   exerciseId: string;
+  name: string;
   priority: number;
   targetPerWeek: number;
-  frequency: string | null;
+  sleeping: boolean;
   trackingStartedDate: Date | null;
   count14: number;
   count28: number;
@@ -502,7 +572,6 @@ interface RawAnalyticsRow {
   name: string;
   priority: number;
   targetPerWeek: number;
-  frequency: string | null;
   archivedAt: Date | null;
   createdAt: Date | null;
   currentCount: number;

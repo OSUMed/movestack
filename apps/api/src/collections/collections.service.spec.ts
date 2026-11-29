@@ -107,15 +107,21 @@ describe('CollectionsService (ownership)', () => {
       name: 'Stays In Library',
     });
   });
-  it('preserves independent sleep and overlapping active memberships across sleep, wake and membership changes', async () => {
+  it('sleep never cascades: sleeping or deleting a collection leaves its exercises as they are', async () => {
     const a = await service.create(aliceId, {
       name: 'Sleep A',
       visibility: 'private',
+      weeklyTarget: 2,
+      priority: 4,
     });
     const b = await service.create(aliceId, {
       name: 'Sleep B',
       visibility: 'private',
     });
+    expect(a.weeklyTarget).toBe(2);
+    expect(a.priority).toBe(4);
+    // Ordinary collections default to no goal.
+    expect(b.weeklyTarget).toBe(0);
     const shared = await prisma.exercise.create({
       data: { ownerId: aliceId, name: 'Shared', priority: 4, targetPerWeek: 3 },
     });
@@ -126,14 +132,11 @@ describe('CollectionsService (ownership)', () => {
         archivedAt: new Date('2020-01-01'),
       },
     });
-    await service.addExercise(aliceId, a.id, {
-      exerciseId: shared.id,
-      position: 0,
-    });
-    await service.addExercise(aliceId, b.id, {
-      exerciseId: shared.id,
-      position: 0,
-    });
+    for (const c of [a, b])
+      await service.addExercise(aliceId, c.id, {
+        exerciseId: shared.id,
+        position: 0,
+      });
     await service.addExercise(aliceId, a.id, {
       exerciseId: independent.id,
       position: 1,
@@ -141,23 +144,55 @@ describe('CollectionsService (ownership)', () => {
     const log = await prisma.practiceLog.create({
       data: { ownerId: aliceId, exerciseId: shared.id },
     });
-    await service.update(aliceId, a.id, { sleeping: true });
-    expect(
-      (await prisma.exercise.findUniqueOrThrow({ where: { id: shared.id } }))
-        .collectionSleeping,
-    ).toBe(false);
+    const planned = await prisma.planItem.create({
+      data: {
+        ownerId: aliceId,
+        date: new Date('2026-02-02'),
+        targetType: 'collection',
+        targetId: a.id,
+        position: 0,
+      },
+    });
+    const plannedExercise = await prisma.planItem.create({
+      data: {
+        ownerId: aliceId,
+        date: new Date('2026-02-02'),
+        targetType: 'exercise',
+        targetId: shared.id,
+        position: 1,
+      },
+    });
+
+    // Sleeping both collections keeps the collection's own settings and
+    // never touches the exercise.
+    const slept = await service.update(aliceId, a.id, { sleeping: true });
     await service.update(aliceId, b.id, { sleeping: true });
-    expect(
-      (await prisma.exercise.findUniqueOrThrow({ where: { id: shared.id } }))
-        .collectionSleeping,
-    ).toBe(true);
-    await service.update(aliceId, a.id, { sleeping: false });
-    const restored = await prisma.exercise.findUniqueOrThrow({
+    expect(slept).toMatchObject({
+      sleeping: true,
+      weeklyTarget: 2,
+      priority: 4,
+    });
+    const after = await prisma.exercise.findUniqueOrThrow({
       where: { id: shared.id },
     });
-    expect(restored.collectionSleeping).toBe(false);
-    expect(restored.priority).toBe(4);
-    expect(restored.targetPerWeek).toBe(3);
+    expect(after.archivedAt).toBeNull();
+    expect(after.priority).toBe(4);
+    expect(after.targetPerWeek).toBe(3);
+    const woke = await service.update(aliceId, a.id, { sleeping: false });
+    expect(woke).toMatchObject({
+      sleeping: false,
+      weeklyTarget: 2,
+      priority: 4,
+    });
+
+    // Deleting a collection removes it, its memberships and its plan items,
+    // and nothing else.
+    await service.remove(aliceId, a.id);
+    expect(
+      await prisma.exercise.count({
+        where: { id: { in: [shared.id, independent.id] } },
+      }),
+    ).toBe(2);
     expect(
       (
         await prisma.exercise.findUniqueOrThrow({
@@ -168,18 +203,19 @@ describe('CollectionsService (ownership)', () => {
     expect(
       await prisma.practiceLog.findUnique({ where: { id: log.id } }),
     ).not.toBeNull();
-    await service.removeExercise(aliceId, a.id, shared.id);
     expect(
-      (await prisma.exercise.findUniqueOrThrow({ where: { id: shared.id } }))
-        .collectionSleeping,
-    ).toBe(true);
-    await service.remove(aliceId, b.id);
+      await prisma.planItem.findUnique({ where: { id: planned.id } }),
+    ).toBeNull();
     expect(
-      (await prisma.exercise.findUniqueOrThrow({ where: { id: shared.id } }))
-        .collectionSleeping,
-    ).toBe(false);
+      await prisma.planItem.findUnique({ where: { id: plannedExercise.id } }),
+    ).not.toBeNull();
+    expect(
+      await prisma.collectionExercise.count({
+        where: { collectionId: b.id, exerciseId: shared.id },
+      }),
+    ).toBe(1);
     await expect(
-      service.update(bobId, a.id, { sleeping: true }),
+      service.update(bobId, b.id, { sleeping: true }),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

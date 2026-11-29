@@ -6,6 +6,11 @@ export const createCollectionSchema = z.object({
   name: z.string().trim().min(1).max(200),
   description: z.string().trim().max(2000).nullable().optional(),
   visibility: visibilitySchema.default('private'),
+  /** Weekly Target: distinct practice days a week from its exercises that
+   * count toward weekly goals. New collections default to 0 (no goal). */
+  weeklyTarget: z.number().int().min(0).max(7).optional(),
+  /** Importance for suggestions only; 0 = never suggested. */
+  priority: z.number().int().min(0).max(5).optional(),
 });
 export type CreateCollectionDto = z.infer<typeof createCollectionSchema>;
 

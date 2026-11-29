@@ -109,6 +109,10 @@ export interface CollectionCoverage {
   lastPracticed: string | null;
   /** Something covering it is planned for the rest of this week. */
   scheduled: boolean;
+  /** Sleeping: its goal is suspended. */
+  sleeping?: boolean;
+  /** Has an active goal (awake, weekly target above 0). */
+  active?: boolean;
 }
 
 export interface WorkoutCandidate {
@@ -165,9 +169,11 @@ export function recommendWorkouts(input: {
 }): WorkoutRecommendation[] {
   const limit = input.limit ?? 3;
   const byKey = new Map(input.coverage.map((c) => [c.key, c]));
+  // Only outstanding active goals drive suggestions; sleeping, target-0 and
+  // priority-0 collections never generate them.
   const uncovered = (key: string) => {
     const c = byKey.get(key);
-    return c && !c.covered ? c : null;
+    return c && !c.covered && c.active !== false && c.priority > 0 ? c : null;
   };
   const addressed = new Set<string>();
   const picks: WorkoutRecommendation[] = [];
