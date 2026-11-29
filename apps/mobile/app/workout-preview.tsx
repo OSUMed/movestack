@@ -95,49 +95,67 @@ function WorkoutPreviewBody() {
   }
 
   return (
-    <View style={styles.screen}>
-      <Stack.Screen options={{ headerShown: false }} />
-      <View style={[styles.top, { paddingHorizontal: gutter }]}>
-        <Text style={styles.title} numberOfLines={2} accessibilityRole="header">
-          {workout.data?.name ?? ''}
-        </Text>
-        <QuietButton
-          label="Close"
-          variant="text"
-          onPress={() => router.back()}
-        />
-      </View>
-
-      {!workout.data ? (
-        <View style={styles.center}>
-          {workout.isError ? (
-            <>
-              <Text style={styles.muted}>Could not load this workout.</Text>
-              <QuietButton
-                label="Retry"
-                variant="secondary"
-                onPress={() => void workout.refetch()}
-              />
-            </>
-          ) : (
-            <ActivityIndicator color={q.strongAccent} />
-          )}
-        </View>
-      ) : (
-        <>
-          <ScrollView
-            contentContainerStyle={{
-              paddingHorizontal: gutter,
-              paddingBottom: space[4],
-              gap: space[3],
-            }}
+    <>
+      <ScrollView
+        style={styles.sheet}
+        contentContainerStyle={{
+          padding: gutter,
+          paddingTop: space[6],
+          gap: space[3],
+        }}
+      >
+        <Stack.Screen options={{ headerShown: false }} />
+        <View style={styles.head}>
+          <Text
+            style={styles.title}
+            numberOfLines={2}
+            accessibilityRole="header"
           >
+            {workout.data?.name ?? ''}
+          </Text>
+          <QuietButton
+            label="Close"
+            variant="text"
+            onPress={() => router.back()}
+          />
+        </View>
+
+        {!workout.data ? (
+          <View style={styles.center}>
+            {workout.isError ? (
+              <>
+                <Text style={styles.muted}>Could not load this workout.</Text>
+                <QuietButton
+                  label="Retry"
+                  variant="secondary"
+                  onPress={() => void workout.refetch()}
+                />
+              </>
+            ) : (
+              <ActivityIndicator color={q.strongAccent} />
+            )}
+          </View>
+        ) : (
+          <>
             <AttributePills
               pills={pills.map((p) => ({ ...p, emphasized: true }))}
             />
             <Text style={styles.muted}>
               {entries.length} {entries.length === 1 ? 'exercise' : 'exercises'}
             </Text>
+            <View style={styles.actions}>
+              <QuietButton
+                label="Add to Today"
+                variant="primary"
+                disabled={actions.adding || entries.length === 0}
+                onPress={() => void addToToday()}
+              />
+              <QuietButton
+                label="Schedule…"
+                variant="secondary"
+                onPress={schedule}
+              />
+            </View>
             <View>
               {entries.map((entry) => {
                 const detail = prescription(entry);
@@ -172,44 +190,29 @@ function WorkoutPreviewBody() {
                 );
               })}
             </View>
-          </ScrollView>
-          <View style={[styles.actions, { paddingHorizontal: gutter }]}>
-            <QuietButton
-              label="Add to Today"
-              variant="primary"
-              disabled={actions.adding || entries.length === 0}
-              onPress={() => void addToToday()}
-            />
-            <QuietButton
-              label="Schedule…"
-              variant="secondary"
-              onPress={schedule}
-            />
-          </View>
-        </>
-      )}
+          </>
+        )}
+      </ScrollView>
       <PlanDateSheet choice={choice} onClose={() => setChoice(null)} />
-    </View>
+    </>
   );
 }
 
 const makeStyles = (q: QuietPalette) =>
   StyleSheet.create({
-    screen: { flex: 1, backgroundColor: q.background },
-    top: {
+    sheet: { flex: 1, backgroundColor: q.elevated },
+    head: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
       columnGap: space[3],
-      paddingTop: space[4],
-      paddingBottom: space[2],
     },
     title: { ...type('section'), color: q.text, flex: 1 },
     center: {
-      flex: 1,
       alignItems: 'center',
       justifyContent: 'center',
       gap: space[3],
+      paddingVertical: space[8],
     },
     muted: { ...type('meta'), color: q.secondary },
     row: {
@@ -226,8 +229,7 @@ const makeStyles = (q: QuietPalette) =>
     actions: {
       flexDirection: 'row',
       flexWrap: 'wrap',
+      alignItems: 'center',
       gap: space[2],
-      paddingTop: space[2],
-      paddingBottom: space[6],
     },
   });
