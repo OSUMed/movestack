@@ -147,7 +147,7 @@ Everything installed is ordinary content: the existing collection, workout, Toda
   - The overview is keyed under `['practice', ...]` like analytics, so a log or undo refreshes it. A real install invalidates exercises, collections, workouts, practice and analytics.
   - Pure helpers and tests are in [foundations.ts](apps/mobile/lib/foundations.ts).
   - The shared web types gained optional `metadata.foundation` on `Collection` and `Workout`.
-- **Known limitation:** a Plan change doesn't invalidate the overview directly. It refreshes on the next refetch, such as revisiting the screen or pull-to-refresh.
+- **Plan invalidation:** every successful Plan mutation (create, move, reorder, remove, clear, copy-day) also invalidates the overview, through the shared `settle` in [usePlan.ts](apps/mobile/hooks/usePlan.ts).
 
 ## 4. File map
 
