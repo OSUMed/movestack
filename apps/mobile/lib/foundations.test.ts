@@ -5,6 +5,8 @@ import {
   coverageLine,
   weekGoals,
   foundationCollectionsOf,
+  matchesKind,
+  COLLECTION_KINDS,
   foundationNames,
   foundationRefs,
   prescription,
@@ -374,5 +376,35 @@ describe('unified weekly goals (exercises and collections)', () => {
       [coll('c', { weeklyTarget: 0, weekDays: ['d'], practicedToday: true })],
     );
     expect(eveningSummary(rows).insight).toBe('1 exercise completed today.');
+  });
+});
+
+describe('collection kinds (All / Foundations / Custom)', () => {
+  const foundation = {
+    id: 'f',
+    metadata: { foundation: { pack: 'foundations', key: 'k', version: '1.0' } },
+  } as unknown as Collection;
+  const custom = { id: 'c', metadata: {} } as unknown as Collection;
+  const bare = { id: 'b' } as unknown as Collection;
+
+  it('lists the three filters in order, All first', () => {
+    expect(COLLECTION_KINDS.map((k) => k.label)).toEqual([
+      'All',
+      'Foundations',
+      'Custom',
+    ]);
+  });
+
+  it('classifies by the Foundation metadata tag', () => {
+    expect(matchesKind(foundation, 'foundations')).toBe(true);
+    expect(matchesKind(foundation, 'custom')).toBe(false);
+    expect(matchesKind(custom, 'custom')).toBe(true);
+    expect(matchesKind(custom, 'foundations')).toBe(false);
+    expect(matchesKind(bare, 'custom')).toBe(true);
+  });
+
+  it('All keeps everything', () => {
+    for (const c of [foundation, custom, bare])
+      expect(matchesKind(c, 'all')).toBe(true);
   });
 });

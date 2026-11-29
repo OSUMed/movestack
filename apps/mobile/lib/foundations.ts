@@ -77,6 +77,22 @@ export const isFoundation = (entity: Collection | Workout) =>
  * with this value, so nothing else about filtering changes. */
 export const FOUNDATIONS_FILTER = '__foundations__';
 
+/** Collections can't belong to other collections, so they filter by their
+ * classification instead: curated Foundations, or everything else (Custom). */
+export type CollectionKind = 'all' | 'foundations' | 'custom';
+
+export const COLLECTION_KINDS: { value: CollectionKind; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'foundations', label: 'Foundations' },
+  { value: 'custom', label: 'Custom' },
+];
+
+export function matchesKind(collection: Collection, kind: CollectionKind) {
+  return (
+    kind === 'all' || isFoundation(collection) === (kind === 'foundations')
+  );
+}
+
 /** Ids of the user's Foundation collections. An exercise is a Foundation
  * exercise when it currently belongs to one - so it follows edits to the
  * collections, not the pack's original list. */

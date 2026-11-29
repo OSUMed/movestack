@@ -8,11 +8,13 @@ import {
   View,
 } from 'react-native';
 import { QuietButton } from '@/components/quiet/Button';
+import { PillRow } from '@/components/quiet/PillRow';
 import { useCollections, useDeleteCollection } from '@/hooks/useCollections';
 import { useExercises } from '@/hooks/useExercises';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { useSpotlight } from '@/hooks/useSpotlight';
 import { confirmDestructive } from '@/lib/actions';
+import { COLLECTION_KINDS, isFoundation, matchesKind } from '@/lib/foundations';
 import type { Collection } from '@/lib/types';
 import { toast } from '@/stores/toastStore';
 import {
@@ -38,6 +40,7 @@ export function CollectionsView() {
   const exercises = useExercises(undefined, 'all');
   const client = useQueryClient();
   const setLibrary = useLibraryStore((st) => st.set);
+  const kind = useLibraryStore((st) => st.collectionKind);
   const remove = useDeleteCollection();
   const spotlight = useSpotlight();
 
@@ -51,6 +54,12 @@ export function CollectionsView() {
     }
     return byId;
   }, [exercises.data]);
+
+  // Foundations / Custom only mean something once the pack is installed.
+  const hasFoundations = (data ?? []).some(isFoundation);
+  const shown = [...(data ?? [])]
+    .filter((c) => matchesKind(c, hasFoundations ? kind : 'all'))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   function del(c: Collection) {
     confirmDestructive(
@@ -93,24 +102,40 @@ export function CollectionsView() {
   return (
     <View style={styles.screen}>
       <FlatList
-        data={[...(data ?? [])].sort((a, b) => a.name.localeCompare(b.name))}
+        data={shown}
         keyExtractor={(c) => c.id}
         contentContainerStyle={{
           paddingHorizontal: gutter,
           paddingBottom: space[6],
         }}
+        ListHeaderComponent={
+          hasFoundations ? (
+            <View style={styles.filters}>
+              <PillRow
+                options={COLLECTION_KINDS}
+                value={kind}
+                onChange={(value) => setLibrary({ collectionKind: value })}
+                accessibilityLabel="Filter collections"
+              />
+            </View>
+          ) : undefined
+        }
         ItemSeparatorComponent={() => <View style={styles.divider} />}
         ListEmptyComponent={
-          <View style={styles.header}>
-            <Text style={styles.muted}>
-              Create a collection to organize exercises.
-            </Text>
-            <QuietButton
-              label="New collection"
-              variant="secondary"
-              onPress={() => setLibrary({ creatingCollection: true })}
-            />
-          </View>
+          (data ?? []).length > 0 ? (
+            <Text style={[styles.muted, styles.empty]}>Nothing matches.</Text>
+          ) : (
+            <View style={styles.header}>
+              <Text style={styles.muted}>
+                Create a collection to organize exercises.
+              </Text>
+              <QuietButton
+                label="New collection"
+                variant="secondary"
+                onPress={() => setLibrary({ creatingCollection: true })}
+              />
+            </View>
+          )
         }
         renderItem={({ item }) => {
           const count = counts.get(item.id) ?? 0;
@@ -208,6 +233,7 @@ const makeStyles = (q: QuietPalette) =>
       gap: space[3],
     },
     header: { gap: space[3], paddingTop: space[4], paddingBottom: space[3] },
+    filters: { paddingTop: space[3], paddingBottom: space[2] },
     muted: { ...type('body'), color: q.secondary },
     empty: { paddingVertical: space[6] },
     divider: { height: stroke.divider, backgroundColor: q.divider },
