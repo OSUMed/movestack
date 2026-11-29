@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import type { StartDayChargeIntensity } from './startDayHaptics';
 
 // One haptic vocabulary for the whole app, so the same moment always feels
 // the same. iOS skips these on its own when system haptics are turned off.
@@ -19,6 +20,12 @@ const light = safely(() =>
 const soft = safely(() =>
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft),
 );
+const chargeImpacts: Record<StartDayChargeIntensity, () => void> = {
+  soft,
+  light,
+  medium,
+  heavy: safely(() => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy)),
+};
 const success = safely(() =>
   Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success),
 );
@@ -30,6 +37,9 @@ export const haptics = {
   engage: light,
   /** Passing a milestone mid-gesture. */
   tick: safely(() => Haptics.selectionAsync()),
+  /** Start Day builds from soft impacts to tighter, heavier beats. */
+  startDayCharge: (intensity: StartDayChargeIntensity) =>
+    chargeImpacts[intensity](),
   /** The morning slider locking into place: crisp. */
   snap: rigid,
   /** The evening slider settling into place: cushioned. */

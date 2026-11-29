@@ -22,6 +22,7 @@ export interface CelebrationEvent {
   pieces: ConfettiPiece[];
   /** The night ring: one tick per exercise scheduled today. */
   tally: Tally | null;
+  onDone?: () => void;
 }
 
 interface CelebrationState {
@@ -39,6 +40,8 @@ interface CelebrationState {
     style?: StyleId;
     /** Per-exercise "done" flags for today, in list order. Night only. */
     tally?: boolean[];
+    /** Runs when this event finishes or is replaced by another. */
+    onDone?: () => void;
   }) => void;
   clear: (id: number) => void;
   settle: () => void;
@@ -50,10 +53,11 @@ let counter = 0;
  * layout draws it above everything, headers and tab bar included. The
  * pieces are scattered here, in the event handler, so each celebration is
  * a little different without randomness during render. */
-export const useCelebrationStore = create<CelebrationState>((set) => ({
+export const useCelebrationStore = create<CelebrationState>((set, get) => ({
   event: null,
   settledId: null,
-  celebrate: ({ tone, origin, style, tally, preview }) => {
+  celebrate: ({ tone, origin, style, tally, preview, onDone }) => {
+    const previous = get().event;
     const { width, height } = Dimensions.get('window');
     const { celebrationStyle, themeId } = useThemeStore.getState();
     const resolved =
@@ -69,9 +73,16 @@ export const useCelebrationStore = create<CelebrationState>((set) => ({
         pieces:
           tone === 'morning' ? morningConfetti(field) : eveningConfetti(field),
         tally: tone === 'evening' && tally ? tallyTicks(tally) : null,
+        onDone,
       },
     });
+    previous?.onDone?.();
   },
-  clear: (id) => set((s) => (s.event?.id === id ? { event: null } : s)),
+  clear: (id) => {
+    const event = get().event;
+    if (event?.id !== id) return;
+    set({ event: null });
+    event.onDone?.();
+  },
   settle: () => set((s) => ({ settledId: s.event?.id ?? null })),
 }));

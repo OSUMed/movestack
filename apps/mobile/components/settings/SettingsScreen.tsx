@@ -9,10 +9,12 @@ import { NavigationSettings } from '@/components/settings/NavigationSettings';
 import { FoundationsSettings } from '@/components/settings/FoundationsSettings';
 import { StarterLibrarySettings } from '@/components/settings/StarterLibrarySettings';
 import { ThemeGallery } from '@/components/settings/ThemeGallery';
+import { Segmented } from '@/components/quiet/Segmented';
 import { usePlanScheduler } from '@/hooks/usePlanScheduler';
 import { confirmDestructive } from '@/lib/actions';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { DEFAULT_API_URL, LOCAL_API_URL } from '@/lib/config';
+import { START_DAY_HAPTIC_LEVELS } from '@/lib/startDayHaptics';
 import { supabase } from '@/lib/supabaseClient';
 import { useApiConfigStore } from '@/stores/apiConfigStore';
 import { useAuthStore } from '@/stores/authStore';
@@ -20,6 +22,11 @@ import { useThemeStore, type ColorMode } from '@/stores/themeStore';
 import { space, type QuietPalette } from '@/theme/quietJoy';
 
 const PADDING = 20;
+const START_DAY_HAPTIC_OPTIONS = START_DAY_HAPTIC_LEVELS.map((level) => ({
+  value: level,
+  label: level,
+  accessibilityLabel: `Start Day haptics, level ${level} of 5`,
+}));
 
 const MODES: {
   value: ColorMode;
@@ -52,6 +59,8 @@ export function SettingsScreen() {
   const { q } = useQuiet();
   const mode = useThemeStore((s) => s.mode);
   const setMode = useThemeStore((s) => s.setMode);
+  const chargeLevel = useThemeStore((s) => s.startDayHapticLevel);
+  const setChargeLevel = useThemeStore((s) => s.setStartDayHapticLevel);
   const baseUrl = useApiConfigStore((s) => s.baseUrl);
   const setBaseUrl = useApiConfigStore((s) => s.setBaseUrl);
   const email = useAuthStore((s) => s.session?.user.email);
@@ -172,6 +181,15 @@ export function SettingsScreen() {
       </Pressable>
 
       <Text style={[styles.sectionLabel, styles.spaced]}>PRACTICE</Text>
+      <View style={styles.hapticSetting}>
+        <Text style={styles.cardTitle}>Start Day haptics</Text>
+        <Segmented
+          options={START_DAY_HAPTIC_OPTIONS}
+          value={chargeLevel}
+          onChange={setChargeLevel}
+        />
+        <Text style={styles.cardSubtitle}>1 softest · 5 strongest</Text>
+      </View>
       <Pressable
         onPress={() => router.push('/practice')}
         accessibilityRole="button"
@@ -238,6 +256,7 @@ const makeStyles = (c: QuietPalette) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: c.background },
     content: { padding: PADDING, paddingBottom: 48 },
+    hapticSetting: { gap: space[2], marginBottom: space[3] },
     health: { alignItems: 'flex-start', marginBottom: 12 },
     sectionLabel: {
       fontSize: 12,

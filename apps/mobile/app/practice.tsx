@@ -235,7 +235,11 @@ function PracticeScreenContent() {
 
   // The same sequence as Today, minus the server: a short pretend save, then
   // the wait for the thumb's impact, then the celebration.
-  async function startDay(origin: Origin, impact: Promise<void>) {
+  async function startDay(
+    measureOrigin: () => Promise<Origin>,
+    impact: Promise<void>,
+  ) {
+    const origin = await measureOrigin();
     setCelebrating(true);
     await wait(160);
     setStatus('active');
@@ -244,7 +248,11 @@ function PracticeScreenContent() {
     setRevealKey((k) => k + 1);
   }
 
-  async function endDay(origin: Origin, impact: Promise<void>) {
+  async function endDay(
+    measureOrigin: () => Promise<Origin>,
+    impact: Promise<void>,
+  ) {
+    const origin = await measureOrigin();
     endReveal.hide();
     setClosing(true);
     if (!reducedMotion) setHoldActive(true);
