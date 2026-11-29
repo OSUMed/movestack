@@ -165,4 +165,13 @@ describe('suggestions', () => {
     expect(result[0].reasons).toEqual(['2/6 in the last 14 days']);
     expect(result[1].reasons).toEqual(['Due today']);
   });
+
+  it('never suggests priority 0, even when due or behind', () => {
+    const list = [ex('a', 'A', 0), ex('b', 'B', 1)];
+    const stat = statsLookup([
+      st('a', { dueToday: true }),
+      st('b', { dueToday: true }),
+    ]);
+    expect(suggestionsFor(list, stat).map((s) => s.exercise.id)).toEqual(['b']);
+  });
 });
