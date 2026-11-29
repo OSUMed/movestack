@@ -111,6 +111,7 @@ const makeStyles = (q: QuietPalette) =>
       justifyContent: 'space-between',
       minHeight: layout.rowMinHeight,
       paddingVertical: layout.rowVerticalPadding,
+      marginBottom: space[3],
     },
     navLabel: { ...type('title'), color: q.text },
     navRight: {

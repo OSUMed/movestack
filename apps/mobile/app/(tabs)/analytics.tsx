@@ -228,6 +228,8 @@ function ProgressScreen() {
         <MenuButton />
       </View>
 
+      <FoundationsRow onPress={() => router.push('/analytics/foundations')} />
+
       <Animated.View
         key={spotlightOnly ? 'spotlight' : 'all'}
         entering={reduced ? undefined : FadeIn.duration(motion.fade)}
@@ -277,22 +279,8 @@ function ProgressScreen() {
         />
       </View>
 
-      {spotlightEmpty ? (
-        <View style={styles.spotlightEmpty}>
-          <SymbolView
-            name={{ ios: 'star', android: 'star_border', web: 'star_border' }}
-            size={28}
-            tintColor={q.secondary}
-          />
-          <Text style={styles.sectionTitle}>Nothing spotlighted yet</Text>
-          <Text style={styles.muted}>
-            Long-press a collection or exercise anywhere in the app, or tap its
-            star here, to watch it here.
-          </Text>
-        </View>
-      ) : collections.length === 0 ? (
-        <Text style={[styles.muted, styles.section]}>No collections yet.</Text>
-      ) : spotlightOnly ? (
+      {/* Nothing to list means nothing is said: no empty-state messages. */}
+      {spotlightEmpty || collections.length === 0 ? null : spotlightOnly ? (
         // Reordering is only ever done from All, so a filtered view never
         // has to merge a partial order back into the saved one.
         <View style={styles.section}>
@@ -351,8 +339,6 @@ function ProgressScreen() {
           />
         </View>
       </Pressable>
-
-      <FoundationsRow onPress={() => router.push('/analytics/foundations')} />
     </ScrollView>
   );
 }
@@ -479,11 +465,6 @@ const makeStyles = (q: QuietPalette) =>
       ...type('body'),
       color: q.secondary,
       fontVariant: ['tabular-nums'],
-    },
-    spotlightEmpty: {
-      alignItems: 'flex-start',
-      gap: space[2],
-      paddingVertical: space[6],
     },
     star: {
       minWidth: layout.hitTarget,
