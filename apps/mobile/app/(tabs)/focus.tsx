@@ -188,7 +188,7 @@ function FocusScreenContent() {
                 label="Browse exercises"
                 variant="secondary"
                 onPress={() => {
-                  setLibrary({ segment: 'library' });
+                  setLibrary({ segment: 'library', entity: 'exercises' });
                   router.navigate('/exercises');
                 }}
               />

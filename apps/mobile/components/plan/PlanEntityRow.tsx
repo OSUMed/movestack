@@ -59,7 +59,14 @@ export function PlanEntityRow({
     <Animated.View
       ref={ref}
       collapsable={false}
-      style={[styles.row, board && styles.card, lifted && styles.lifted]}
+      style={[
+        styles.row,
+        board && styles.card,
+        // A scheduled collection is a time block to choose exercises in,
+        // not a task to check off: an open, dashed outline sets it apart.
+        board && source.target.targetType === 'collection' && styles.block,
+        lifted && styles.lifted,
+      ]}
     >
       <ContextMenuTrigger
         menuLabel={source.target.label}
@@ -136,6 +143,11 @@ const makeStyles = (q: QuietPalette) =>
       borderWidth: stroke.divider,
       borderRadius: radius.field,
       backgroundColor: q.elevated,
+    },
+    block: {
+      borderStyle: 'dashed',
+      borderColor: q.strongAccent,
+      backgroundColor: 'transparent',
     },
     lifted: { opacity: 0.24 },
     body: {

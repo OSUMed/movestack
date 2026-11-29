@@ -86,6 +86,40 @@ export function useUpdateCollection(id: string) {
   });
 }
 
+/** Sets a collection's Weekly Target, Priority or Sleep at once, updating
+ * every cached copy first so steppers feel immediate, then refreshing goals
+ * (practice), collections, plan and analytics. */
+export function useSetCollectionGoal() {
+  const client = useQueryClient();
+  const invalidate = useInvalidate();
+  type Patch = { weeklyTarget?: number; priority?: number; sleeping?: boolean };
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: Patch }) =>
+      apiClient.patch<Collection>(`/collections/${id}`, patch),
+    onMutate: async ({ id, patch }) => {
+      await client.cancelQueries({ queryKey: ['collections'] });
+      const snapshot = client.getQueriesData<Collection | Collection[]>({
+        queryKey: ['collections'],
+      });
+      for (const [key, value] of snapshot) {
+        if (Array.isArray(value))
+          client.setQueryData(
+            key,
+            value.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+          );
+        else if (value?.id === id)
+          client.setQueryData(key, { ...value, ...patch });
+      }
+      return { snapshot };
+    },
+    onError: (_e, _v, context) => {
+      for (const [key, value] of context?.snapshot ?? [])
+        client.setQueryData(key, value);
+    },
+    onSettled: invalidate,
+  });
+}
+
 export function useDeleteCollection() {
   const invalidate = useInvalidate();
   return useMutation({

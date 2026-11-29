@@ -41,6 +41,10 @@ export interface FoundationCoverage {
   covered: boolean;
   lastPracticed: string | null;
   scheduled: boolean;
+  /** Sleeping: its goal is suspended. */
+  sleeping?: boolean;
+  /** Has an active goal (awake, weekly target above 0). */
+  active?: boolean;
 }
 
 export interface FoundationRecommendation {
@@ -183,7 +187,7 @@ export function neglectedFoundations(
   const idle = (c: FoundationCoverage) =>
     c.lastPracticed ? daysBetween(c.lastPracticed, today) : Infinity;
   return collections
-    .filter((c) => !c.covered)
+    .filter((c) => !c.covered && c.active !== false)
     .sort(
       (a, b) =>
         Number(a.scheduled) - Number(b.scheduled) ||
@@ -198,6 +202,8 @@ export function coverageLine(c: FoundationCoverage, today: string) {
     return c.practiceDays === 1
       ? 'Covered this week'
       : `Covered ${c.practiceDays} days this week`;
+  if (c.sleeping) return 'Sleeping';
+  if (c.active === false) return 'No weekly goal';
   if (c.scheduled) return 'Planned this week';
   if (!c.lastPracticed) return 'Not yet covered';
   const days = daysBetween(c.lastPracticed, today);

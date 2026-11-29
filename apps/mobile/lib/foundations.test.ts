@@ -61,6 +61,21 @@ it('orders neglected foundations by plan, priority, then idleness', () => {
   expect(order).toEqual(['never', 'recent', 'low', 'planned']);
 });
 
+it('distinguishes sleeping and goal-less foundations from unmet goals', () => {
+  expect(coverageLine(cov('a', { sleeping: true, active: false }), today)).toBe(
+    'Sleeping',
+  );
+  expect(
+    coverageLine(cov('a', { active: false, weeklyTarget: 0 }), today),
+  ).toBe('No weekly goal');
+  expect(
+    neglectedFoundations(
+      [cov('s', { sleeping: true, active: false }), cov('n')],
+      today,
+    ).map((c) => c.key),
+  ).toEqual(['n']);
+});
+
 it('describes each coverage state in one line', () => {
   expect(
     coverageLine(cov('a', { covered: true, practiceDays: 1 }), today),

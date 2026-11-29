@@ -205,9 +205,13 @@ export function exerciseCountLabel(count: number | undefined | null) {
 }
 
 export function itemSublabel(item: PlanItem) {
-  return exerciseCountLabel(
+  const count = exerciseCountLabel(
     item.collection?.exercises?.length ?? item.workout?.exercises?.length,
   );
+  // A collection is a block to pick exercises from; it's never checked off.
+  return item.targetType === 'collection'
+    ? ['Choose exercises', count].filter(Boolean).join(' · ')
+    : count;
 }
 
 export const targetKey = (type: PlanTargetType, id: string) => `${type}:${id}`;
