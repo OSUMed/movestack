@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest';
 import {
   coverageLine,
+  foundationCollectionIds,
+  inFoundations,
   installSummary,
   isFoundation,
   neglectedFoundations,
@@ -118,4 +120,24 @@ it('summarises an install plan', () => {
     'Adds 1 new exercise.',
   );
   expect(installSummary(report({}))).toBe('Everything is already installed.');
+});
+
+it('finds Foundation exercises by their current collection membership', () => {
+  const tag = { foundation: { pack: 'foundations', key: 'k', version: '1.0' } };
+  const ids = foundationCollectionIds([
+    { id: 'f1', metadata: tag },
+    { id: 'mine', metadata: {} },
+  ] as unknown as Collection[]);
+  expect([...ids]).toEqual(['f1']);
+  const ex = (id: string, ...collections: string[]) => ({
+    id,
+    collectionExercises: collections.map((c) => ({ collection: { id: c } })),
+  });
+  expect(
+    inFoundations(
+      [ex('a', 'f1'), ex('b', 'mine'), ex('c', 'mine', 'f1'), ex('d')],
+      ids,
+    ).map((e) => e.id),
+  ).toEqual(['a', 'c']);
+  expect(foundationCollectionIds(undefined).size).toBe(0);
 });

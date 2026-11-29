@@ -68,6 +68,25 @@ export type FoundationResolutions = Record<string, string>;
 export const isFoundation = (entity: Collection | Workout) =>
   entity.metadata?.foundation?.pack === 'foundations';
 
+/** The Library's "Foundations" pill reuses the single collection filter slot
+ * with this value, so nothing else about filtering changes. */
+export const FOUNDATIONS_FILTER = '__foundations__';
+
+/** Ids of the user's Foundation collections. An exercise is a Foundation
+ * exercise when it currently belongs to one - so it follows edits to the
+ * collections, not the pack's original list. */
+export function foundationCollectionIds(collections: Collection[] | undefined) {
+  return new Set((collections ?? []).filter(isFoundation).map((c) => c.id));
+}
+
+export function inFoundations<
+  E extends { collectionExercises?: { collection: { id: string } }[] },
+>(exercises: readonly E[], ids: ReadonlySet<string>): E[] {
+  return exercises.filter((e) =>
+    e.collectionExercises?.some((ce) => ids.has(ce.collection.id)),
+  );
+}
+
 const daysBetween = (from: string, to: string) =>
   Math.round(
     (Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) /
