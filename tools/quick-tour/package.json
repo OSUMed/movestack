@@ -1,0 +1,41 @@
+{
+  "name": "movestack-quick-tour",
+  "version": "1.0.0",
+  "description": "MoveStack Quick Tour: simulator recording + Remotion rendering (tooling only, never shipped in the app)",
+  "repository": {},
+  "license": "UNLICENSED",
+  "engines": {
+    "node": "^20.19.0 || ^22.13.0 || >=24"
+  },
+  "private": true,
+  "dependencies": {
+    "@remotion/cli": "4.0.547",
+    "@remotion/media": "4.0.547",
+    "@remotion/transitions": "4.0.547",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.547"
+  },
+  "devDependencies": {
+    "@remotion/eslint-config-flat": "4.0.547",
+    "@types/react": "19.3.0",
+    "@types/web": "0.0.166",
+    "eslint": "10.15.0",
+    "prettier": "3.8.1",
+    "typescript": "5.9.3"
+  },
+  "scripts": {
+    "studio": "remotion studio",
+    "tour:account": "node scripts/demo-account.mjs",
+    "tour:seed": "node scripts/seed.mjs",
+    "tour:record": "node scripts/record.mjs",
+    "tour:render": "remotion render QuickTour out/quick-tour.mp4 --codec=h264 --crf=26 --license-key=free-license",
+    "tour:upload": "node scripts/upload.mjs",
+    "build": "remotion bundle",
+    "upgrade": "remotion upgrade",
+    "lint": "eslint src && tsc"
+  },
+  "allowScripts": {
+    "esbuild": false
+  }
+}

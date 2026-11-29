@@ -43,13 +43,13 @@ Branch: `feat/foundations` (worktree `movestack-foundations-wt`). Pushed to `dev
 
 ## 4. Phases and status
 
-| Phase | Scope | Status |
-|---|---|---|
-| 1 | Schema migration; API: frequency removal, target-based cadence, collection attributes, no Sleep cascade, deletion semantics, shared collection progress (`GET /practice/collection-progress`), Foundations on columns, analytics on targets, MCP wording | **done**: commit `ea4bb03` (local, not pushed). Clean-copy verify: tsc, eslint, 146 unit and 21 e2e (incl. MCP) |
-| 2 | Mobile: weekly progress from API goals; Library/Edit × Exercises/Collections; Edit Collections inline; Add menu; Weekly Target stepper replaces Frequency; detail screens show target/priority/state/progress; delete copy; Plan collection blocks | **done**: `c3249c7`, `f2bf4fe` |
-| 3 | Recommendations: goal-driven `suggestionsFor` (outstanding collection/exercise goals, breadth, priority, recency; priority 0 / Sleep exclusions; discretionary when all met) | **done**: `4dcf5ba` |
-| 4 | Web: remove frequency UI; collection target/priority/Sleep in the collection form; deletion copy | **done**: `6708fd1` (frequency removal landed in `c3249c7`) |
-| 5 | Backup (owner runs SQL), deploy (owner approval), personal configuration SQL, phone/simulator build after the API is live | **waiting on owner** |
+| Phase | Scope                                                                                                                                                                                                                                                    | Status                                                                                                          |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| 1     | Schema migration; API: frequency removal, target-based cadence, collection attributes, no Sleep cascade, deletion semantics, shared collection progress (`GET /practice/collection-progress`), Foundations on columns, analytics on targets, MCP wording | **done**: commit `ea4bb03` (local, not pushed). Clean-copy verify: tsc, eslint, 146 unit and 21 e2e (incl. MCP) |
+| 2     | Mobile: weekly progress from API goals; Library/Edit × Exercises/Collections; Edit Collections inline; Add menu; Weekly Target stepper replaces Frequency; detail screens show target/priority/state/progress; delete copy; Plan collection blocks       | **done**: `c3249c7`, `f2bf4fe`                                                                                  |
+| 3     | Recommendations: goal-driven `suggestionsFor` (outstanding collection/exercise goals, breadth, priority, recency; priority 0 / Sleep exclusions; discretionary when all met)                                                                             | **done**: `4dcf5ba`                                                                                             |
+| 4     | Web: remove frequency UI; collection target/priority/Sleep in the collection form; deletion copy                                                                                                                                                         | **done**: `6708fd1` (frequency removal landed in `c3249c7`)                                                     |
+| 5     | Backup (owner runs SQL), deploy (owner approval), personal configuration SQL, phone/simulator build after the API is live                                                                                                                                | **waiting on owner**                                                                                            |
 
 ### Phase 1 API contract changes clients must follow
 
