@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { HealthStatus } from '@/components/HealthStatus';
 import { CelebrationStyles } from '@/components/settings/CelebrationStyles';
 import { NavigationSettings } from '@/components/settings/NavigationSettings';
+import { FoundationsSettings } from '@/components/settings/FoundationsSettings';
 import { StarterLibrarySettings } from '@/components/settings/StarterLibrarySettings';
 import { ThemeGallery } from '@/components/settings/ThemeGallery';
 import { usePlanScheduler } from '@/hooks/usePlanScheduler';
@@ -15,7 +16,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { useApiConfigStore } from '@/stores/apiConfigStore';
 import { useAuthStore } from '@/stores/authStore';
 import { useThemeStore, type ColorMode } from '@/stores/themeStore';
-import type { QuietPalette } from '@/theme/quietJoy';
+import { space, type QuietPalette } from '@/theme/quietJoy';
 
 const PADDING = 20;
 
@@ -80,7 +81,10 @@ export function SettingsScreen() {
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
     >
-      <StarterLibrarySettings />
+      <View style={{ gap: space[3] }}>
+        <StarterLibrarySettings />
+        <FoundationsSettings />
+      </View>
 
       <Text style={[styles.sectionLabel, styles.spaced]}>APPEARANCE</Text>
       <View style={styles.segmented}>

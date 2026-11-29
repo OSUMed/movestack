@@ -49,6 +49,9 @@ import { closeOpenRow } from '@/components/quiet/SwipeRow';
 import { MENU_ICONS, exerciseMenuGroups } from '@/lib/exerciseMenu';
 import { confirm } from '@/lib/actions';
 import { todaySuggestions } from '@/lib/todaySuggestions';
+import { workoutSuggestions } from '@/lib/foundations';
+import { useFoundationsOverview } from '@/hooks/useFoundations';
+import { FoundationWorkoutRow } from '@/components/foundations/FoundationWorkoutRow';
 import { usePractice } from '@/hooks/usePractice';
 import { useEndReveal } from '@/hooks/useEndReveal';
 import { QuietSurface, useQuiet, useQuietStyles } from '@/hooks/useQuiet';
@@ -165,6 +168,27 @@ function TodayScreenContent() {
       ),
     [library.data, p.stats.data, rows],
   );
+  // Foundation workouts join the same suggestions (only once installed), so
+  // there's one place for possibilities, not two.
+  const foundations = useFoundationsOverview();
+  const workoutRecs = useMemo(
+    () =>
+      workoutSuggestions(
+        foundations.data?.recommendations ?? [],
+        (rows ?? []).map((r) => r.exerciseId),
+      ),
+    [foundations.data, rows],
+  );
+  const suggestionCount = [
+    workoutRecs.length
+      ? `${workoutRecs.length} ${workoutRecs.length === 1 ? 'workout' : 'workouts'}`
+      : '',
+    suggestions.length
+      ? `${suggestions.length} ${suggestions.length === 1 ? 'exercise' : 'exercises'}`
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
   const logsByExercise = useMemo(
     () => new Map((p.stats.data ?? []).map((s) => [s.exerciseId, s.todayLogs])),
     [p.stats.data],
@@ -456,7 +480,7 @@ function TodayScreenContent() {
                   )}
                 </View>
               )}
-              {status === 'active' && suggestions.length > 0 && (
+              {status === 'active' && suggestionCount !== '' && (
                 <View style={{ marginTop: space[4] }}>
                   <Pressable
                     onPress={() => {
@@ -465,7 +489,7 @@ function TodayScreenContent() {
                     }}
                     accessibilityRole="button"
                     accessibilityState={{ expanded: suggestionsOpen }}
-                    accessibilityLabel={`Suggested for you, ${suggestions.length} ${suggestions.length === 1 ? 'exercise' : 'exercises'}`}
+                    accessibilityLabel={`Suggested for you, ${suggestionCount}`}
                     accessibilityHint={
                       suggestionsOpen ? 'Collapses the list' : 'Shows the list'
                     }
@@ -496,8 +520,7 @@ function TodayScreenContent() {
                       Suggested for you
                     </Text>
                     <Text style={[type('meta'), { color: q.secondary }]}>
-                      {suggestions.length}{' '}
-                      {suggestions.length === 1 ? 'exercise' : 'exercises'}
+                      {suggestionCount}
                     </Text>
                     <SymbolView
                       name={{
@@ -518,6 +541,14 @@ function TodayScreenContent() {
                       exiting={reducedMotion ? undefined : FadeOut}
                       style={{ gap: space[3], marginTop: space[3] }}
                     >
+                      {workoutRecs.map((w) => (
+                        <FoundationWorkoutRow
+                          key={w.workoutId}
+                          workout={w}
+                          disabled={actions.adding}
+                          onAdd={() => void actions.addToToday(w.exerciseIds)}
+                        />
+                      ))}
                       {suggestions.map(({ exercise, reasons }) => (
                         <View
                           key={exercise.id}
