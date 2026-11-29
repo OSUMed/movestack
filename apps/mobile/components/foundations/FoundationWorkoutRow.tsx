@@ -1,10 +1,11 @@
+import { useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { QuietButton } from '@/components/quiet/Button';
 import { AttributePills } from '@/components/quiet/AttributePills';
 import { useQuiet } from '@/hooks/useQuiet';
 import { useWorkoutPreview } from '@/hooks/useWorkoutPreview';
 import {
-  foundationNames,
+  foundationRefs,
   type FoundationCoverage,
   type FoundationRecommendation,
 } from '@/lib/foundations';
@@ -26,8 +27,9 @@ export function FoundationWorkoutRow({
 }) {
   const { q } = useQuiet();
   const preview = useWorkoutPreview();
+  const router = useRouter();
   const count = `${workout.exerciseCount} ${workout.exerciseCount === 1 ? 'exercise' : 'exercises'}`;
-  const names = foundationNames(workout.collectionKeys, coverage);
+  const refs = foundationRefs(workout.collectionKeys, coverage);
   return (
     <View
       style={{
@@ -55,7 +57,8 @@ export function FoundationWorkoutRow({
         </Text>
         <AttributePills
           max={2}
-          pills={names.map((name) => ({ key: name, label: name }))}
+          pills={refs.map((c) => ({ key: c.id, label: c.name }))}
+          onPressPill={(id) => router.push(`/collections/${id}`)}
         />
       </Pressable>
       <QuietButton

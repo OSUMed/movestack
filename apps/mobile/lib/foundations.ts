@@ -77,6 +77,22 @@ export const isFoundation = (entity: Collection | Workout) =>
  * with this value, so nothing else about filtering changes. */
 export const FOUNDATIONS_FILTER = '__foundations__';
 
+/** Collections can't belong to other collections, so they filter by their
+ * classification instead: curated Foundations, or everything else (Custom). */
+export type CollectionKind = 'all' | 'foundations' | 'custom';
+
+export const COLLECTION_KINDS: { value: CollectionKind; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'foundations', label: 'Foundations' },
+  { value: 'custom', label: 'Custom' },
+];
+
+export function matchesKind(collection: Collection, kind: CollectionKind) {
+  return (
+    kind === 'all' || isFoundation(collection) === (kind === 'foundations')
+  );
+}
+
 /** Ids of the user's Foundation collections. An exercise is a Foundation
  * exercise when it currently belongs to one - so it follows edits to the
  * collections, not the pack's original list. */
@@ -94,11 +110,20 @@ export function inFoundations<
 
 /** Names of the Foundation collections for a recommendation's keys, in the
  * pack's own order (the overview lists collections that way). */
+export function foundationRefs(
+  keys: readonly string[],
+  coverage: readonly FoundationCoverage[],
+) {
+  return coverage
+    .filter((c) => keys.includes(c.key))
+    .map((c) => ({ id: c.collectionId, name: c.name }));
+}
+
 export function foundationNames(
   keys: readonly string[],
   coverage: readonly FoundationCoverage[],
 ) {
-  return coverage.filter((c) => keys.includes(c.key)).map((c) => c.name);
+  return foundationRefs(keys, coverage).map((c) => c.name);
 }
 
 /** The Foundation collections a set of exercises currently belongs to, in

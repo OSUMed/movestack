@@ -5,7 +5,10 @@ import {
   coverageLine,
   weekGoals,
   foundationCollectionsOf,
+  matchesKind,
+  COLLECTION_KINDS,
   foundationNames,
+  foundationRefs,
   prescription,
   foundationCollectionIds,
   inFoundations,
@@ -189,6 +192,17 @@ it("names a workout's Foundation collections from its current exercises", () => 
   expect(foundationCollectionsOf(['x'], lib, f)).toEqual([]);
 });
 
+it('maps recommendation keys to collection ids and names in pack order', () => {
+  const coverage = [
+    cov('foot', { name: 'Foot & Ankle', collectionId: 'c-foot' }),
+    cov('hip', { name: 'Hip', collectionId: 'c-hip' }),
+  ];
+  expect(foundationRefs(['hip', 'foot'], coverage)).toEqual([
+    { id: 'c-foot', name: 'Foot & Ankle' },
+    { id: 'c-hip', name: 'Hip' },
+  ]);
+});
+
 it('maps recommendation keys to names in pack order', () => {
   const coverage = [
     cov('foot', { name: 'Foot & Ankle' }),
@@ -362,5 +376,35 @@ describe('unified weekly goals (exercises and collections)', () => {
       [coll('c', { weeklyTarget: 0, weekDays: ['d'], practicedToday: true })],
     );
     expect(eveningSummary(rows).insight).toBe('1 exercise completed today.');
+  });
+});
+
+describe('collection kinds (All / Foundations / Custom)', () => {
+  const foundation = {
+    id: 'f',
+    metadata: { foundation: { pack: 'foundations', key: 'k', version: '1.0' } },
+  } as unknown as Collection;
+  const custom = { id: 'c', metadata: {} } as unknown as Collection;
+  const bare = { id: 'b' } as unknown as Collection;
+
+  it('lists the three filters in order, All first', () => {
+    expect(COLLECTION_KINDS.map((k) => k.label)).toEqual([
+      'All',
+      'Foundations',
+      'Custom',
+    ]);
+  });
+
+  it('classifies by the Foundation metadata tag', () => {
+    expect(matchesKind(foundation, 'foundations')).toBe(true);
+    expect(matchesKind(foundation, 'custom')).toBe(false);
+    expect(matchesKind(custom, 'custom')).toBe(true);
+    expect(matchesKind(custom, 'foundations')).toBe(false);
+    expect(matchesKind(bare, 'custom')).toBe(true);
+  });
+
+  it('All keeps everything', () => {
+    for (const c of [foundation, custom, bare])
+      expect(matchesKind(c, 'all')).toBe(true);
   });
 });

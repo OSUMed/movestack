@@ -11,11 +11,13 @@ import {
 } from 'react-native';
 import { AttributePills } from '@/components/quiet/AttributePills';
 import { QuietButton } from '@/components/quiet/Button';
+import { PillRow } from '@/components/quiet/PillRow';
 import { Segmented } from '@/components/quiet/Segmented';
 import { useCollections } from '@/hooks/useCollections';
 import { useExercises } from '@/hooks/useExercises';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
-import { isFoundation } from '@/lib/foundations';
+import { COLLECTION_KINDS, isFoundation, matchesKind } from '@/lib/foundations';
+import { useLibraryStore } from '@/stores/libraryStore';
 import {
   layout,
   radius,
@@ -47,6 +49,8 @@ export function CollectionEditView() {
   const exercises = useExercises(undefined, 'all');
   const [tab, setTab] = useState<StatusTab>('active');
   const [search, setSearch] = useState('');
+  const kind = useLibraryStore((s) => s.collectionKind);
+  const setLibrary = useLibraryStore((s) => s.set);
 
   // Counted from the exercises' memberships, like the Library.
   const counts = useMemo(() => {
@@ -58,6 +62,8 @@ export function CollectionEditView() {
   }, [exercises.data]);
 
   const query = search.trim().toLowerCase();
+  // Foundations / Custom only mean something once the pack is installed.
+  const hasFoundations = (data ?? []).some(isFoundation);
   const rows = useMemo(
     () =>
       [...(data ?? [])]
@@ -65,8 +71,9 @@ export function CollectionEditView() {
           tab === 'all' ? true : tab === 'sleeping' ? c.sleeping : !c.sleeping,
         )
         .filter((c) => c.name.toLowerCase().includes(query))
+        .filter((c) => matchesKind(c, hasFoundations ? kind : 'all'))
         .sort((a, b) => a.name.localeCompare(b.name)),
-    [data, tab, query],
+    [data, tab, query, kind, hasFoundations],
   );
 
   if (isPending)
@@ -109,6 +116,14 @@ export function CollectionEditView() {
             autoCorrect={false}
             clearButtonMode="while-editing"
           />
+          {hasFoundations && (
+            <PillRow
+              options={COLLECTION_KINDS}
+              value={kind}
+              onChange={(value) => setLibrary({ collectionKind: value })}
+              accessibilityLabel="Filter collections"
+            />
+          )}
           <Segmented options={TABS} value={tab} onChange={setTab} />
         </View>
       }

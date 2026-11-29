@@ -4,6 +4,7 @@ import {
   greetingFor,
   motifFor,
   practiceMeta,
+  resetHourLabel,
   type DayCopyInput,
 } from './dayCopy';
 
@@ -90,5 +91,15 @@ describe('motifFor', () => {
     expect(motifFor('active', 'Good afternoon')).toBe('sun');
     expect(motifFor('not_started', 'Good evening')).toBe('crescent');
     expect(motifFor('completed', 'Good morning')).toBe('crescent');
+  });
+});
+
+describe('resetHourLabel', () => {
+  it('names the hour the day resets', () => {
+    expect(resetHourLabel(0)).toBe('Midnight');
+    expect(resetHourLabel(4)).toBe('4 AM');
+    expect(resetHourLabel(11)).toBe('11 AM');
+    expect(resetHourLabel(12)).toBe('Noon');
+    expect(resetHourLabel(15)).toBe('3 PM');
   });
 });

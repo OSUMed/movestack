@@ -1,6 +1,13 @@
 import type { EveningSummary } from './eveningSummary';
 import type { DayStatus } from './types';
 
+/** The hour the day resets, as a short label: "Midnight", "4 AM", "Noon". */
+export function resetHourLabel(hour: number) {
+  if (hour === 0) return 'Midnight';
+  if (hour === 12) return 'Noon';
+  return hour < 12 ? `${hour} AM` : `${hour - 12} PM`;
+}
+
 export function greetingFor(hour: number) {
   if (hour < 12) return 'Good morning';
   if (hour < 17) return 'Good afternoon';

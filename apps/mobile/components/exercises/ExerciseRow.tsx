@@ -5,7 +5,12 @@ import { SwipeRow, type SwipeAction } from '@/components/quiet/SwipeRow';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { ContextMenuTrigger } from '@/components/quiet/ContextMenu';
 import { exerciseMenuGroups } from '@/lib/exerciseMenu';
-import { adherence14, secondaryLine, type LibraryStats } from '@/lib/library';
+import {
+  adherence14,
+  goalLine,
+  secondaryLine,
+  type LibraryStats,
+} from '@/lib/library';
 import type { Exercise } from '@/lib/types';
 import {
   layout,
@@ -60,7 +65,12 @@ export function ExerciseRow({
   const styles = useQuietStyles(makeStyles);
   const { q } = useQuiet();
   const router = useRouter();
-  const meta = secondaryLine(stats);
+  // The weekly target and priority lead; the target is shown there, so the
+  // practice line after it leaves it out.
+  const rest = secondaryLine(stats && { ...stats, targetPerWeek: 0 });
+  const meta = [goalLine(exercise.targetPerWeek, exercise.priority), rest]
+    .filter(Boolean)
+    .join(' · ');
   const adherence = adherence14(stats);
   const open = () => router.push(`/exercises/${exercise.id}`);
 

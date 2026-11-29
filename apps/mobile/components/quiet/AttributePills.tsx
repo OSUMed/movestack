@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useQuietStyles } from '@/hooks/useQuiet';
 import { radius, space, type, type QuietPalette } from '@/theme/quietJoy';
 
@@ -9,13 +9,17 @@ export interface AttributePill {
   emphasized?: boolean;
 }
 
-/** Compact, read-only attributes. With `max`, the rest collapse into "+N". */
+/** Compact attributes. With `max`, the rest collapse into "+N". With
+ * `onPressPill`, each pill is tappable and gets its `key` (a collection's id,
+ * say); without it they are read-only labels. */
 export function AttributePills({
   pills,
   max,
+  onPressPill,
 }: {
   pills: AttributePill[];
   max?: number;
+  onPressPill?: (key: string) => void;
 }) {
   const styles = useQuietStyles(makeStyles);
   if (pills.length === 0) return null;
@@ -24,19 +28,42 @@ export function AttributePills({
   return (
     <View
       style={styles.row}
-      accessibilityLabel={pills.map((p) => p.label).join(', ')}
-      accessible
+      // Read-only pills read as one phrase; tappable ones are each a button.
+      accessible={!onPressPill}
+      accessibilityLabel={
+        onPressPill ? undefined : pills.map((p) => p.label).join(', ')
+      }
     >
-      {shown.map((p) => (
-        <View
-          key={p.key}
-          style={[styles.pill, p.emphasized && styles.emphasized]}
-        >
-          <Text style={styles.text} numberOfLines={1}>
-            {p.label}
-          </Text>
-        </View>
-      ))}
+      {shown.map((p) =>
+        onPressPill ? (
+          <Pressable
+            key={p.key}
+            onPress={() => onPressPill(p.key)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={p.label}
+            accessibilityHint="Opens it"
+            style={({ pressed }) => [
+              styles.pill,
+              p.emphasized && styles.emphasized,
+              pressed && { opacity: 0.6 },
+            ]}
+          >
+            <Text style={styles.text} numberOfLines={1}>
+              {p.label}
+            </Text>
+          </Pressable>
+        ) : (
+          <View
+            key={p.key}
+            style={[styles.pill, p.emphasized && styles.emphasized]}
+          >
+            <Text style={styles.text} numberOfLines={1}>
+              {p.label}
+            </Text>
+          </View>
+        ),
+      )}
       {hidden > 0 && (
         <View style={styles.pill}>
           <Text style={styles.text}>+{hidden}</Text>

@@ -134,7 +134,10 @@ function ExercisePreviewBody() {
           </View>
         ) : (
           <>
-            <AttributePills pills={pills} />
+            <AttributePills
+              pills={pills}
+              onPressPill={(id) => router.push(`/collections/${id}`)}
+            />
             <View style={styles.actions}>
               <QuietButton
                 label="Add to Today"
