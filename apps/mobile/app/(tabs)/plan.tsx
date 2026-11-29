@@ -74,9 +74,12 @@ function Workspace() {
   const [external, setExternal] = useState<PlanTarget | null>(null);
   const [choice, setChoice] = useState<DateChoice | null>(null);
   const days = useMemo(() => horizonDays(anchor, dayCount), [anchor, dayCount]);
-  const plan = usePlan(days[0], days[days.length - 1]);
+  // Both layouts render the same cached window. Toggling only changes how
+  // many day columns are shown, so it cannot trigger a new range request.
+  const planEnd = shiftDate(anchor, PLAN_HORIZONS.fortnight - 1);
+  const plan = usePlan(anchor, planEnd);
   const tomorrow = shiftDate(today, 1);
-  const needsQuickDates = !days.includes(today) || !days.includes(tomorrow);
+  const needsQuickDates = today < anchor || tomorrow > planEnd;
   const quickDays = usePlan(today, tomorrow, needsQuickDates);
   const scheduler = usePlanScheduler();
   const colWidth = columnWidth(width);

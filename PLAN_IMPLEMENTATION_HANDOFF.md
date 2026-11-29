@@ -197,3 +197,11 @@ both the week row and the day column.
 
 Verified the aligned week rows and toolbar placement on the iPhone simulator.
 Geometry tests cover the last day of both rows and the gap between them.
+
+## 11. Board-only view
+
+Drag the workspace divider to the top to collapse the browser without
+unmounting it. In Board-only mode, the optional second week adds an adjustable
+divider between the rows. The divider and drag hit testing share the row
+proportions. Both dividers have accessibility actions. The workspace snap
+persists, and the week proportions are kept for the current Plan session.

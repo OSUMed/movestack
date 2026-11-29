@@ -1,3 +1,4 @@
+import { Fragment } from 'react';
 import { SymbolView } from 'expo-symbols';
 import {
   ActivityIndicator,
@@ -9,6 +10,7 @@ import {
 import {
   GestureDetector,
   useNativeGesture,
+  usePanGesture,
 } from 'react-native-gesture-handler';
 import Animated, {
   FadeIn,
@@ -16,6 +18,7 @@ import Animated, {
   useAnimatedScrollHandler,
   useAnimatedStyle,
   useReducedMotion,
+  useSharedValue,
 } from 'react-native-reanimated';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { haptics } from '@/lib/haptics';
@@ -29,7 +32,6 @@ import {
   itemSublabel,
   rangeLabel,
   PLAN_WEEK_DAYS,
-  WEEK_ROW_GAP,
   type PlanHorizon,
 } from '@/lib/planWorkspace';
 import { dateLabel } from '@/lib/practiceHistory';
@@ -69,6 +71,11 @@ export type BoardActions = {
   reorder: (item: PlanItem, slot: number, ids: string[]) => void;
 };
 
+function clampWeekSplit(value: number) {
+  'worklet';
+  return Math.max(0.3, Math.min(0.7, value));
+}
+
 export function PlanBoard({
   days,
   today,
@@ -98,7 +105,15 @@ export function PlanBoard({
 }) {
   const styles = useQuietStyles(makeStyles);
   const { q } = useQuiet();
-  const { board, boardScroll, scrollX, dragging } = usePlanDrag();
+  const {
+    board,
+    boardScroll,
+    scrollX,
+    dragging,
+    weekFraction,
+    boardOnly,
+    rowGap,
+  } = usePlanDrag();
   const scrollGesture = useNativeGesture({});
   const onScroll = useAnimatedScrollHandler((e) =>
     scrollX.set(e.contentOffset.x),
@@ -108,6 +123,46 @@ export function PlanBoard({
   const weeks = twoWeeks
     ? [days.slice(0, PLAN_WEEK_DAYS), days.slice(PLAN_WEEK_DAYS)]
     : [days];
+
+  const available = useSharedValue(0);
+  const start = useSharedValue(0);
+  const startY = useSharedValue(0);
+  const resizable = boardOnly && twoWeeks;
+  const weekDivider = usePanGesture({
+    enabled: resizable && !dragging,
+    block: scrollGesture,
+    activeOffsetY: [-3, 3],
+    maxPointers: 1,
+    onBegin: (event) => {
+      'worklet';
+      start.set(weekFraction.get());
+      startY.set(event.absoluteY);
+    },
+    onUpdate: (event) => {
+      'worklet';
+      if (available.get() <= 0) return;
+      weekFraction.set(
+        clampWeekSplit(
+          start.get() +
+            (event.absoluteY - startY.get()) /
+              Math.max(1, available.get() - rowGap),
+        ),
+      );
+    },
+    onFinalize: (event) => {
+      'worklet';
+      if (event.canceled) weekFraction.set(start.get());
+    },
+  });
+  const firstWeekStyle = useAnimatedStyle(() => ({
+    flex: !twoWeeks ? 1 : resizable ? weekFraction.get() : 0.5,
+  }));
+  const secondWeekStyle = useAnimatedStyle(() => ({
+    flex: resizable ? 1 - weekFraction.get() : 0.5,
+  }));
+  const dividerStyle = useAnimatedStyle(() => ({
+    top: Math.max(0, available.get() - rowGap) * weekFraction.get(),
+  }));
 
   return (
     <View style={styles.board}>
@@ -120,15 +175,17 @@ export function PlanBoard({
           accessibilityLabel="Show two weeks"
           accessibilityState={{ checked: twoWeeks, disabled: dragging }}
           disabled={dragging}
-          style={styles.toggle}
+          style={styles.switchButton}
           onPress={() => {
             haptics.tick();
             onHorizon(twoWeeks ? 'week' : 'fortnight');
           }}
         >
-          <Text style={[styles.toggleLabel, twoWeeks && styles.toggleOn]}>
-            2 weeks
-          </Text>
+          <View style={[styles.switchTrack, twoWeeks && styles.switchTrackOn]}>
+            <View
+              style={[styles.switchThumb, twoWeeks && styles.switchThumbOn]}
+            />
+          </View>
         </Pressable>
         {([-1, 0, 1] as const).map((direction) => (
           <Pressable
@@ -161,7 +218,12 @@ export function PlanBoard({
           </Pressable>
         ))}
       </View>
-      <Animated.View ref={board} collapsable={false} style={styles.viewport}>
+      <Animated.View
+        ref={board}
+        collapsable={false}
+        style={styles.viewport}
+        onLayout={(event) => available.set(event.nativeEvent.layout.height)}
+      >
         {loading || error ? (
           <View style={styles.message}>
             {loading ? (
@@ -199,27 +261,58 @@ export function PlanBoard({
             >
               <View style={styles.weeks}>
                 {weeks.map((week, rowIndex) => (
-                  <View key={week[0]} style={styles.week}>
-                    {week.map((date, columnIndex) => (
-                      <DayColumn
-                        key={date}
-                        {...{
-                          date,
-                          index: rowIndex * PLAN_WEEK_DAYS + columnIndex,
-                          today,
-                          destination,
-                          width,
-                          onSelect,
-                          actions,
-                          scrollGesture,
-                          items: byDate.get(date) ?? [],
-                        }}
-                      />
-                    ))}
-                  </View>
+                  <Fragment key={week[0]}>
+                    {rowIndex === 1 && <View style={{ height: rowGap }} />}
+                    <Animated.View
+                      style={[
+                        styles.week,
+                        rowIndex === 0 ? firstWeekStyle : secondWeekStyle,
+                      ]}
+                    >
+                      {week.map((date, columnIndex) => (
+                        <DayColumn
+                          key={date}
+                          {...{
+                            date,
+                            index: rowIndex * PLAN_WEEK_DAYS + columnIndex,
+                            today,
+                            destination,
+                            width,
+                            onSelect,
+                            actions,
+                            scrollGesture,
+                            items: byDate.get(date) ?? [],
+                          }}
+                        />
+                      ))}
+                    </Animated.View>
+                  </Fragment>
                 ))}
               </View>
             </Animated.ScrollView>
+          </GestureDetector>
+        )}
+        {resizable && !loading && !error && (
+          <GestureDetector gesture={weekDivider}>
+            <Animated.View
+              collapsable={false}
+              style={[styles.weekDivider, { height: rowGap }, dividerStyle]}
+              accessible
+              accessibilityRole="adjustable"
+              accessibilityLabel="Week row split"
+              accessibilityActions={[
+                { name: 'increment', label: 'More first-week space' },
+                { name: 'decrement', label: 'More second-week space' },
+              ]}
+              onAccessibilityAction={(event) => {
+                if (dragging) return;
+                const change =
+                  event.nativeEvent.actionName === 'increment' ? 0.1 : -0.1;
+                weekFraction.set(clampWeekSplit(weekFraction.get() + change));
+              }}
+            >
+              <View style={styles.weekHandle} />
+            </Animated.View>
           </GestureDetector>
         )}
       </Animated.View>
@@ -379,21 +472,27 @@ const makeStyles = (q: QuietPalette) =>
       borderColor: q.divider,
     },
     range: { ...type('meta'), color: q.text, flex: 1, paddingLeft: space[2] },
-    toggle: {
+    switchButton: {
       minHeight: 44,
+      minWidth: 52,
+      alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: space[1],
     },
-    toggleLabel: {
-      ...type('meta'),
-      color: q.secondary,
-      backgroundColor: q.surface,
+    switchTrack: {
+      width: 38,
+      height: 22,
       borderRadius: radius.pill,
-      overflow: 'hidden',
-      paddingHorizontal: space[2],
-      paddingVertical: space[1],
+      padding: 3,
+      backgroundColor: q.secondary,
     },
-    toggleOn: { color: q.strongAccent, backgroundColor: q.accentSoft },
+    switchTrackOn: { backgroundColor: q.strongAccent, alignItems: 'flex-end' },
+    switchThumb: {
+      width: 16,
+      height: 16,
+      borderRadius: radius.pill,
+      backgroundColor: q.background,
+    },
+    switchThumbOn: { backgroundColor: q.onAccent },
     nav: {
       minHeight: 44,
       minWidth: 44,
@@ -404,7 +503,21 @@ const makeStyles = (q: QuietPalette) =>
     viewport: { flex: 1, minHeight: 0 },
     message: { flex: 1, justifyContent: 'center', alignItems: 'center' },
     columns: { paddingHorizontal: BOARD_PAD },
-    weeks: { alignSelf: 'stretch', gap: WEEK_ROW_GAP },
+    weeks: { alignSelf: 'stretch' },
+    weekDivider: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    weekHandle: {
+      width: 38,
+      height: 5,
+      borderRadius: radius.pill,
+      backgroundColor: q.secondary,
+      opacity: 0.5,
+    },
     week: { flex: 1, minHeight: 0, flexDirection: 'row', gap: COL_GAP },
     column: {
       backgroundColor: q.surface,

@@ -20,6 +20,7 @@ export const COL_GAP = 10;
 export const COL_GLIMPSE = 36;
 export const COL_HEADER_H = 52;
 export const WEEK_ROW_GAP = 8;
+export const WEEK_RESIZE_GAP = 44;
 export const CARD_H = 68;
 export const CARD_GAP = 8;
 /** How close to the board's side edge a drag starts auto-scrolling. */
@@ -30,13 +31,15 @@ export const SPLITS = {
   browse: 0.65,
   balanced: 0.5,
   schedule: 0.35,
+  board: 0,
 } as const;
 export type SplitName = keyof typeof SPLITS;
-export const SPLIT_ORDER: SplitName[] = ['browse', 'balanced', 'schedule'];
-/** How far past the outer snaps the divider can be pulled before it resists. */
-export const SPLIT_MIN = 0.25;
-export const SPLIT_MAX = 0.75;
-
+export const SPLIT_ORDER: SplitName[] = [
+  'browse',
+  'balanced',
+  'schedule',
+  'board',
+];
 /** Two columns plus a glimpse of the third, never so narrow names wrap
  * into illegibility or so wide only one fits. */
 export function columnWidth(screenWidth: number) {
@@ -60,10 +63,20 @@ export function boardRowRect(
   rect: BoardRect,
   row: number,
   rows: number,
+  fraction = 0.5,
+  gap = WEEK_ROW_GAP,
 ): BoardRect {
   'worklet';
-  const height = (rect.height - WEEK_ROW_GAP * (rows - 1)) / rows;
-  return { ...rect, pageY: rect.pageY + row * (height + WEEK_ROW_GAP), height };
+  if (rows === 1) return rect;
+  const height = Math.max(0, rect.height - gap);
+  const firstHeight = height * fraction;
+  return row === 0
+    ? { ...rect, height: firstHeight }
+    : {
+        ...rect,
+        pageY: rect.pageY + firstHeight + gap,
+        height: height - firstHeight,
+      };
 }
 
 /** The day column under a point (window coords), or -1. */
@@ -75,6 +88,8 @@ export function columnAt(
   colW: number,
   count: number,
   rows = 1,
+  fraction = 0.5,
+  gap = WEEK_ROW_GAP,
 ) {
   'worklet';
   if (
@@ -90,12 +105,10 @@ export function columnAt(
   // The gap after a column still counts as that column - generous targets.
   const columns = count / rows;
   if (col >= columns) return -1;
-  const first = boardRowRect(rect, 0, rows);
-  const row = Math.min(
-    rows - 1,
-    Math.floor((y - rect.pageY) / (first.height + WEEK_ROW_GAP)),
-  );
-  const bounds = boardRowRect(rect, row, rows);
+  const first = boardRowRect(rect, 0, rows, fraction, gap);
+  const row = rows > 1 && y > first.pageY + first.height ? 1 : 0;
+  const bounds = boardRowRect(rect, row, rows, fraction, gap);
+  if (y < bounds.pageY) return -1;
   return y <= bounds.pageY + bounds.height ? row * columns + col : -1;
 }
 
@@ -141,15 +154,6 @@ export function nearestSplit(fraction: number, velocity: number): SplitName {
     }
   }
   return best;
-}
-
-/** Beyond the outer snaps the divider follows the finger at a third of
- * the distance, so it can't be dragged until a pane disappears. */
-export function resistSplit(raw: number) {
-  'worklet';
-  if (raw < SPLIT_MIN) return SPLIT_MIN - (SPLIT_MIN - raw) / 3;
-  if (raw > SPLIT_MAX) return SPLIT_MAX + (raw - SPLIT_MAX) / 3;
-  return raw;
 }
 
 export function moveId(ids: string[], id: string, to: number) {
