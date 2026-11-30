@@ -236,29 +236,44 @@ export function SettingsScreen() {
         </Pressable>
       </View>
 
-      <Text style={[styles.sectionLabel, styles.spaced]}>API ENVIRONMENT</Text>
-      <View style={styles.health}>
-        <HealthStatus />
-      </View>
-      <Pressable
-        style={[styles.card, baseUrl === DEFAULT_API_URL && styles.cardActive]}
-        onPress={() => setBaseUrl(DEFAULT_API_URL)}
-      >
-        <Text style={styles.cardTitle}>Production</Text>
-        <Text style={styles.cardSubtitle}>{DEFAULT_API_URL}</Text>
-      </Pressable>
-      <Pressable
-        style={[styles.card, baseUrl === LOCAL_API_URL && styles.cardActive]}
-        onPress={() => setBaseUrl(LOCAL_API_URL)}
-      >
-        <Text style={styles.cardTitle}>Local (iOS Simulator)</Text>
-        <Text style={styles.cardSubtitle}>{LOCAL_API_URL}</Text>
-      </Pressable>
-      <Text style={styles.note}>
-        A physical device can&apos;t reach &quot;localhost&quot; on your Mac -
-        use the Mac&apos;s LAN IP instead. The API choice resets when the app
-        restarts; your theme and sign-in are saved.
-      </Text>
+      {/* Development builds only: a TestFlight/App Store build always uses the
+          production API, so testers can't point it at a localhost that a
+          phone can't reach. */}
+      {__DEV__ && (
+        <>
+          <Text style={[styles.sectionLabel, styles.spaced]}>
+            API ENVIRONMENT
+          </Text>
+          <View style={styles.health}>
+            <HealthStatus />
+          </View>
+          <Pressable
+            style={[
+              styles.card,
+              baseUrl === DEFAULT_API_URL && styles.cardActive,
+            ]}
+            onPress={() => setBaseUrl(DEFAULT_API_URL)}
+          >
+            <Text style={styles.cardTitle}>Production</Text>
+            <Text style={styles.cardSubtitle}>{DEFAULT_API_URL}</Text>
+          </Pressable>
+          <Pressable
+            style={[
+              styles.card,
+              baseUrl === LOCAL_API_URL && styles.cardActive,
+            ]}
+            onPress={() => setBaseUrl(LOCAL_API_URL)}
+          >
+            <Text style={styles.cardTitle}>Local (iOS Simulator)</Text>
+            <Text style={styles.cardSubtitle}>{LOCAL_API_URL}</Text>
+          </Pressable>
+          <Text style={styles.note}>
+            A physical device can&apos;t reach &quot;localhost&quot; on your Mac
+            - use the Mac&apos;s LAN IP instead. The API choice resets when the
+            app restarts; your theme and sign-in are saved.
+          </Text>
+        </>
+      )}
     </ScrollView>
   );
 }
