@@ -5,7 +5,7 @@ import { AUTUMN, FONTS } from "./theme";
 const CARDS = {
   open: { title: "MoveStack", line: "A quick tour" },
   close: {
-    title: "Your practice,\nyour pace",
+    title: "MoveStack",
     line: "Watch again in Settings",
   },
 };

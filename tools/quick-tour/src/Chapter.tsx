@@ -7,7 +7,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { SCREEN, type ChapterData } from "./chapters";
+import { SCREEN, TIMING, type ChapterData } from "./chapters";
 import { Overlay } from "./Overlay";
 import { AUTUMN, FONTS } from "./theme";
 
@@ -178,7 +178,7 @@ function zoomAt(frame: number, fps: number, chapter: ChapterData) {
     );
     if (amount > 0) {
       current = {
-        scale: 1 + ((e.scale ?? 1.12) - 1) * amount,
+        scale: 1 + (Math.min(TIMING.maxZoom, e.scale ?? 1.12) - 1) * amount,
         x: e.x,
         y: e.y,
       };

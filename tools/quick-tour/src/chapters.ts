@@ -10,7 +10,7 @@ export const CHAPTERS = [
   {
     recording: "2-practice",
     title: "Practice",
-    caption: "Check exercises off as you go.",
+    caption: "One check can advance two goals.",
   },
   {
     recording: "3-focus",
@@ -20,7 +20,7 @@ export const CHAPTERS = [
   {
     recording: "4-plan",
     title: "Plan",
-    caption: "Schedule your week ahead.",
+    caption: "Drag exercises onto your week.",
   },
   {
     recording: "5-progress",
@@ -36,14 +36,16 @@ export const TIMING = {
   closeSeconds: 2.6,
   transitionFrames: 12,
   /** A chapter is at most this long on screen... */
-  maxChapterSeconds: 9.5,
+  maxChapterSeconds: 11,
   /** ...sped up by at most this much (beyond it, the end is trimmed). */
   maxPlaybackRate: 1.5,
   /** A placeholder's length while a chapter is not recorded yet. */
   placeholderSeconds: 4,
-  /** idb logs a touch just before it lands; indicators shift by this much.
-   * Tune it during the visual review if taps look early or late. */
-  touchLatency: 0.25,
+  /** idb logs a touch just before it lands. Measured on the first recordings
+   * (log time to first changed frame): typically 0.11-0.27 s. 0.1 s puts the
+   * fingertip down just before the app responds. */
+  touchLatency: 0.1,
+  maxZoom: 1.15,
 };
 
 /** One touch or moment from a recording's log (scripts/sim.mjs). Times are

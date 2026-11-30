@@ -92,6 +92,17 @@ export function SettingsScreen() {
       contentInsetAdjustmentBehavior="automatic"
     >
       <View style={{ gap: space[3] }}>
+        <Pressable
+          onPress={() => router.push('/quick-tour')}
+          accessibilityRole="button"
+          style={styles.card}
+        >
+          <Text style={styles.cardTitle}>Quick tour</Text>
+          <Text style={styles.cardSubtitle}>
+            A one-minute look at starting your day, practice, Focus, Plan and
+            progress.
+          </Text>
+        </Pressable>
         <StarterLibrarySettings />
         <FoundationsSettings />
       </View>

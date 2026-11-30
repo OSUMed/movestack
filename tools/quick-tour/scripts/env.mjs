@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const REPO = join(ROOT, "..", "..");
 export const LOCAL_ENV = join(ROOT, ".env.local");
+const TOUR_EMAIL = "srikanthsmedicherla+movestackdemo@gmail.com";
 export const API_URL =
   process.env.QUICK_TOUR_API_URL ?? "https://movestack-api.onrender.com";
 
@@ -43,6 +44,10 @@ export async function signIn() {
   const { DEMO_EMAIL, DEMO_PASSWORD } = demoAccount();
   if (!DEMO_EMAIL || !DEMO_PASSWORD)
     throw new Error("No demo account yet: run `npm run tour:account` first.");
+  if (DEMO_EMAIL.toLowerCase() !== TOUR_EMAIL)
+    throw new Error(
+      "Quick Tour operations require the dedicated demo account.",
+    );
   const res = await fetch(`${url}/auth/v1/token?grant_type=password`, {
     method: "POST",
     headers: { apikey: key, "Content-Type": "application/json" },
@@ -53,5 +58,21 @@ export async function signIn() {
     throw new Error(
       `Demo sign-in failed (${res.status}): ${body.error_description ?? body.msg ?? "unknown"}`,
     );
+  if (body.user?.email?.toLowerCase() !== TOUR_EMAIL)
+    throw new Error("Supabase did not return the dedicated demo account.");
   return { token: body.access_token, userId: body.user.id };
 }
+
+export const demoApi = (token) => async (method, path, body) => {
+  const res = await fetch(`${API_URL}${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok)
+    throw new Error(`${method} ${path} -> ${res.status}: ${await res.text()}`);
+  return res.status === 204 ? null : res.json();
+};

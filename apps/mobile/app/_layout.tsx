@@ -198,6 +198,10 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="quick-tour"
+                options={{ presentation: 'modal', headerShown: false }}
+              />
+              <Stack.Screen
                 name="menu"
                 options={{ presentation: 'modal', headerShown: false }}
               />
