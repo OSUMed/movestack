@@ -73,3 +73,27 @@ updates the tour for everyone with no release.
   data. The mobile app only signs in; a tester must first create an account
   on the web app (email confirmation required), then sign in on the phone.
   Tell testers this in the invite.
+
+## Before the first release (checklist)
+
+Nothing has been built, submitted or published yet. When you approve a release:
+
+1. **Latest code.** Merge `release/testflight-beta` into `dev` (it touches
+   only `.easignore`, `TESTFLIGHT.md`, `app.json`, `eas.json`, `package.json`,
+   `package-lock.json` and one block of `SettingsScreen.tsx`), then build from
+   a clean, up-to-date `dev`: `git fetch && git status` must show nothing to
+   pull and nothing uncommitted. The build uploads your local checkout.
+2. **Checks pass:** from `apps/mobile`, `npx tsc --noEmit`, `npx vitest run`,
+   `npx eslint .`.
+3. **Backend compatibility.** The app ships with the API it was built against.
+   Confirm production Render runs the `deploy` branch commit that matches the
+   features in the app (new endpoints and migrations deployed first, never
+   after), `GET /health` returns 200 and an unauthenticated data call
+   returns 401.
+4. **EAS Update.** `eas channel:view production` is Active, `app.json` has
+   `updates.url` and `runtimeVersion.policy: appVersion`, and `expo-updates`
+   is in `package.json`. After the first build is installed, confirm with a
+   trivial `release:ota` that it arrives.
+5. **Secrets.** `eas env:list production` shows the three `EXPO_PUBLIC_*`
+   variables; nothing sensitive is in git (`git grep -i service_role`).
+6. Then follow "One-time setup" above.
