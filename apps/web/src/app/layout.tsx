@@ -10,7 +10,7 @@ const geistHeading = Geist({ subsets: ['latin'], variable: '--font-heading' });
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
 export const metadata: Metadata = {
-  title: 'MoveStack',
+  title: 'MoveKeep',
   description: 'Your movement practice library.',
 };
 

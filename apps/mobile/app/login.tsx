@@ -118,7 +118,7 @@ function LoginForm({ q }: { q: QuietPalette }) {
       >
         <View style={styles.brand}>
           <Motif kind="sun" color={q.motif} size={56} />
-          <Text style={styles.wordmark}>MoveStack</Text>
+          <Text style={styles.wordmark}>MoveKeep</Text>
         </View>
 
         <View style={styles.copy}>
@@ -216,7 +216,7 @@ function LoginForm({ q }: { q: QuietPalette }) {
               label={
                 signingUp
                   ? 'Already have an account? Log in'
-                  : 'New to MoveStack? Sign up'
+                  : 'New to MoveKeep? Sign up'
               }
               variant="text"
               onPress={switchMode}

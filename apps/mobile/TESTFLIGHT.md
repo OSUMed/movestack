@@ -1,4 +1,4 @@
-# MoveStack beta releases (TestFlight)
+# MoveKeep beta releases (TestFlight)
 
 Cloud builds run on Expo EAS, so no Mac storage is used. Bundle id
 `com.movestack.mobile.fafi4`, EAS project `@srikanthm/movestack`. Release from
@@ -35,8 +35,10 @@ launch after the download.
    that owns the paid Apple Developer Program membership, answer the 2FA
    prompt, and accept creating the distribution certificate and provisioning
    profile. EAS stores them; nothing is committed.
-3. `eas submit --platform ios --profile production --latest`: the first run
-   offers to create the App Store Connect app record (name "MoveStack").
+3. The App Store Connect record ("MoveKeep: Exercise Library", SKU
+   `movestack-ios`, Apple ID 6841197618) already exists, and `ascAppId` is set
+   in `eas.json`, so `eas submit --platform ios --profile production --latest`
+   (or `npm run release:ios`) needs no further setup.
 4. In App Store Connect > TestFlight, add testers (see below).
 
 Environment variables (`EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_SUPABASE_URL`,
@@ -58,7 +60,7 @@ updates the tour for everyone with no release.
 - **External testing** (friends by email or public link, up to 10,000): needs
   a one-time Beta App Review of the first build, usually about a day.
   Under TestFlight > Test Information, give:
-  - Beta description: "MoveStack is a daily mobility and functional-training
+  - Beta description: "MoveKeep is a daily mobility and functional-training
     practice tracker. Start your day, check off exercises, run a Focus
     session, plan your week and see your progress."
   - What to test: sign in, take the Quick Tour (Settings), start the day,
@@ -71,7 +73,7 @@ updates the tour for everyone with no release.
     Store Connect, never in the repo.
 - **Accounts:** each tester has their own account and sees only their own
   data (verified against production with two accounts). The login screen has
-  "New to MoveStack? Sign up": email and password (6+ characters), then
+  "New to MoveKeep? Sign up": email and password (6+ characters), then
   Supabase emails a confirmation link; the tester taps it, returns to the app
   and logs in. New accounts start empty; Foundations is optional (Settings >
   Starter Library).
@@ -97,7 +99,7 @@ in.
   page, or an app deep link plus an allowed redirect URL). Until V2, reset a
   tester's password from the Supabase dashboard.
 - **Confirmation opens in the browser, not the app.** There is no deep link
-  back into MoveStack; the screen says to come back and log in.
+  back into MoveKeep; the screen says to come back and log in.
 
 ## Before the first release (checklist)
 

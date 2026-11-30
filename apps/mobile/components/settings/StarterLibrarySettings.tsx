@@ -42,7 +42,7 @@ export function StarterLibrarySettings() {
       <Text style={styles.body}>
         {imported
           ? 'This pack has already been added to your account.'
-          : 'Add 20 sample exercises in two collections from the MoveStack starter pack.'}
+          : 'Add 20 sample exercises in two collections from the MoveKeep starter pack.'}
       </Text>
       {!imported && (
         <QuietButton
