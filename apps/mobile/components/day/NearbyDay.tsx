@@ -13,69 +13,76 @@ import { usePlan } from '@/hooks/usePlan';
 import { usePractice } from '@/hooks/usePractice';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { itemName } from '@/lib/planWorkspace';
-import { dateLabel } from '@/lib/practiceHistory';
+import { dateLabel, shiftDate } from '@/lib/practiceHistory';
 import { space, type, type QuietPalette } from '@/theme/quietJoy';
 
-export type NearbyDayChoice = 'yesterday' | 'tomorrow';
-
 export function DayLinks({
-  selected,
+  date,
+  today,
   onSelect,
 }: {
-  selected: NearbyDayChoice | null;
-  onSelect: (value: NearbyDayChoice | null) => void;
+  date: string;
+  today: string;
+  onSelect: (date: string) => void;
 }) {
   const styles = useQuietStyles(makeStyles);
   const links = [
-    { value: 'yesterday', label: 'Yesterday' },
-    { value: null, label: 'Go to today' },
-    { value: 'tomorrow', label: 'Tomorrow' },
-  ] as const;
+    { date: shiftDate(date, -1), label: 'Yesterday', action: 'Previous day' },
+    ...(date === today
+      ? []
+      : [{ date: today, label: 'Go to today', action: 'Go to today' }]),
+    { date: shiftDate(date, 1), label: 'Tomorrow', action: 'Next day' },
+  ];
   return (
     <View style={styles.links}>
-      {links
-        .filter(({ value }) => value !== selected)
-        .map(({ value, label }) => (
-          <Pressable
-            key={label}
-            accessibilityRole="button"
-            style={styles.link}
-            onPress={() => onSelect(value)}
-          >
-            <Text style={styles.linkText}>{label}</Text>
-          </Pressable>
-        ))}
+      {links.map((link) => (
+        <Pressable
+          key={link.label}
+          accessibilityRole="button"
+          accessibilityLabel={`${link.action}, ${dateLabel(link.date)}`}
+          style={styles.link}
+          onPress={() => onSelect(link.date)}
+        >
+          <Text style={styles.linkText}>{link.label}</Text>
+        </Pressable>
+      ))}
     </View>
   );
 }
 
 export function NearbyDay({
   date,
-  selected,
+  today,
   onSelect,
 }: {
   date: string;
-  selected: NearbyDayChoice;
-  onSelect: (value: NearbyDayChoice | null) => void;
+  today: string;
+  onSelect: (date: string) => void;
 }) {
   const styles = useQuietStyles(makeStyles);
   const { q, gutter } = useQuiet();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const yesterday = selected === 'yesterday';
-  const practice = usePractice(yesterday ? date : undefined);
-  const plan = usePlan(date, date, !yesterday);
-  const pending = yesterday
+  const past = date < today;
+  const heading =
+    date === shiftDate(today, -1)
+      ? 'Yesterday'
+      : date === shiftDate(today, 1)
+        ? 'Tomorrow'
+        : dateLabel(date, { weekday: 'long' });
+  const practice = usePractice(past ? date : undefined);
+  const plan = usePlan(date, date, !past);
+  const pending = past
     ? practice.today.isPending || practice.stats.isPending
     : plan.isPending;
-  const failed = yesterday
+  const failed = past
     ? practice.today.isError || practice.stats.isError
     : plan.isError;
-  const refreshing = yesterday
+  const refreshing = past
     ? practice.today.isRefetching || practice.stats.isRefetching
     : plan.isRefetching;
   const refresh = () => {
-    if (yesterday) {
+    if (past) {
       void practice.today.refetch();
       void practice.stats.refetch();
     } else {
@@ -91,7 +98,7 @@ export function NearbyDay({
   const queued = new Set(
     (practice.today.data ?? []).map((item) => item.exerciseId),
   );
-  const rows = yesterday
+  const rows = past
     ? [
         ...(practice.today.data ?? []).map((item) => ({
           key: item.exerciseId,
@@ -138,9 +145,9 @@ export function NearbyDay({
         {dateLabel(date, { weekday: 'long', month: 'long', day: 'numeric' })}
       </Text>
       <Text style={styles.title} accessibilityRole="header">
-        {yesterday ? 'Yesterday' : 'Tomorrow'}
+        {heading}
       </Text>
-      <DayLinks selected={selected} onSelect={onSelect} />
+      <DayLinks date={date} today={today} onSelect={onSelect} />
       {pending ? (
         <ActivityIndicator color={q.strongAccent} />
       ) : failed ? (
@@ -155,7 +162,7 @@ export function NearbyDay({
         </Pressable>
       ) : rows.length === 0 ? (
         <Text style={styles.date}>
-          {yesterday ? 'No exercises for this day.' : 'Nothing scheduled.'}
+          {past ? 'No exercises for this day.' : 'Nothing scheduled.'}
         </Text>
       ) : (
         rows.map(({ key, name, detail, exerciseId }) => {
