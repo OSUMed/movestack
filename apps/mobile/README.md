@@ -1,4 +1,4 @@
-# MoveStack mobile
+# MoveKeep mobile
 
 Expo (React Native) app. It talks to the same Render API and Supabase project as the web app.
 
@@ -16,8 +16,8 @@ Debug builds load JavaScript from Metro on your Mac, with live reload.
 
 One time: Xcode > Settings > Accounts > add your Apple ID.
 
-1. `open ios/MoveStack.xcworkspace` (the workspace, not the project).
-2. Target MoveStack > Signing & Capabilities > Automatically manage signing, Team = your Personal Team.
+1. `open ios/MoveKeep.xcworkspace` (the workspace, not the project).
+2. Target MoveKeep > Signing & Capabilities > Automatically manage signing, Team = your Personal Team.
 3. Plug in the iPhone, unlock it, tap Trust. Turn on Settings > Privacy & Security > Developer Mode and restart when asked.
 4. Choose the iPhone in Xcode's device menu. If signing still says "no devices", click Try Again.
 5. Cmd + R. The first build takes 5 to 10 minutes.

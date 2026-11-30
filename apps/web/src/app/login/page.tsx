@@ -46,7 +46,7 @@ export default function LoginPage() {
       <Card className="w-full max-w-sm">
         <CardHeader>
           <CardTitle className="font-heading text-xl">
-            Log in to MoveStack
+            Log in to MoveKeep
           </CardTitle>
           <CardDescription>Your movement practice library.</CardDescription>
         </CardHeader>

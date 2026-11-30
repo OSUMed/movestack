@@ -83,7 +83,7 @@ export default function OnboardingPage() {
             <CardHeader className="items-center text-center">
               <OnboardingIllustration />
               <CardTitle className="font-heading text-xl">
-                Welcome to MoveStack
+                Welcome to MoveKeep
               </CardTitle>
               <CardDescription>
                 Small moves. Big progress. Start however you like.
@@ -133,7 +133,7 @@ export default function OnboardingPage() {
                     onClick={() => proceedTo('/exercises')}
                     className="underline underline-offset-4 hover:text-foreground"
                   >
-                    Continue to MoveStack
+                    Continue to MoveKeep
                   </button>
                   . Turn this screen off anytime in Settings.
                 </p>
@@ -181,7 +181,7 @@ export default function OnboardingPage() {
             )}
 
             <Button variant="ghost" onClick={() => proceedTo('/exercises')}>
-              Continue to MoveStack
+              Continue to MoveKeep
             </Button>
             <p className="text-center text-xs text-muted-foreground">
               Turn this screen off anytime in Settings.

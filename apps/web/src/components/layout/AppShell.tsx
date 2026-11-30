@@ -117,7 +117,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </motion.span>
             <div className="min-w-0 group-data-[collapsible=icon]:hidden">
               <p className="font-heading text-lg leading-tight font-semibold">
-                MoveStack
+                MoveKeep
               </p>
               <p className="truncate text-xs leading-tight text-muted-foreground">
                 Small moves. Big progress.
@@ -221,7 +221,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <SidebarInset>
         <header className="flex h-14 items-center justify-end gap-2 border-b px-4 md:hidden">
           <MobileMenuButton />
-          <span className="mr-auto font-heading font-semibold">MoveStack</span>
+          <span className="mr-auto font-heading font-semibold">MoveKeep</span>
           <Link
             href="/settings"
             aria-label="Settings"
