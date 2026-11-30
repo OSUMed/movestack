@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "MoveStack",
-    "slug": "movestack-mobile",
+    "slug": "movestack",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -9,7 +9,10 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.movestack.mobile.fafi4"
+      "bundleIdentifier": "com.movestack.mobile.fafi4",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.movestack.mobile",
@@ -46,6 +49,14 @@
       "eas": {
         "projectId": "9694279b-72c9-4149-b5e8-7db016db8b15"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/9694279b-72c9-4149-b5e8-7db016db8b15",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
     }
   }
 }

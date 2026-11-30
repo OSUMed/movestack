@@ -1,8 +1,10 @@
+import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  RefreshControl,
   Pressable,
   StyleSheet,
   Text,
@@ -43,6 +45,7 @@ const TABS: { value: StatusTab; label: string }[] = [
  */
 export function CollectionEditView() {
   const styles = useQuietStyles(makeStyles);
+  const refresh = usePullRefresh('exercises', 'collections');
   const { q, gutter } = useQuiet();
   const router = useRouter();
   const { data, isPending, isError, refetch } = useCollections();
@@ -96,6 +99,9 @@ export function CollectionEditView() {
 
   return (
     <FlatList
+      refreshControl={
+        <RefreshControl {...refresh} tintColor={q.strongAccent} />
+      }
       data={rows}
       keyExtractor={(c) => c.id}
       keyboardShouldPersistTaps="handled"

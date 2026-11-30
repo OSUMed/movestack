@@ -37,6 +37,14 @@ export const PRESS_IN = { damping: 16, stiffness: 600, mass: 0.5 };
 /** Letting go: a bouncy restore, past 1 and back, like a soft object. */
 export const PRESS_OUT = { damping: 9, stiffness: 280, mass: 0.7 };
 
+export const GRAB_IN = {
+  damping: 30,
+  stiffness: 620,
+  mass: 0.45,
+  overshootClamping: true,
+};
+export const GRAB_OUT = { damping: 24, stiffness: 400, mass: 0.5 };
+
 /** The thumb stretches along the drag by up to this much (1.10 = 10%) at
  * STRETCH_FULL_SPEED px/s, and is squeezed vertically to keep its volume. */
 export const MAX_STRETCH = 0.1;
@@ -76,6 +84,18 @@ export const CHECK_LENGTH = 19;
 function clamp(value: number, min: number, max: number) {
   'worklet';
   return Math.min(max, Math.max(min, value));
+}
+
+/** Start Day lifts independently of the stretch, the fill and the track. */
+export function startDayGrab(press: number, motion: number) {
+  'worklet';
+  const lift = clamp(press, 0, 1) * motion;
+  return {
+    scale: 1 + 0.1 * lift,
+    translateY: -4 * lift,
+    shadowOpacity: 0.18 * lift,
+    elevation: 3 * lift,
+  };
 }
 
 /** Finger speed (px/s, signed) as a -1..1 stretch target. */

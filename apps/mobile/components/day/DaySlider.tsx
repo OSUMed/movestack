@@ -52,6 +52,8 @@ import {
   DRIFT_HOLD_MS,
   FLICK_AT,
   FLICK_VELOCITY,
+  GRAB_IN,
+  GRAB_OUT,
   HANDLE,
   ICON_OUT_MS,
   IMPACT_DELAY_MS,
@@ -66,6 +68,7 @@ import {
   STRETCH_SPRING,
   TENSION_SPRING,
   fillWidth,
+  startDayGrab,
   stretchTarget,
   tensionTarget,
   thumbShape,
@@ -104,7 +107,7 @@ interface DaySliderProps {
  * The swipe-to-start / swipe-to-end control, built to feel like a small
  * physical object. The drag runs entirely on the UI thread and the thumb
  * follows the finger exactly; everything else is spring-driven deformation
- * layered on top: it compresses when pressed, stretches with the finger's
+ * layered on top: it lifts for Start Day, stretches with the finger's
  * speed (keeping its volume), coils in the last stretch of travel, and
  * squashes and rebounds at the end. All the tunable numbers live in
  * sliderMotion.ts. Morning and evening share the gesture and animation
@@ -121,6 +124,7 @@ export function DaySlider({
   const styles = useQuietStyles(makeStyles);
   const { q } = useQuiet();
   const chargeLevel = useThemeStore((s) => s.startDayHapticLevel);
+  const morning = tone === 'morning';
   const reducedMotion = useReducedMotion();
   const motion = reducedMotion ? 0 : 1;
   const [phase, setPhase] = useState<'idle' | 'saving' | 'done'>('idle');
@@ -189,7 +193,7 @@ export function DaySlider({
         stretch: stretch.get(),
         tension: tension.get(),
         impact: impact.get(),
-        press: press.get(),
+        press: morning ? 0 : press.get(),
       },
       motion,
     ),
@@ -292,9 +296,8 @@ export function DaySlider({
     failOffsetY: [-16, 16],
     onBegin: () => {
       'worklet';
-      // Pressing in: an immediate, springy compression.
-      press.set(withSpring(1, PRESS_IN));
-      if (tone === 'morning') {
+      press.set(withSpring(1, morning ? GRAB_IN : PRESS_IN));
+      if (morning) {
         charge.set({ furthest: 0, step: 0, lastImpactAt: Date.now() });
       }
       scheduleOnRN(haptics.engage);
@@ -319,7 +322,7 @@ export function DaySlider({
       );
       const p = clamp01(next / max);
       progress.set(p);
-      if (tone === 'morning') {
+      if (morning) {
         const previous = charge.get();
         const advanced = advanceStartDayCharge(
           previous,
@@ -342,16 +345,18 @@ export function DaySlider({
       if (step > lastTick.get()) scheduleOnRN(haptics.tick);
       lastTick.set(step);
     },
-    onFinalize: () => {
+    onFinalize: (event) => {
       'worklet';
-      // Letting go: the thumb restores with a bouncy overshoot.
-      press.set(withSpring(0, PRESS_OUT));
+      if (!morning) press.set(withSpring(0, PRESS_OUT));
       drift.set(withTiming(0, { duration: DRIFT_DECAY_MS }));
       const max = maxX.get();
       const p = max > 0 ? x.get() / max : 0;
       const flicked = p > FLICK_AT && velocity.get() > FLICK_VELOCITY;
       velocity.set(0);
-      if (p > COMMIT_AT || flicked) {
+      if ((!morning || !event.canceled) && (p > COMMIT_AT || flicked)) {
+        if (morning) {
+          press.set(withDelay(IMPACT_DELAY_MS, withSpring(0, GRAB_OUT)));
+        }
         x.set(withSpring(max, SNAP));
         progress.set(withSpring(1, SNAP));
         if (motion) {
@@ -369,6 +374,7 @@ export function DaySlider({
         scheduleOnRN(commit);
       } else {
         // Abandoned: spring home. No success, no state change.
+        if (morning) press.set(withSpring(0, GRAB_OUT));
         x.set(withSpring(0, RETURN));
         progress.set(withSpring(0, RETURN));
         lastTick.set(0);
@@ -382,8 +388,25 @@ export function DaySlider({
 
   const handleStyle = useAnimatedStyle(() => {
     const { scaleX, scaleY, offset } = shape.get();
+    const translateX = x.get() + offset;
+    if (morning) {
+      const { scale, translateY, shadowOpacity, elevation } = startDayGrab(
+        press.get(),
+        motion,
+      );
+      return {
+        shadowOpacity,
+        elevation,
+        transform: [
+          { translateX },
+          { translateY },
+          { scaleX: scaleX * scale },
+          { scaleY: scaleY * scale },
+        ],
+      };
+    }
     return {
-      transform: [{ translateX: x.get() + offset }, { scaleX }, { scaleY }],
+      transform: [{ translateX }, { scaleX }, { scaleY }],
     };
   });
   // The fill ends exactly at the thumb's leading edge, deformation included,
@@ -426,7 +449,7 @@ export function DaySlider({
       <GestureDetector gesture={pan}>
         <View
           ref={trackRef}
-          style={styles.track}
+          style={[styles.track, !morning && styles.clipTrack]}
           onLayout={onLayout}
           accessible
           accessibilityRole="button"
@@ -438,22 +461,27 @@ export function DaySlider({
             if (e.nativeEvent.actionName === 'activate') commitWithoutGesture();
           }}
         >
-          <Animated.View style={[styles.fill, fillStyle]} />
-          {busy ? (
-            <Text
-              style={[styles.label, styles.doneLabel, { color: doneColor }]}
-            >
-              {doneLabel}
-            </Text>
-          ) : (
-            <Animated.View style={[styles.labelRow, labelStyle]}>
-              {/* Same width as the chevrons, so the words sit dead center. */}
-              <View style={{ width: CUES_WIDTH + CUES_GAP }} />
-              <Text style={styles.label}>{label}</Text>
-              <Cues shimmer={shimmer} color={q.strongAccent} />
-            </Animated.View>
-          )}
-          <Animated.View style={[styles.handle, handleStyle]}>
+          <View pointerEvents="none" style={styles.trackContent}>
+            <Animated.View style={[styles.fill, fillStyle]} />
+            {busy ? (
+              <Text
+                style={[styles.label, styles.doneLabel, { color: doneColor }]}
+              >
+                {doneLabel}
+              </Text>
+            ) : (
+              <Animated.View style={[styles.labelRow, labelStyle]}>
+                {/* Same width as the chevrons, so the words sit dead center. */}
+                <View style={{ width: CUES_WIDTH + CUES_GAP }} />
+                <Text style={styles.label}>{label}</Text>
+                <Cues shimmer={shimmer} color={q.strongAccent} />
+              </Animated.View>
+            )}
+          </View>
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.handle, morning && styles.handleShadow, handleStyle]}
+          >
             <Animated.View style={iconStyle}>
               <SymbolView
                 name={ICONS[tone]}
@@ -548,6 +576,11 @@ const makeStyles = (q: QuietPalette) =>
       height: HANDLE + PAD * 2,
       borderRadius: radius.slider,
       backgroundColor: q.accentSoft,
+    },
+    clipTrack: { overflow: 'hidden' },
+    trackContent: {
+      ...StyleSheet.absoluteFill,
+      borderRadius: radius.slider,
       justifyContent: 'center',
       overflow: 'hidden',
     },
@@ -578,6 +611,11 @@ const makeStyles = (q: QuietPalette) =>
       backgroundColor: q.strongAccent,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    handleShadow: {
+      shadowColor: '#000',
+      shadowOffset: { width: 0, height: 3 },
+      shadowRadius: 5,
     },
     checkWrap: {
       position: 'absolute',

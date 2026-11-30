@@ -1,5 +1,9 @@
-import { ConflictException, Injectable } from '@nestjs/common';
-import type { Prisma } from '../generated/prisma/client.js';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
+import type { PlanItem, Prisma } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { ExercisesService } from '../exercises/exercises.service.js';
 import { CollectionsService } from '../collections/collections.service.js';
@@ -145,6 +149,8 @@ export class PlanService {
       });
       // Idempotent: a double-fired drop event returns the existing
       // assignment unchanged rather than erroring.
+      if (dto.targetType === 'exercise')
+        await this.scheduleExercises(tx, ownerId, date, [dto.targetId]);
       if (existing) return existing;
 
       const siblings = await tx.planItem.findMany({ where: { ownerId, date } });
@@ -171,27 +177,146 @@ export class PlanService {
         'Plan item not found',
       );
 
+      return this.moveWithinTransaction(tx, ownerId, item, new Date(dto.date));
+    });
+  }
+
+  /** Transfers an exercise assignment out of the Today queue in the same
+   * transaction that moves it to the destination day. Practice logs stay put. */
+  moveTodayItem(ownerId: string, id: string, dto: MovePlanItemDto) {
+    return this.locked(ownerId, async (tx) => {
+      const source = assertFound(
+        await tx.todayItem.findFirst({
+          where: { id, ownerId, exercise: { ownerId, archivedAt: null } },
+        }),
+        'Today assignment not found',
+      );
       const date = new Date(dto.date);
-      if (item.date.getTime() === date.getTime()) return item;
-      const duplicate = await tx.planItem.findFirst({
+      if (source.scheduledFor.getTime() === date.getTime()) {
+        throw new BadRequestException('Choose a different date');
+      }
+      const planItem = await tx.planItem.findFirst({
         where: {
           ownerId,
-          date,
-          targetType: item.targetType,
-          targetId: item.targetId,
+          date: source.scheduledFor,
+          targetType: 'exercise',
+          targetId: source.exerciseId,
         },
+      });
+      const target = {
+        targetType: 'exercise' as const,
+        targetId: source.exerciseId,
+      };
+      const moved = planItem
+        ? await this.moveWithinTransaction(tx, ownerId, planItem, date)
+        : await tx.planItem.create({
+            data: {
+              ownerId,
+              date,
+              ...target,
+              position: await this.destinationPosition(
+                tx,
+                ownerId,
+                date,
+                target,
+              ),
+            },
+          });
+      if (!planItem)
+        await this.movePracticeAssignment(
+          tx,
+          ownerId,
+          source.exerciseId,
+          source.scheduledFor,
+          date,
+        );
+      return moved;
+    });
+  }
+
+  private async destinationPosition(
+    tx: Prisma.TransactionClient,
+    ownerId: string,
+    date: Date,
+    target: { targetType: string; targetId: string },
+  ) {
+    const { targetType, targetId } = target;
+    const duplicate = await tx.planItem.findFirst({
+      where: { ownerId, date, targetType, targetId },
+      select: { id: true },
+    });
+    if (duplicate) {
+      throw new ConflictException('Already scheduled on the destination date');
+    }
+    const { _max } = await tx.planItem.aggregate({
+      where: { ownerId, date },
+      _max: { position: true },
+    });
+    return (_max.position ?? -1) + 1;
+  }
+
+  private async moveWithinTransaction(
+    tx: Prisma.TransactionClient,
+    ownerId: string,
+    item: PlanItem,
+    date: Date,
+  ) {
+    if (item.date.getTime() === date.getTime()) return item;
+    const position = await this.destinationPosition(tx, ownerId, date, item);
+    const moved = await tx.planItem.update({
+      where: { id: item.id },
+      data: { date, position },
+    });
+    if (item.targetType === 'exercise') {
+      const exercise = await tx.exercise.findFirst({
+        where: { id: item.targetId, ownerId },
         select: { id: true },
       });
-      if (duplicate)
-        throw new ConflictException(
-          'Already scheduled on the destination date',
+      if (exercise)
+        await this.movePracticeAssignment(
+          tx,
+          ownerId,
+          exercise.id,
+          item.date,
+          date,
         );
-      const siblings = await tx.planItem.findMany({
-        where: { ownerId, date, id: { not: id } },
-      });
-      const position = Math.max(-1, ...siblings.map((s) => s.position)) + 1;
+    }
+    return moved;
+  }
 
-      return tx.planItem.update({ where: { id }, data: { date, position } });
+  private async scheduleExercises(
+    tx: Prisma.TransactionClient,
+    ownerId: string,
+    date: Date,
+    exerciseIds: string[],
+  ) {
+    if (!exerciseIds.length) return;
+    const { _max } = await tx.todayItem.aggregate({
+      where: { ownerId, scheduledFor: date },
+      _max: { position: true },
+    });
+    const start = (_max.position ?? -1) + 1;
+    await tx.todayItem.createMany({
+      data: exerciseIds.map((exerciseId, index) => ({
+        ownerId,
+        exerciseId,
+        scheduledFor: date,
+        position: start + index,
+      })),
+      skipDuplicates: true,
+    });
+  }
+
+  private async movePracticeAssignment(
+    tx: Prisma.TransactionClient,
+    ownerId: string,
+    exerciseId: string,
+    from: Date,
+    to: Date,
+  ) {
+    await this.scheduleExercises(tx, ownerId, to, [exerciseId]);
+    await tx.todayItem.deleteMany({
+      where: { ownerId, exerciseId, scheduledFor: from },
     });
   }
 
@@ -222,12 +347,25 @@ export class PlanService {
         dto.scope === 'day'
           ? dto.date
           : addDays(wallClock(new Date(Date.now()), dto.timezone).date, 1);
-      const { count } = await tx.planItem.deleteMany({
+      const where = {
+        ownerId,
+        date: dto.scope === 'day' ? new Date(date) : { gte: new Date(date) },
+      };
+      await tx.todayItem.deleteMany({
         where: {
           ownerId,
-          date: dto.scope === 'day' ? new Date(date) : { gte: new Date(date) },
+          OR: (
+            await tx.planItem.findMany({
+              where: { ...where, targetType: 'exercise' },
+              select: { date: true, targetId: true },
+            })
+          ).map(({ date, targetId }) => ({
+            scheduledFor: date,
+            exerciseId: targetId,
+          })),
         },
       });
+      const { count } = await tx.planItem.deleteMany({ where });
       return { count, date };
     });
   }
@@ -257,6 +395,14 @@ export class PlanService {
       if (!eligible.length) return { count: 0 };
       const start =
         destination.reduce((last, row) => Math.max(last, row.position), -1) + 1;
+      await this.scheduleExercises(
+        tx,
+        ownerId,
+        date,
+        eligible
+          .filter((row) => row.targetType === 'exercise')
+          .map((row) => row.targetId),
+      );
       return tx.planItem.createMany({
         data: eligible.map(({ targetType, targetId }, index) => ({
           ownerId,
@@ -271,10 +417,19 @@ export class PlanService {
 
   remove(ownerId: string, id: string) {
     return this.locked(ownerId, async (tx) => {
-      const { count } = await tx.planItem.deleteMany({
-        where: { id, ownerId },
-      });
-      assertFound(count > 0 ? true : null, 'Plan item not found');
+      const item = assertFound(
+        await tx.planItem.findFirst({ where: { id, ownerId } }),
+        'Plan item not found',
+      );
+      if (item.targetType === 'exercise')
+        await tx.todayItem.deleteMany({
+          where: {
+            ownerId,
+            exerciseId: item.targetId,
+            scheduledFor: item.date,
+          },
+        });
+      await tx.planItem.delete({ where: { id } });
     });
   }
 }

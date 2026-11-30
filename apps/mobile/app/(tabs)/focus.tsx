@@ -1,7 +1,9 @@
+import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -45,6 +47,7 @@ export default function FocusScreen() {
 
 function FocusScreenContent() {
   const styles = useQuietStyles(makeStyles);
+  const refresh = usePullRefresh('exercises');
   const { q, gutter } = useQuiet();
   const insets = useSafeAreaInsets();
   const router = useRouter();
@@ -168,6 +171,9 @@ function FocusScreenContent() {
         <ActivityIndicator color={q.strongAccent} style={styles.loading} />
       ) : (
         <ScrollView
+          refreshControl={
+            <RefreshControl {...refresh} tintColor={q.strongAccent} />
+          }
           scrollEnabled={!dragging}
           onScrollBeginDrag={closeOpenRow}
           contentContainerStyle={{

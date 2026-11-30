@@ -152,3 +152,17 @@ The release did not add either MCP environment value.
 The first authenticated production request needs the owner to configure both
 values. Test the personal Claude connection by listing collections with
 `list_collections`. OAuth and ChatGPT are deferred.
+
+## Invite a small group using Render
+
+The API accepts up to four active accounts. The existing `MCP_OWNER_ID` and
+`MCP_PAT_SHA256` pair still counts as one account. `MCP_USERS` is an optional
+JSON array of up to four slots. Use `[null,null,null]` for three empty
+slots alongside the existing account, or leave the variable unset.
+
+To invite a user, replace a null with
+`{"userId":"<Supabase Auth UID>","tokenSha256":"<64 lowercase hex characters>"}`
+and choose **Save and deploy**. Each person needs a separately generated PAT,
+which they paste into Claude's Authorization header. Only its SHA-256 digest
+goes into Render. To revoke a token, remove that entry or replace it with null
+and deploy again.

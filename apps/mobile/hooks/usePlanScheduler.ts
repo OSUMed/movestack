@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef } from 'react';
+import { apiClient } from '@/lib/apiClient';
 import {
   planWindow,
   useClearPlan,
@@ -20,7 +21,7 @@ import {
   targetKey,
 } from '@/lib/planWorkspace';
 import { localToday } from '@/lib/practiceHistory';
-import type { PlanItem } from '@/lib/types';
+import type { PlanItem, TodayItem } from '@/lib/types';
 import { useApiConfigStore } from '@/stores/apiConfigStore';
 import { useAuthStore } from '@/stores/authStore';
 import { toast } from '@/stores/toastStore';
@@ -37,6 +38,15 @@ export function targetForItem(item: PlanItem): PlanTarget {
       collection: item.collection,
       workout: item.workout,
     },
+  };
+}
+
+export function targetForTodayItem(item: TodayItem): PlanTarget {
+  return {
+    targetType: 'exercise',
+    targetId: item.exerciseId,
+    label: item.exercise.name,
+    preview: { exercise: item.exercise },
   };
 }
 
@@ -152,6 +162,38 @@ export function usePlanScheduler() {
     });
   }
 
+  function moveToday(assignmentId: string, from: string, to: string) {
+    if (from === to) return;
+    return run('Could not move that assignment', async () => {
+      let saved: PlanItem;
+      try {
+        saved = await apiClient.patch<PlanItem>('/plan/today/' + assignmentId, {
+          date: to,
+        });
+      } finally {
+        if (inScope())
+          await Promise.all([
+            client.invalidateQueries({ queryKey: ['plan', 'list', owner] }),
+            client.invalidateQueries({
+              queryKey: ['practice', 'today', owner],
+            }),
+            client.invalidateQueries({
+              queryKey: ['practice', 'foundations', owner],
+            }),
+          ]);
+      }
+      if (!inScope()) return;
+      haptics.tick();
+      toast('Moved · ' + dayName(to), () =>
+        run('Could not undo move', async () => {
+          const moved = (await day(to)).find((row) => row.id === saved.id);
+          if (!moved) throw new Error('Assignment changed');
+          await move.mutateAsync({ item: moved, date: from });
+        }),
+      );
+    });
+  }
+
   async function restoreOrder(date: string, expected: string[]) {
     const actual = (await day(date)).map((row) => row.id);
     if (
@@ -250,6 +292,7 @@ export function usePlanScheduler() {
   return {
     add,
     moveTo,
+    moveToday,
     removeFromPlan,
     reorderWithin,
     clearSchedule,
