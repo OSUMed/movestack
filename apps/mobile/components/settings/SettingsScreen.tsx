@@ -3,6 +3,8 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, type ComponentRef } from 'react';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
 import {
+  Alert,
+  Linking,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -30,6 +32,7 @@ import { useThemeStore, type ColorMode } from '@/stores/themeStore';
 import { space, type QuietPalette } from '@/theme/quietJoy';
 
 const PADDING = 20;
+const PRIVACY_POLICY_URL = 'https://movestack-five.vercel.app/privacy';
 const START_DAY_HAPTIC_OPTIONS = START_DAY_HAPTIC_LEVELS.map((level) => ({
   value: level,
   label: level,
@@ -173,7 +176,7 @@ export function SettingsScreen() {
         disabled={clearing}
         accessibilityRole="button"
         accessibilityState={{ disabled: clearing, busy: clearing }}
-        style={[styles.card, styles.planAction]}
+        style={[styles.card, styles.cardAction]}
       >
         <SymbolView
           name={{
@@ -184,7 +187,7 @@ export function SettingsScreen() {
           tintColor={q.danger}
           size={22}
         />
-        <View style={styles.planText}>
+        <View style={styles.cardActionText}>
           <Text style={[styles.cardTitle, { color: q.danger }]}>
             {clearing ? 'Clearing future schedule…' : 'Clear future schedule'}
           </Text>
@@ -247,6 +250,32 @@ export function SettingsScreen() {
           <Text style={styles.signOut}>Sign out</Text>
         </Pressable>
       </View>
+
+      <Pressable
+        accessibilityRole="link"
+        onPress={() =>
+          void Linking.openURL(PRIVACY_POLICY_URL).catch(() =>
+            Alert.alert(
+              'Could not open the privacy policy',
+              'Please try again.',
+            ),
+          )
+        }
+        style={[styles.card, styles.spaced, styles.cardAction]}
+      >
+        <Text style={[styles.cardTitle, styles.cardActionText]}>
+          Privacy Policy
+        </Text>
+        <SymbolView
+          name={{
+            ios: 'chevron.right',
+            android: 'chevron_right',
+            web: 'chevron_right',
+          }}
+          tintColor={q.secondary}
+          size={14}
+        />
+      </Pressable>
 
       {/* Development builds only: a TestFlight/App Store build always uses the
           production API, so testers can't point it at a localhost that a
@@ -333,8 +362,8 @@ const makeStyles = (c: QuietPalette) =>
       borderWidth: 2,
       borderColor: c.divider,
     },
-    planAction: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    planText: { flex: 1 },
+    cardAction: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    cardActionText: { flex: 1 },
     cardActive: { borderColor: c.strongAccent },
     cardTitle: { fontSize: 16, fontWeight: '600', color: c.text },
     cardSubtitle: { fontSize: 13, color: c.secondary, marginTop: 2 },
