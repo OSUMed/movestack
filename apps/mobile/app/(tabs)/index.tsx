@@ -23,6 +23,12 @@ import { SymbolView } from 'expo-symbols';
 import { AwakeRow } from '@/components/day/Awakening';
 import { TALLY_START_MS, TALLY_STEP_MS } from '@/components/day/Celebration';
 import type { Origin } from '@/components/day/celebrationMath';
+import {
+  DayLinks,
+  NearbyDay,
+  type NearbyDayChoice,
+} from '@/components/day/NearbyDay';
+import { shiftDate } from '@/lib/practiceHistory';
 import { DayHeader } from '@/components/day/DayHeader';
 import { DaySlider } from '@/components/day/DaySlider';
 import { Dismissable } from '@/components/day/Dismissable';
@@ -89,6 +95,7 @@ function TodayScreenContent() {
   const spotlight = useSpotlight();
   const library = useExercises();
   const collectionProgress = useCollectionProgress();
+  const [nearbyDay, setNearbyDay] = useState<NearbyDayChoice | null>(null);
   const [adding, setAdding] = useState(false);
   // Possibilities on demand: collapsed by default, so Today stays about
   // what's committed. Expanding is a this-visit choice, not a preference.
@@ -389,6 +396,20 @@ function TodayScreenContent() {
     );
   }
 
+  if (nearbyDay) {
+    return (
+      <NearbyDay
+        key={nearbyDay}
+        date={shiftDate(
+          state.behavioralDate,
+          nearbyDay === 'yesterday' ? -1 : 1,
+        )}
+        selected={nearbyDay}
+        onSelect={setNearbyDay}
+      />
+    );
+  }
+
   const header = (
     <View>
       <DayHeader
@@ -400,6 +421,7 @@ function TodayScreenContent() {
         onRestart={status !== 'not_started' ? confirmRestart : undefined}
         showMenu
       />
+      <DayLinks selected={null} onSelect={setNearbyDay} />
 
       <Dismissable visible={showSlider}>
         <View style={styles.sliderBlock}>

@@ -35,7 +35,7 @@ import {
   type PlanHorizon,
 } from '@/lib/planWorkspace';
 import { dateLabel } from '@/lib/practiceHistory';
-import type { PlanItem } from '@/lib/types';
+import type { PlanItem, TodayItem } from '@/lib/types';
 import {
   radius,
   space,
@@ -81,6 +81,9 @@ export function PlanBoard({
   today,
   destination,
   byDate,
+  todayQueue,
+  onOpenQueued,
+  refresh,
   width,
   loading,
   error,
@@ -94,6 +97,9 @@ export function PlanBoard({
   today: string;
   destination: string;
   byDate: Map<string, PlanItem[]>;
+  todayQueue: TodayItem[];
+  onOpenQueued: (id: string) => void;
+  refresh: { refreshing: boolean; onRefresh: () => void };
   width: number;
   loading: boolean;
   error: boolean;
@@ -186,6 +192,27 @@ export function PlanBoard({
               style={[styles.switchThumb, twoWeeks && styles.switchThumbOn]}
             />
           </View>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Refresh Plan"
+          disabled={dragging || refresh.refreshing}
+          onPress={refresh.onRefresh}
+          style={styles.nav}
+        >
+          {refresh.refreshing ? (
+            <ActivityIndicator color={q.strongAccent} />
+          ) : (
+            <SymbolView
+              name={{
+                ios: 'arrow.clockwise',
+                android: 'refresh',
+                web: 'refresh',
+              }}
+              size={16}
+              tintColor={q.secondary}
+            />
+          )}
         </Pressable>
         {([-1, 0, 1] as const).map((direction) => (
           <Pressable
@@ -282,6 +309,8 @@ export function PlanBoard({
                             actions,
                             scrollGesture,
                             items: byDate.get(date) ?? [],
+                            queued: date === today ? todayQueue : [],
+                            onOpenQueued,
                           }}
                         />
                       ))}
@@ -327,6 +356,8 @@ function DayColumn({
   destination,
   width,
   items,
+  queued,
+  onOpenQueued,
   onSelect,
   actions,
   scrollGesture,
@@ -337,6 +368,8 @@ function DayColumn({
   destination: string;
   width: number;
   items: PlanItem[];
+  queued: TodayItem[];
+  onOpenQueued: (id: string) => void;
   onSelect: (date: string) => void;
   actions: BoardActions;
   scrollGesture: ReturnType<typeof useNativeGesture>;
@@ -388,7 +421,7 @@ function DayColumn({
             year: 'numeric',
           }) +
           ', ' +
-          items.length +
+          (items.length + queued.length) +
           ' scheduled'
         }
         style={[styles.day, selected && styles.selected]}
@@ -412,14 +445,14 @@ function DayColumn({
           contentContainerStyle={styles.cardContent}
           directionalLockEnabled
           nestedScrollEnabled
-          scrollEnabled={!dragging && items.length > 0}
+          scrollEnabled={!dragging && (items.length > 0 || queued.length > 0)}
           alwaysBounceVertical={false}
           keyboardShouldPersistTaps="handled"
           onScroll={onScroll}
           scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
         >
-          {items.length === 0 && (
+          {items.length === 0 && queued.length === 0 && (
             <Text style={styles.empty}>Nothing scheduled</Text>
           )}
           {items.map((item, i) => {
@@ -454,6 +487,21 @@ function DayColumn({
               </Animated.View>
             );
           })}
+          {queued.map((item) => (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              accessibilityHint="Opens exercise details"
+              style={styles.queuedCard}
+              onPress={() => onOpenQueued(item.exerciseId)}
+              disabled={dragging}
+            >
+              <Text style={styles.queuedName} numberOfLines={2}>
+                {item.exercise.name}
+              </Text>
+              <Text style={styles.queuedDetail}>On Today</Text>
+            </Pressable>
+          ))}
           <Animated.View pointerEvents="none" style={[styles.line, line]} />
         </Animated.ScrollView>
       </GestureDetector>
@@ -464,6 +512,16 @@ function DayColumn({
 const makeStyles = (q: QuietPalette) =>
   StyleSheet.create({
     board: { flex: 1, minHeight: 0 },
+    queuedCard: {
+      minHeight: CARD_H,
+      paddingHorizontal: space[2],
+      paddingVertical: space[1],
+      justifyContent: 'center',
+      borderRadius: radius.field,
+      backgroundColor: q.background,
+    },
+    queuedName: { ...type('label'), color: q.text },
+    queuedDetail: { ...type('meta'), color: q.secondary },
     toolbar: {
       flexDirection: 'row',
       alignItems: 'center',

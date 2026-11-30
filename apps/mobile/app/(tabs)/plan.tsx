@@ -1,5 +1,5 @@
-import { useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -23,6 +23,9 @@ import {
   usePlanDrag,
   type DragSource,
 } from '@/components/plan/PlanDrag';
+import { useDay } from '@/hooks/useDay';
+import { useTodayQueue } from '@/hooks/usePractice';
+import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { usePlan } from '@/hooks/usePlan';
 import {
   targetForItem,
@@ -42,6 +45,7 @@ import {
   relativeDay,
   scheduledDates,
   targetKey,
+  todayQueueOnly,
 } from '@/lib/planWorkspace';
 import { dateLabel, localToday, shiftDate } from '@/lib/practiceHistory';
 import type { PlanItem } from '@/lib/types';
@@ -66,11 +70,14 @@ function Workspace() {
   const { gutter, width } = useQuiet();
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const today = localToday();
-  const [anchor, setAnchor] = useState(today);
+  const { day } = useDay();
+  const today = day.data?.behavioralDate ?? localToday();
+  const [chosenAnchor, setAnchor] = useState<string | null>(null);
+  const anchor = chosenAnchor ?? today;
   const [horizon, setHorizon] = useState<PlanHorizon>('week');
   const dayCount = PLAN_HORIZONS[horizon];
-  const [selected, setSelected] = useState(today);
+  const [chosenDate, setSelected] = useState<string | null>(null);
+  const selected = chosenDate ?? today;
   const [external, setExternal] = useState<PlanTarget | null>(null);
   const [choice, setChoice] = useState<DateChoice | null>(null);
   const days = useMemo(() => horizonDays(anchor, dayCount), [anchor, dayCount]);
@@ -81,6 +88,26 @@ function Workspace() {
   const tomorrow = shiftDate(today, 1);
   const needsQuickDates = today < anchor || tomorrow > planEnd;
   const quickDays = usePlan(today, tomorrow, needsQuickDates);
+  const todayQueue = useTodayQueue(day.data?.behavioralDate);
+  const refresh = usePullRefresh(
+    'plan',
+    'day',
+    'practice',
+    'exercises',
+    'collections',
+    'workouts',
+  );
+  const { refetch: refreshDay } = day;
+  const { refetch: refreshQueue } = todayQueue;
+  const { refetch: refreshPlan } = plan;
+  const hasDay = !!day.data;
+  useFocusEffect(
+    useCallback(() => {
+      void refreshDay();
+      void refreshPlan();
+      if (hasDay) void refreshQueue();
+    }, [hasDay, refreshDay, refreshPlan, refreshQueue]),
+  );
   const scheduler = usePlanScheduler();
   const colWidth = columnWidth(width);
   const dates = useMemo(
@@ -105,6 +132,10 @@ function Workspace() {
   const counts = useMemo(
     () => days.map((date) => byDate.get(date)?.length ?? 0),
     [days, byDate],
+  );
+  const queueOnly = todayQueueOnly(
+    byDate.get(today) ?? [],
+    todayQueue.data ?? [],
   );
   const destination = days.includes(selected) ? selected : days[0];
   const onDates = (target: PlanTarget) =>
@@ -313,8 +344,8 @@ function Workspace() {
             setHorizon(next);
           }}
           onRange={(next) => {
-            setAnchor(next);
-            setSelected(next);
+            setAnchor(next === today ? null : next);
+            setSelected(next === today ? null : next);
           }}
         >
           {(navigate, changeHorizon) => (
@@ -332,6 +363,7 @@ function Workspace() {
                     destination={destination}
                     external={external}
                     onClearExternal={() => setExternal(null)}
+                    refresh={refresh}
                     actions={{
                       menu: libraryMenu,
                       blocked,
@@ -348,6 +380,9 @@ function Workspace() {
                     destination={destination}
                     width={colWidth}
                     byDate={byDate}
+                    todayQueue={queueOnly}
+                    onOpenQueued={(id) => router.push(`/exercises/${id}`)}
+                    refresh={refresh}
                     loading={plan.isPending}
                     error={plan.isError && !plan.data}
                     onRetry={() => void plan.refetch()}

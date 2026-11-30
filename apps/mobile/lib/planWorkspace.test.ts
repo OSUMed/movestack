@@ -20,8 +20,9 @@ import {
   rangeLabel,
   relativeDay,
   scheduledDates,
+  todayQueueOnly,
 } from './planWorkspace';
-import type { PlanItem } from './types';
+import type { Exercise, PlanItem, TodayItem } from './types';
 
 const rect = { pageX: 0, pageY: 500, width: 402, height: 300 };
 const colW = 158;
@@ -214,4 +215,19 @@ describe('card menu', () => {
       [{ kind: 'remove' }],
     ]);
   });
+});
+
+it('adds Today-only exercises without duplicating real exercise cards', () => {
+  const queue = ['one', 'two'].map((exerciseId, position): TodayItem => ({
+    id: 'queue-' + exerciseId,
+    exerciseId,
+    position,
+    exercise: { id: exerciseId } as Exercise,
+  }));
+  const existing = [
+    { targetType: 'exercise', targetId: 'one' },
+    { targetType: 'collection', targetId: 'two' },
+  ] as PlanItem[];
+  expect(todayQueueOnly(existing, queue)).toEqual([queue[1]]);
+  expect(todayQueueOnly([], queue)).toEqual(queue);
 });

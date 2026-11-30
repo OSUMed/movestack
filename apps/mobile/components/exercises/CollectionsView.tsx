@@ -1,8 +1,10 @@
+import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  RefreshControl,
   StyleSheet,
   Text,
   View,
@@ -35,6 +37,7 @@ import { MENU_ICONS } from '@/lib/exerciseMenu';
  * many exercises it holds. Tap to open; long press to open or delete. */
 export function CollectionsView() {
   const styles = useQuietStyles(makeStyles);
+  const refresh = usePullRefresh('exercises', 'collections');
   const { q, gutter } = useQuiet();
   const router = useRouter();
   const { data, isPending, isError, refetch } = useCollections();
@@ -103,6 +106,9 @@ export function CollectionsView() {
   return (
     <View style={styles.screen}>
       <FlatList
+        refreshControl={
+          <RefreshControl {...refresh} tintColor={q.strongAccent} />
+        }
         data={shown}
         keyExtractor={(c) => c.id}
         contentContainerStyle={{

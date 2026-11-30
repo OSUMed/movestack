@@ -1,7 +1,15 @@
+import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, type ComponentRef } from 'react';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { HealthStatus } from '@/components/HealthStatus';
 import { CelebrationStyles } from '@/components/settings/CelebrationStyles';
 import { DaySettings } from '@/components/settings/DaySettings';
@@ -56,6 +64,7 @@ export function SettingsScreen() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const { section } = useLocalSearchParams<{ section?: string }>();
   const styles = useQuietStyles(makeStyles);
+  const refresh = usePullRefresh('day', 'foundations', 'onboarding');
   const { q } = useQuiet();
   const mode = useThemeStore((s) => s.mode);
   const setMode = useThemeStore((s) => s.setMode);
@@ -82,6 +91,9 @@ export function SettingsScreen() {
 
   return (
     <ScrollView
+      refreshControl={
+        <RefreshControl {...refresh} tintColor={q.strongAccent} />
+      }
       ref={scroll}
       onContentSizeChange={() => {
         if (section === 'account')

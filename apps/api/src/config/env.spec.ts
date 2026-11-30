@@ -45,3 +45,36 @@ describe('validateEnv', () => {
     ).toThrow(/SUPABASE_URL/);
   });
 });
+
+describe('MCP account configuration', () => {
+  const base = { DATABASE_URL, SUPABASE_URL };
+  const owner = '11111111-1111-4111-8111-111111111111';
+  const other = '22222222-2222-4222-8222-222222222222';
+  const legacy = { MCP_OWNER_ID: owner, MCP_PAT_SHA256: 'a'.repeat(64) };
+
+  it('keeps the existing account and permits empty slots', () => {
+    expect(
+      validateEnv({ ...base, ...legacy, MCP_USERS: '[null,null,null]' })
+        .MCP_CREDENTIALS,
+    ).toEqual([{ userId: owner, tokenSha256: legacy.MCP_PAT_SHA256 }]);
+    expect(
+      validateEnv({ ...base, MCP_USERS: '[null,null,null,null]' })
+        .MCP_CREDENTIALS,
+    ).toEqual([]);
+  });
+
+  it('rejects duplicate digests including the existing account', () => {
+    const MCP_USERS = JSON.stringify([
+      { userId: other, tokenSha256: legacy.MCP_PAT_SHA256 },
+    ]);
+    expect(() => validateEnv({ ...base, ...legacy, MCP_USERS })).toThrow(
+      /MCP_USERS/,
+    );
+  });
+
+  it('rejects malformed configuration and more than four slots', () => {
+    for (const MCP_USERS of ['{', '[{}]', '[null,null,null,null,null]']) {
+      expect(() => validateEnv({ ...base, MCP_USERS })).toThrow(/MCP_USERS/);
+    }
+  });
+});

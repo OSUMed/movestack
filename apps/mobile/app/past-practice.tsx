@@ -2,6 +2,7 @@ import { Stack } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import {
   FlatList,
+  RefreshControl,
   StyleSheet,
   Switch,
   Text,
@@ -17,6 +18,7 @@ import { PillRow } from '@/components/quiet/PillRow';
 import { useCollections } from '@/hooks/useCollections';
 import { useExercises } from '@/hooks/useExercises';
 import { usePracticeHistory } from '@/hooks/usePracticeHistory';
+import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { useQuiet } from '@/hooks/useQuiet';
 import { gridGutter, localToday, mondayOf } from '@/lib/practiceHistory';
 import type { Exercise } from '@/lib/types';
@@ -27,6 +29,7 @@ type Row =
   | { kind: 'exercise'; id: string; exercise: Exercise };
 export default function PastPracticeScreen() {
   const { q, width, gutter } = useQuiet();
+  const refresh = usePullRefresh('practice', 'exercises', 'collections');
   const insets = useSafeAreaInsets();
   const [week, setWeek] = useState(() => mondayOf(localToday()));
   const [search, setSearch] = useState('');
@@ -73,6 +76,9 @@ export default function PastPracticeScreen() {
         }}
       />
       <FlatList<Row>
+        refreshControl={
+          <RefreshControl {...refresh} tintColor={q.strongAccent} />
+        }
         style={styles.list}
         data={rows}
         keyExtractor={(row) => row.id}
