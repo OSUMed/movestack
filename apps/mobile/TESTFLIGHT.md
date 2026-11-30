@@ -76,17 +76,49 @@ updates the tour for everyone with no release.
   and logs in. New accounts start empty; Foundations is optional (Settings >
   Starter Library).
 
-## Supabase settings to fix before inviting testers (dashboard, owner only)
+## Sign-up and email: setup and V1 limitations
 
-1. **Authentication > URL Configuration > Site URL** is still
-   `http://localhost:3000`. Confirmation links confirm the account, then land
-   on a dead page. Set it to the deployed web app, or any simple page that
-   says "Email confirmed, return to MoveStack".
-2. **Authentication > SMTP.** The built-in mailer allows only a few emails per
-   hour for the whole project, so several friends signing up together will be
-   throttled. Add a custom SMTP provider (Resend, Postmark and similar have
-   free tiers).
-3. **Forgot password is not implemented** on web or mobile. A reset email
-   needs a page to land on (a web reset page or an app deep link plus an
-   allowed redirect URL). Until then, reset a tester's password from the
-   Supabase dashboard.
+**Required before inviting testers (dashboard, owner only):** Supabase >
+Authentication > URL Configuration > **Site URL** =
+`https://movestack-five.vercel.app` (it defaults to `http://localhost:3000`,
+which gives testers a dead page after they tap the confirmation link). The
+link still confirms the account; the tester then returns to the app and logs
+in.
+
+**Accepted limitations for the V1 private beta (deferred to V2):**
+
+- **Email delivery is Supabase's built-in mailer.** It is limited to a few
+  emails per hour for the whole project, and mail can land in spam. Invite
+  friends in small groups (a few per hour), and ask anyone who doesn't see
+  the email to check spam. If someone is stuck, confirm their user by hand in
+  the Supabase dashboard (Authentication > Users). V2: add a custom SMTP
+  provider (Resend, Postmark).
+- **No forgot-password.** A reset email needs a page to land on (a web reset
+  page, or an app deep link plus an allowed redirect URL). Until V2, reset a
+  tester's password from the Supabase dashboard.
+- **Confirmation opens in the browser, not the app.** There is no deep link
+  back into MoveStack; the screen says to come back and log in.
+
+## Before the first release (checklist)
+
+Nothing has been built, submitted or published yet. When you approve a release:
+
+1. **Latest code.** Merge `release/testflight-beta` into `dev` (it touches
+   only `.easignore`, `TESTFLIGHT.md`, `app.json`, `eas.json`, `package.json`,
+   `package-lock.json` and one block of `SettingsScreen.tsx`), then build from
+   a clean, up-to-date `dev`: `git fetch && git status` must show nothing to
+   pull and nothing uncommitted. The build uploads your local checkout.
+2. **Checks pass:** from `apps/mobile`, `npx tsc --noEmit`, `npx vitest run`,
+   `npx eslint .`.
+3. **Backend compatibility.** The app ships with the API it was built against.
+   Confirm production Render runs the `deploy` branch commit that matches the
+   features in the app (new endpoints and migrations deployed first, never
+   after), `GET /health` returns 200 and an unauthenticated data call
+   returns 401.
+4. **EAS Update.** `eas channel:view production` is Active, `app.json` has
+   `updates.url` and `runtimeVersion.policy: appVersion`, and `expo-updates`
+   is in `package.json`. After the first build is installed, confirm with a
+   trivial `release:ota` that it arrives.
+5. **Secrets.** `eas env:list production` shows the three `EXPO_PUBLIC_*`
+   variables; nothing sensitive is in git (`git grep -i service_role`).
+6. Then follow "One-time setup" above.
