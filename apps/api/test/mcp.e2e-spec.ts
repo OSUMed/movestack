@@ -18,6 +18,7 @@ describe('MoveStack MCP over Streamable HTTP', () => {
   const email = 'mcp-owner@test.local';
   const otherEmail = 'mcp-other@test.local';
   const token = randomBytes(32).toString('hex');
+  const otherToken = randomBytes(32).toString('hex');
   let app: INestApplication;
   let prisma: PrismaService;
   let ownerId: string;
@@ -33,6 +34,16 @@ describe('MoveStack MCP over Streamable HTTP', () => {
     vi.stubEnv(
       'MCP_PAT_SHA256',
       createHash('sha256').update(token).digest('hex'),
+    );
+    vi.stubEnv(
+      'MCP_USERS',
+      JSON.stringify([
+        {
+          userId: otherId,
+          tokenSha256: createHash('sha256').update(otherToken).digest('hex'),
+        },
+        null,
+      ]),
     );
     const { AppModule } = await import('../src/app.module.js');
     const module = await Test.createTestingModule({ imports: [AppModule] })
@@ -121,6 +132,46 @@ describe('MoveStack MCP over Streamable HTTP', () => {
         ?.readOnlyHint,
     ).toBe(false);
     expect(tools.map((tool) => tool.name)).not.toContain('delete_exercise');
+  });
+
+  it('keeps configured MCP users in separate accounts', async () => {
+    const ownName = 'Multi-user MCP collection A';
+    const otherName = 'Multi-user MCP collection B';
+    await prisma.collection.createMany({
+      data: [
+        { ownerId, name: ownName },
+        { ownerId: otherId, name: otherName },
+      ],
+    });
+    const secondClient = new Client({
+      name: 'movestack-mcp-second',
+      version: '1.0.0',
+    });
+    await secondClient.connect(
+      new StreamableHTTPClientTransport(new URL('/mcp', base), {
+        requestInit: { headers: { Authorization: 'Bearer ' + otherToken } },
+      }),
+    );
+    try {
+      const [first, second] = await Promise.all([
+        client.callTool({ name: 'list_collections', arguments: {} }),
+        secondClient.callTool({ name: 'list_collections', arguments: {} }),
+      ]);
+      expect(first.isError).not.toBe(true);
+      expect(second.isError).not.toBe(true);
+      expect(JSON.stringify(first.structuredContent)).toContain(ownName);
+      expect(JSON.stringify(first.structuredContent)).not.toContain(otherName);
+      expect(JSON.stringify(second.structuredContent)).toContain(otherName);
+      expect(JSON.stringify(second.structuredContent)).not.toContain(ownName);
+    } finally {
+      await secondClient.close();
+      await prisma.collection.deleteMany({
+        where: {
+          name: { in: [ownName, otherName] },
+          ownerId: { in: [ownerId, otherId] },
+        },
+      });
+    }
   });
 
   it('ingests class exercises, handles repeated requests and preserves memberships and metadata', async () => {
