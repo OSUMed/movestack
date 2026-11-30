@@ -22,7 +22,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { useQuiet, useQuietStyles } from '@/hooks/useQuiet';
 import { haptics } from '@/lib/haptics';
-import { targetForItem } from '@/hooks/usePlanScheduler';
+import { targetForItem, targetForTodayItem } from '@/hooks/usePlanScheduler';
 import {
   BOARD_PAD,
   COL_GAP,
@@ -68,6 +68,8 @@ export type BoardActions = {
   menu: (item: PlanItem) => ContextMenuGroups;
   open: (item: PlanItem) => void;
   blocked: (item: PlanItem) => boolean[];
+  queuedMenu: (item: TodayItem) => ContextMenuGroups;
+  blockedQueued: (target: ReturnType<typeof targetForTodayItem>) => boolean[];
   reorder: (item: PlanItem, slot: number, ids: string[]) => void;
 };
 
@@ -487,21 +489,20 @@ function DayColumn({
               </Animated.View>
             );
           })}
-          {queued.map((item) => (
-            <Pressable
-              key={item.id}
-              accessibilityRole="button"
-              accessibilityHint="Opens exercise details"
-              style={styles.queuedCard}
-              onPress={() => onOpenQueued(item.exerciseId)}
-              disabled={dragging}
-            >
-              <Text style={styles.queuedName} numberOfLines={2}>
-                {item.exercise.name}
-              </Text>
-              <Text style={styles.queuedDetail}>On Today</Text>
-            </Pressable>
-          ))}
+          {queued.map((item) => {
+            const target = targetForTodayItem(item);
+            return (
+              <PlanEntityRow
+                key={item.id}
+                source={{ kind: 'today', target, assignmentId: item.id, date }}
+                detail="On Today"
+                open={() => onOpenQueued(item.exerciseId)}
+                menu={() => actions.queuedMenu(item)}
+                blocked={actions.blockedQueued(target)}
+                scrollGestures={[native, scrollGesture]}
+              />
+            );
+          })}
           <Animated.View pointerEvents="none" style={[styles.line, line]} />
         </Animated.ScrollView>
       </GestureDetector>
@@ -512,16 +513,6 @@ function DayColumn({
 const makeStyles = (q: QuietPalette) =>
   StyleSheet.create({
     board: { flex: 1, minHeight: 0 },
-    queuedCard: {
-      minHeight: CARD_H,
-      paddingHorizontal: space[2],
-      paddingVertical: space[1],
-      justifyContent: 'center',
-      borderRadius: radius.field,
-      backgroundColor: q.background,
-    },
-    queuedName: { ...type('label'), color: q.text },
-    queuedDetail: { ...type('meta'), color: q.secondary },
     toolbar: {
       flexDirection: 'row',
       alignItems: 'center',

@@ -62,6 +62,7 @@ function usePlanCache() {
     settle: (_data?: unknown, error?: unknown) =>
       Promise.all([
         client.invalidateQueries(filter),
+        client.invalidateQueries({ queryKey: ['practice', 'today', owner] }),
         error
           ? undefined
           : client.invalidateQueries({

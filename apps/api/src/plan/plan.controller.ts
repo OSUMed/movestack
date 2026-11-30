@@ -65,6 +65,16 @@ export class PlanController {
     return this.plan.copyDay(user.id, dto);
   }
 
+  @Patch('today/:id')
+  moveTodayItem(
+    @CurrentUser() user: SupabaseUser,
+    @Param('id', { schema: uuid }) id: string,
+    @Body({ schema: movePlanItemSchema })
+    dto: z.infer<typeof movePlanItemSchema>,
+  ) {
+    return this.plan.moveTodayItem(user.id, id, dto);
+  }
+
   // Declared before :id, mirroring exercises.controller.ts's bulk/update -
   // a literal path segment must not be swallowed by the :id param route.
   @Patch('reorder')

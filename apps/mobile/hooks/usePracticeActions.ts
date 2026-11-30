@@ -78,7 +78,10 @@ export function usePracticeActions() {
           await Promise.all(
             created.map((id) => apiClient.delete(`/practice/today/${id}`)),
           );
-          await refresh();
+          await Promise.all([
+            refresh(),
+            client.invalidateQueries({ queryKey: ['plan', 'list'] }),
+          ]);
         },
       );
     } catch {

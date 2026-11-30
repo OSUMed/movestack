@@ -34,14 +34,21 @@ export function usePractice(date: string | undefined) {
     mutationFn: (id: string) => apiClient.delete(`/practice/logs/${id}`),
     onSuccess: invalidate,
   });
+  const refreshAssignments = () =>
+    Promise.all([
+      invalidate(),
+      client.invalidateQueries({
+        queryKey: ['plan', 'list', session?.user.id],
+      }),
+    ]);
   const add = useMutation({
     mutationFn: (exerciseIds: string[]) =>
       apiClient.post('/practice/today', { exerciseIds, date }),
-    onSuccess: invalidate,
+    onSuccess: refreshAssignments,
   });
   const remove = useMutation({
     mutationFn: (id: string) => apiClient.delete(`/practice/today/${id}`),
-    onSuccess: invalidate,
+    onSuccess: refreshAssignments,
   });
 
   return { stats, today, complete, undo, add, remove };

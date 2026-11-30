@@ -254,6 +254,107 @@ describe('Authentication (e2e)', () => {
     ).toBe(1);
   });
 
+  it('moves exercises between Plan and Today as one assignment without moving practice logs', async () => {
+    const api = request(app.getHttpServer());
+    const alice = { Authorization: 'Bearer ' + signTestToken(aliceId) };
+    const bob = { Authorization: 'Bearer ' + signTestToken(bobId) };
+    const from = '2031-06-03';
+    const to = '2031-06-04';
+    const exercise = await prisma.exercise.create({
+      data: { ownerId: aliceId, name: 'Hip CARs scheduling fixture' },
+    });
+    const source = await prisma.todayItem.create({
+      data: {
+        ownerId: aliceId,
+        exerciseId: exercise.id,
+        scheduledFor: new Date(from),
+        position: 0,
+      },
+    });
+    const log = await prisma.practiceLog.create({
+      data: {
+        ownerId: aliceId,
+        exerciseId: exercise.id,
+        behavioralDate: new Date(from),
+      },
+    });
+    const path = '/plan/today/' + source.id;
+    const target = { targetType: 'exercise', targetId: exercise.id };
+    await api.patch(path).send({ date: to }).expect(401);
+    await api.patch(path).set(bob).send({ date: to }).expect(404);
+    await api.patch(path).set(alice).send({ date: from }).expect(400);
+
+    const duplicate = await api
+      .post('/plan')
+      .set(alice)
+      .send({ ...target, date: to })
+      .expect(201);
+    await api.patch(path).set(alice).send({ date: to }).expect(409);
+    expect(
+      await prisma.todayItem.findUnique({ where: { id: source.id } }),
+    ).not.toBeNull();
+    await api
+      .delete('/plan/' + (duplicate.body as { id: string }).id)
+      .set(alice)
+      .expect(204);
+
+    const moved = await api
+      .patch(path)
+      .set(alice)
+      .send({ date: to })
+      .expect(200);
+    const movedId = (moved.body as { id: string }).id;
+    const planPath = '/plan/' + movedId;
+    expect(
+      await prisma.todayItem.findUnique({ where: { id: source.id } }),
+    ).toBeNull();
+    const tomorrow = await api
+      .get('/practice/today')
+      .query({ date: to })
+      .set(alice)
+      .expect(200);
+    expect(tomorrow.body).toContainEqual(
+      expect.objectContaining({ exerciseId: exercise.id }),
+    );
+
+    await api.patch(planPath).set(alice).send({ date: from }).expect(200);
+    const today = await api
+      .get('/practice/today')
+      .query({ date: from })
+      .set(alice)
+      .expect(200);
+    const restored = (today.body as { id: string; exerciseId: string }[]).find(
+      (item) => item.exerciseId === exercise.id,
+    );
+    expect(restored).toBeDefined();
+    await api
+      .delete('/practice/today/' + restored!.id)
+      .set(alice)
+      .expect(204);
+    expect(
+      await prisma.planItem.findUnique({ where: { id: movedId } }),
+    ).toBeNull();
+
+    await api
+      .post('/practice/today')
+      .set(alice)
+      .send({ date: from, exerciseIds: [exercise.id] })
+      .expect(201);
+    const plan = await api
+      .get('/plan')
+      .query({ start: from, end: to })
+      .set(alice)
+      .expect(200);
+    expect(plan.body).toContainEqual(
+      expect.objectContaining({ ...target, date: from }),
+    );
+    expect(
+      await prisma.practiceLog.findUnique({ where: { id: log.id } }),
+    ).toMatchObject({
+      behavioralDate: new Date(from),
+    });
+  });
+
   it('accepts a valid token and scopes data to that user (two-user isolation)', async () => {
     const aliceToken = signTestToken(aliceId);
     const bobToken = signTestToken(bobId);

@@ -327,12 +327,11 @@ describe('PlanService', () => {
       targetType: 'exercise',
       targetId: otherExercise.id,
     });
-    const todayItem = await prisma.todayItem.create({
-      data: {
+    const todayItem = await prisma.todayItem.findFirstOrThrow({
+      where: {
         ownerId: aliceId,
         exerciseId: exercise.id,
         scheduledFor: new Date(today),
-        position: 0,
       },
     });
     const log = await prisma.practiceLog.create({
@@ -366,6 +365,15 @@ describe('PlanService', () => {
     expect(
       await prisma.todayItem.findUnique({ where: { id: todayItem.id } }),
     ).toBeTruthy();
+    expect(
+      await prisma.todayItem.count({
+        where: {
+          ownerId: aliceId,
+          exerciseId: exercise.id,
+          scheduledFor: { gte: new Date(tomorrow) },
+        },
+      }),
+    ).toBe(0);
     expect(
       await prisma.practiceLog.findUnique({ where: { id: log.id } }),
     ).toBeTruthy();

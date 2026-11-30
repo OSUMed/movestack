@@ -29,6 +29,7 @@ import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { usePlan } from '@/hooks/usePlan';
 import {
   targetForItem,
+  targetForTodayItem,
   usePlanScheduler,
   type PlanTarget,
 } from '@/hooks/usePlanScheduler';
@@ -48,7 +49,7 @@ import {
   todayQueueOnly,
 } from '@/lib/planWorkspace';
 import { dateLabel, localToday, shiftDate } from '@/lib/practiceHistory';
-import type { PlanItem } from '@/lib/types';
+import type { PlanItem, TodayItem } from '@/lib/types';
 import { space, type, type QuietPalette } from '@/theme/quietJoy';
 
 export default function PlanScreen() {
@@ -310,9 +311,33 @@ function Workspace() {
     );
   }
 
+  function queuedMenu(item: TodayItem): ContextMenuGroups {
+    const target = targetForTodayItem(item);
+    return [
+      [
+        {
+          label: 'Move to date…',
+          icon: calendarIcon,
+          onPress: () => {
+            Keyboard.dismiss();
+            setChoice({
+              title: 'Move to date',
+              initial: tomorrow,
+              unavailable: [today, ...onDates(target)],
+              onChoose: (date) =>
+                void scheduler.moveToday(item.id, today, date),
+            });
+          },
+        },
+      ],
+    ];
+  }
+
   function drop(source: DragSource, date: string, slot: number) {
     if (source.kind === 'browser')
       return void scheduler.add(source.target, date);
+    if (source.kind === 'today')
+      return void scheduler.moveToday(source.assignmentId, source.date, date);
     if (date !== source.item.date)
       return void scheduler.moveTo(source.item, date);
     scheduler.reorderWithin(
@@ -396,6 +421,12 @@ function Workspace() {
                       blocked: (item) =>
                         blocked(targetForItem(item), item.date),
                       reorder: scheduler.reorderWithin,
+                      queuedMenu,
+                      blockedQueued: (target) =>
+                        days.map(
+                          (date) =>
+                            date === today || onDates(target).includes(date),
+                        ),
                     }}
                   />
                 }

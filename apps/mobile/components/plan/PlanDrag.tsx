@@ -67,7 +67,8 @@ export const entityIcons = {
 
 export type DragSource =
   | { kind: 'browser'; target: PlanTarget }
-  | { kind: 'board'; target: PlanTarget; item: PlanItem };
+  | { kind: 'board'; target: PlanTarget; item: PlanItem }
+  | { kind: 'today'; target: PlanTarget; assignmentId: string; date: string };
 
 type NativeScrollGesture = ReturnType<typeof useNativeGesture>;
 const spring = { ...motion.springFallback, overshootClamping: true };
@@ -202,7 +203,11 @@ function useDragController({
     fingerX.set(absX);
     fingerY.set(absY);
     blocked.set(unavailable);
-    homeColumn.set(next.kind === 'board' ? days.indexOf(next.item.date) : -1);
+    homeColumn.set(
+      next.kind === 'browser'
+        ? -1
+        : days.indexOf(next.kind === 'board' ? next.item.date : next.date),
+    );
     width.set(previewWidth);
     opacity.set(1);
     scale.set(reducedMotion ? 1 : withTiming(1.025, { duration: 120 }));
