@@ -48,7 +48,9 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "release:ios": "eas build --platform ios --profile production --auto-submit",
+    "release:ota": "eas update --channel production --environment production --message"
   },
   "private": true,
   "expo": {
