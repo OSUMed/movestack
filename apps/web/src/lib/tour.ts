@@ -19,7 +19,7 @@ export const TOUR_STEPS: TourStepDef[] = [
     selector: '[data-tour="tour-today"]',
     title: 'Today',
     description:
-      'This is where your scheduled exercises show up each day. Tap Complete as you go - MoveStack tracks your practice from here.',
+      'This is where your scheduled exercises show up each day. Tap Complete as you go - MoveKeep tracks your practice from here.',
   },
   {
     id: 'exercises',

@@ -1,7 +1,7 @@
 {
   "name": "movestack-quick-tour",
   "version": "1.0.0",
-  "description": "MoveStack Quick Tour: simulator recording + Remotion rendering (tooling only, never shipped in the app)",
+  "description": "MoveKeep Quick Tour: simulator recording + Remotion rendering (tooling only, never shipped in the app)",
   "repository": {},
   "license": "UNLICENSED",
   "engines": {

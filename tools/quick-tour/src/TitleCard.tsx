@@ -3,9 +3,9 @@ import { Background } from "./Chapter";
 import { AUTUMN, FONTS } from "./theme";
 
 const CARDS = {
-  open: { title: "MoveStack", line: "A quick tour" },
+  open: { title: "MoveKeep", line: "A quick tour" },
   close: {
-    title: "MoveStack",
+    title: "MoveKeep",
     line: "Watch again in Settings",
   },
 };
