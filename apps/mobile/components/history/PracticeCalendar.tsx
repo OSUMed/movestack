@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { useQueries } from '@tanstack/react-query';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
+import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { useQuiet } from '@/hooks/useQuiet';
 import { useExercises } from '@/hooks/useExercises';
 import { useAuthStore } from '@/stores/authStore';
@@ -17,6 +24,7 @@ import { type } from '@/theme/quietJoy';
 
 export function PracticeCalendar() {
   const { q, gutter } = useQuiet();
+  const refresh = usePullRefresh('practice', 'exercises');
   const today = localToday();
   const currentStart = shiftDate(mondayOf(today), -14);
   const [start, setStart] = useState(currentStart);
@@ -52,6 +60,9 @@ export function PracticeCalendar() {
   }
   return (
     <ScrollView
+      refreshControl={
+        <RefreshControl {...refresh} tintColor={q.strongAccent} />
+      }
       contentContainerStyle={{
         paddingHorizontal: gutter,
         paddingTop: 12,

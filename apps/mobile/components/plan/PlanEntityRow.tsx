@@ -47,7 +47,7 @@ export function PlanEntityRow({
   const styles = useQuietStyles(makeStyles);
   const { q } = useQuiet();
   const drag = usePlanDrag();
-  const board = source.kind === 'board';
+  const board = source.kind !== 'browser';
   const lifted =
     drag.source?.kind === source.kind &&
     (source.kind === 'board' && drag.source.kind === 'board'

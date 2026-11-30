@@ -1,5 +1,5 @@
 import { dateLabel, shiftDate } from './practiceHistory';
-import type { PlanItem, PlanTargetType } from './types';
+import type { PlanItem, PlanTargetType, TodayItem } from './types';
 
 /**
  * Pure rules for the mobile Plan workspace: board geometry, hit testing,
@@ -304,4 +304,17 @@ export function cardActions(o: {
     [{ kind: 'details' }],
     [{ kind: 'remove' }],
   ];
+}
+
+/** Today also has its own queue. Show exercises without a matching Plan card. */
+export function todayQueueOnly(
+  planned: readonly PlanItem[],
+  queued: readonly TodayItem[],
+) {
+  const plannedExercises = new Set(
+    planned
+      .filter((item) => item.targetType === 'exercise')
+      .map((item) => item.targetId),
+  );
+  return queued.filter((item) => !plannedExercises.has(item.exerciseId));
 }

@@ -7,6 +7,7 @@ import {
   PRESS_SCALE,
   TENSION_FROM,
   fillWidth,
+  startDayGrab,
   stretchTarget,
   tensionTarget,
   thumbRightEdge,
@@ -17,6 +18,32 @@ import {
 const rest: ThumbInput = { stretch: 0, tension: 0, impact: 0, press: 0 };
 const shape = (patch: Partial<ThumbInput>, motion = 1) =>
   thumbShape({ ...rest, ...patch }, motion);
+
+describe('Start Day handle lift', () => {
+  it('raises the held thumb slightly above the original track', () => {
+    const held = startDayGrab(1, 1);
+    expect(held.scale).toBeCloseTo(1.1);
+    expect(held.shadowOpacity).toBeGreaterThan(0);
+    const top = PAD + HANDLE / 2 + held.translateY - (HANDLE * held.scale) / 2;
+    expect(top).toBeLessThan(0);
+    expect(top).toBeGreaterThan(-2);
+  });
+
+  it('eases the lift with the spring and caps it at the held state', () => {
+    expect(startDayGrab(0.5, 1).scale).toBeCloseTo(1.05);
+    expect(startDayGrab(1.1, 1)).toEqual(startDayGrab(1, 1));
+    expect(startDayGrab(-0.1, 1)).toEqual(startDayGrab(0, 1));
+  });
+
+  it('rests at the original size and respects Reduce Motion', () => {
+    expect(startDayGrab(0, 1)).toEqual(startDayGrab(1, 0));
+    expect(startDayGrab(1, 0)).toMatchObject({
+      scale: 1,
+      shadowOpacity: 0,
+      elevation: 0,
+    });
+  });
+});
 
 describe('thumbShape', () => {
   it('is perfectly round and centered at rest', () => {

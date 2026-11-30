@@ -1,7 +1,15 @@
+import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, type ComponentRef } from 'react';
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { HealthStatus } from '@/components/HealthStatus';
 import { CelebrationStyles } from '@/components/settings/CelebrationStyles';
 import { DaySettings } from '@/components/settings/DaySettings';
@@ -56,6 +64,7 @@ export function SettingsScreen() {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const { section } = useLocalSearchParams<{ section?: string }>();
   const styles = useQuietStyles(makeStyles);
+  const refresh = usePullRefresh('day', 'foundations', 'onboarding');
   const { q } = useQuiet();
   const mode = useThemeStore((s) => s.mode);
   const setMode = useThemeStore((s) => s.setMode);
@@ -82,6 +91,9 @@ export function SettingsScreen() {
 
   return (
     <ScrollView
+      refreshControl={
+        <RefreshControl {...refresh} tintColor={q.strongAccent} />
+      }
       ref={scroll}
       onContentSizeChange={() => {
         if (section === 'account')
@@ -92,6 +104,17 @@ export function SettingsScreen() {
       contentInsetAdjustmentBehavior="automatic"
     >
       <View style={{ gap: space[3] }}>
+        <Pressable
+          onPress={() => router.push('/quick-tour')}
+          accessibilityRole="button"
+          style={styles.card}
+        >
+          <Text style={styles.cardTitle}>Quick tour</Text>
+          <Text style={styles.cardSubtitle}>
+            A one-minute look at starting your day, practice, Focus, Plan and
+            progress.
+          </Text>
+        </Pressable>
         <StarterLibrarySettings />
         <FoundationsSettings />
       </View>
@@ -225,29 +248,44 @@ export function SettingsScreen() {
         </Pressable>
       </View>
 
-      <Text style={[styles.sectionLabel, styles.spaced]}>API ENVIRONMENT</Text>
-      <View style={styles.health}>
-        <HealthStatus />
-      </View>
-      <Pressable
-        style={[styles.card, baseUrl === DEFAULT_API_URL && styles.cardActive]}
-        onPress={() => setBaseUrl(DEFAULT_API_URL)}
-      >
-        <Text style={styles.cardTitle}>Production</Text>
-        <Text style={styles.cardSubtitle}>{DEFAULT_API_URL}</Text>
-      </Pressable>
-      <Pressable
-        style={[styles.card, baseUrl === LOCAL_API_URL && styles.cardActive]}
-        onPress={() => setBaseUrl(LOCAL_API_URL)}
-      >
-        <Text style={styles.cardTitle}>Local (iOS Simulator)</Text>
-        <Text style={styles.cardSubtitle}>{LOCAL_API_URL}</Text>
-      </Pressable>
-      <Text style={styles.note}>
-        A physical device can&apos;t reach &quot;localhost&quot; on your Mac -
-        use the Mac&apos;s LAN IP instead. The API choice resets when the app
-        restarts; your theme and sign-in are saved.
-      </Text>
+      {/* Development builds only: a TestFlight/App Store build always uses the
+          production API, so testers can't point it at a localhost that a
+          phone can't reach. */}
+      {__DEV__ && (
+        <>
+          <Text style={[styles.sectionLabel, styles.spaced]}>
+            API ENVIRONMENT
+          </Text>
+          <View style={styles.health}>
+            <HealthStatus />
+          </View>
+          <Pressable
+            style={[
+              styles.card,
+              baseUrl === DEFAULT_API_URL && styles.cardActive,
+            ]}
+            onPress={() => setBaseUrl(DEFAULT_API_URL)}
+          >
+            <Text style={styles.cardTitle}>Production</Text>
+            <Text style={styles.cardSubtitle}>{DEFAULT_API_URL}</Text>
+          </Pressable>
+          <Pressable
+            style={[
+              styles.card,
+              baseUrl === LOCAL_API_URL && styles.cardActive,
+            ]}
+            onPress={() => setBaseUrl(LOCAL_API_URL)}
+          >
+            <Text style={styles.cardTitle}>Local (iOS Simulator)</Text>
+            <Text style={styles.cardSubtitle}>{LOCAL_API_URL}</Text>
+          </Pressable>
+          <Text style={styles.note}>
+            A physical device can&apos;t reach &quot;localhost&quot; on your Mac
+            - use the Mac&apos;s LAN IP instead. The API choice resets when the
+            app restarts; your theme and sign-in are saved.
+          </Text>
+        </>
+      )}
     </ScrollView>
   );
 }

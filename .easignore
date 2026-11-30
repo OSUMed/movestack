@@ -1,0 +1,22 @@
+# EAS cloud-build archive. A .easignore replaces .gitignore for the upload, so
+# the gitignore rules are repeated here, plus everything a phone build never
+# needs: tutorial tooling, raw recordings, docs, and and the generated native folders. apps/web and apps/api stay because the
+# root lockfile lists them as workspaces.
+node_modules
+.env
+.env.*
+!.env.example
+dist/
+.next/
+out/
+coverage/
+.DS_Store
+*.pem
+*.tsbuildinfo
+apps/mobile/ios/
+apps/mobile/android/
+apps/api/src/generated/
+docs/
+tools/
+**/*.mp4
+**/recordings/

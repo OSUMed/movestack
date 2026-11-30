@@ -19,12 +19,15 @@ import Animated, {
 import { QuietButton } from '@/components/quiet/Button';
 import { Motif } from '@/components/quiet/Motif';
 import { useTheme } from '@/hooks/useTheme';
+import { signUpOutcome, signUpProblem } from '@/lib/authForm';
 import { supabase } from '@/lib/supabaseClient';
 import { quietPalette, radius, space, stroke, type } from '@/theme/quietJoy';
 import type { QuietPalette } from '@/theme/quietJoy';
 
 /**
- * Email/password sign-in - native counterpart to apps/web/src/app/login.
+ * Email/password sign-in and sign-up - native counterpart to
+ * apps/web/src/app/login and /signup (same Supabase calls, same 6-character
+ * minimum; the confirmation email is Supabase's own).
  * Always shown in Warm Forest, regardless of the signed-in-in device's own
  * theme choice (which is untouched here and simply takes over again once
  * signed in): the first thing anyone sees should feel like MoveStack, not
@@ -55,10 +58,43 @@ function LoginForm({ q }: { q: QuietPalette }) {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [mode, setMode] = useState<'signin' | 'signup'>('signin');
+  const [confirmSentTo, setConfirmSentTo] = useState<string | null>(null);
+  const signingUp = mode === 'signup';
+
+  function switchMode() {
+    setMode(signingUp ? 'signin' : 'signup');
+    setError(null);
+    setConfirmSentTo(null);
+  }
 
   async function handleSubmit() {
     setError(null);
+    if (signingUp) {
+      const problem = signUpProblem(email, password);
+      if (problem) {
+        setError(problem);
+        return;
+      }
+    }
     setSubmitting(true);
+    if (signingUp) {
+      const { data, error: signUpError } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+      });
+      setSubmitting(false);
+      if (signUpError) {
+        setError(signUpError.message);
+        return;
+      }
+      const outcome = signUpOutcome(data);
+      if (outcome === 'confirm-email') setConfirmSentTo(email.trim());
+      if (outcome === 'already-registered')
+        setError('That email already has an account. Log in instead.');
+      // 'signed-in': onAuthStateChange in app/_layout.tsx takes over.
+      return;
+    }
     const { error: signInError } = await supabase.auth.signInWithPassword({
       email: email.trim(),
       password,
@@ -86,82 +122,107 @@ function LoginForm({ q }: { q: QuietPalette }) {
         </View>
 
         <View style={styles.copy}>
-          <Text style={styles.subtitle}>Welcome back.</Text>
+          <Text style={styles.subtitle}>
+            {confirmSentTo
+              ? 'Check your email.'
+              : signingUp
+                ? 'Create your account.'
+                : 'Welcome back.'}
+          </Text>
         </View>
 
-        <View style={styles.form}>
-          {error ? (
-            <Text style={styles.error} accessibilityRole="alert">
-              {error}
+        {confirmSentTo ? (
+          <View style={styles.form}>
+            <Text style={styles.confirm} accessibilityRole="alert">
+              We sent a confirmation link to {confirmSentTo}. Open it, then come
+              back here and log in.
             </Text>
-          ) : null}
+            <QuietButton label="Back to log in" onPress={switchMode} />
+          </View>
+        ) : (
+          <View style={styles.form}>
+            {error ? (
+              <Text style={styles.error} accessibilityRole="alert">
+                {error}
+              </Text>
+            ) : null}
 
-          <View style={styles.field}>
-            <Text style={styles.label}>Email</Text>
-            <TextInput
-              style={styles.input}
-              value={email}
-              onChangeText={setEmail}
-              placeholder="you@example.com"
-              placeholderTextColor={q.muted}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              keyboardType="email-address"
-              textContentType="emailAddress"
-              accessibilityLabel="Email"
+            <View style={styles.field}>
+              <Text style={styles.label}>Email</Text>
+              <TextInput
+                style={styles.input}
+                value={email}
+                onChangeText={setEmail}
+                placeholder="you@example.com"
+                placeholderTextColor={q.muted}
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
+                keyboardType="email-address"
+                textContentType="emailAddress"
+                accessibilityLabel="Email"
+              />
+            </View>
+
+            <View style={styles.field}>
+              <Text style={styles.label}>Password</Text>
+              <View style={styles.passwordRow}>
+                <TextInput
+                  style={[styles.input, styles.passwordInput]}
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPassword}
+                  autoComplete={signingUp ? 'new-password' : 'password'}
+                  textContentType={signingUp ? 'newPassword' : 'password'}
+                  accessibilityLabel="Password"
+                  onSubmitEditing={() => canSubmit && void handleSubmit()}
+                />
+                <Pressable
+                  onPress={() => setShowPassword((v) => !v)}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showPassword ? 'Hide password' : 'Show password'
+                  }
+                  style={styles.toggle}
+                >
+                  <SymbolView
+                    name={{
+                      ios: showPassword ? 'eye.slash' : 'eye',
+                      android: showPassword ? 'visibility_off' : 'visibility',
+                      web: showPassword ? 'visibility_off' : 'visibility',
+                    }}
+                    size={18}
+                    tintColor={q.secondary}
+                  />
+                </Pressable>
+              </View>
+            </View>
+
+            <View style={styles.submitRow}>
+              {submitting ? (
+                <View style={styles.submitting}>
+                  <ActivityIndicator color={q.onAccent} />
+                </View>
+              ) : (
+                <QuietButton
+                  label={signingUp ? 'Sign up' : 'Log in'}
+                  onPress={() => void handleSubmit()}
+                  disabled={!canSubmit}
+                />
+              )}
+            </View>
+            <QuietButton
+              label={
+                signingUp
+                  ? 'Already have an account? Log in'
+                  : 'New to MoveStack? Sign up'
+              }
+              variant="text"
+              onPress={switchMode}
             />
           </View>
-
-          <View style={styles.field}>
-            <Text style={styles.label}>Password</Text>
-            <View style={styles.passwordRow}>
-              <TextInput
-                style={[styles.input, styles.passwordInput]}
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry={!showPassword}
-                autoComplete="password"
-                textContentType="password"
-                accessibilityLabel="Password"
-                onSubmitEditing={() => canSubmit && void handleSubmit()}
-              />
-              <Pressable
-                onPress={() => setShowPassword((v) => !v)}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel={
-                  showPassword ? 'Hide password' : 'Show password'
-                }
-                style={styles.toggle}
-              >
-                <SymbolView
-                  name={{
-                    ios: showPassword ? 'eye.slash' : 'eye',
-                    android: showPassword ? 'visibility_off' : 'visibility',
-                    web: showPassword ? 'visibility_off' : 'visibility',
-                  }}
-                  size={18}
-                  tintColor={q.secondary}
-                />
-              </Pressable>
-            </View>
-          </View>
-
-          <View style={styles.submitRow}>
-            {submitting ? (
-              <View style={styles.submitting}>
-                <ActivityIndicator color={q.onAccent} />
-              </View>
-            ) : (
-              <QuietButton
-                label="Log in"
-                onPress={() => void handleSubmit()}
-                disabled={!canSubmit}
-              />
-            )}
-          </View>
-        </View>
+        )}
       </Animated.View>
     </KeyboardAvoidingView>
   );
@@ -212,6 +273,7 @@ const makeStyles = (q: QuietPalette) =>
       ...type('meta'),
       color: q.danger,
     },
+    confirm: { ...type('body'), color: q.text, textAlign: 'center' },
     submitRow: { marginTop: space[2] },
     submitting: {
       minHeight: 48,

@@ -253,15 +253,40 @@ export class PracticeService {
         })),
         skipDuplicates: true,
       });
+      if (ids.length) {
+        const { _max } = await tx.planItem.aggregate({
+          where: { ownerId, date: scheduledFor },
+          _max: { position: true },
+        });
+        const first = (_max.position ?? -1) + 1;
+        await tx.planItem.createMany({
+          data: ids.map((exerciseId, index) => ({
+            ownerId,
+            date: scheduledFor,
+            targetType: 'exercise',
+            targetId: exerciseId,
+            position: first + index,
+          })),
+          skipDuplicates: true,
+        });
+      }
       return { added: ids.length };
     });
   }
   remove(ownerId: string, id: string) {
     return this.locked(ownerId, async (tx) => {
-      const { count } = await tx.todayItem.deleteMany({
-        where: { ownerId, id },
+      const item = await tx.todayItem.findFirst({ where: { ownerId, id } });
+      if (!item) return { removed: false };
+      await tx.planItem.deleteMany({
+        where: {
+          ownerId,
+          date: item.scheduledFor,
+          targetType: 'exercise',
+          targetId: item.exerciseId,
+        },
       });
-      return { removed: count > 0 };
+      await tx.todayItem.delete({ where: { id } });
+      return { removed: true };
     });
   }
   reorder(ownerId: string, date: string, exerciseIds: string[]) {

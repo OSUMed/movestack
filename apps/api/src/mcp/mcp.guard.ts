@@ -43,19 +43,23 @@ export class McpGuard implements CanActivate {
       throw new ForbiddenException('MCP origin is not allowed');
     }
 
-    const ownerId = this.config.get('MCP_OWNER_ID', { infer: true });
-    const digest = this.config.get('MCP_PAT_SHA256', { infer: true });
-    const auth = request.get('authorization');
-    const token = auth?.match(/^Bearer ([a-f0-9]{64})$/i)?.[1];
-    if (
-      !ownerId ||
-      !digest ||
-      !token ||
-      !timingSafeEqual(
-        createHash('sha256').update(token).digest(),
-        Buffer.from(digest, 'hex'),
-      )
-    ) {
+    const token = request
+      .get('authorization')
+      ?.match(/^Bearer ([a-f0-9]{64})$/i)?.[1];
+    let ownerId: string | undefined;
+    if (token) {
+      const digest = createHash('sha256').update(token).digest();
+      for (const credential of this.config.get('MCP_CREDENTIALS', {
+        infer: true,
+      })) {
+        if (
+          timingSafeEqual(digest, Buffer.from(credential.tokenSha256, 'hex'))
+        ) {
+          ownerId = credential.userId;
+        }
+      }
+    }
+    if (!ownerId) {
       response.setHeader('WWW-Authenticate', 'Bearer realm="MoveStack MCP"');
       throw new UnauthorizedException(
         'A valid MoveStack MCP token is required',

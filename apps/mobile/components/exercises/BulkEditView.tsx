@@ -1,9 +1,11 @@
+import { usePullRefresh } from '@/hooks/usePullRefresh';
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  RefreshControl,
   Pressable,
   StyleSheet,
   Text,
@@ -58,6 +60,7 @@ const TABS: { value: StatusTab; label: string }[] = [
 export function BulkEditView() {
   const router = useRouter();
   const styles = useQuietStyles(makeStyles);
+  const refresh = usePullRefresh('exercises', 'collections');
   const { q, gutter } = useQuiet();
   const {
     data: exercises,
@@ -202,6 +205,9 @@ export function BulkEditView() {
         {header}
       </View>
       <FlatList
+        refreshControl={
+          <RefreshControl {...refresh} tintColor={q.strongAccent} />
+        }
         data={visible}
         keyExtractor={(e) => e.id}
 
