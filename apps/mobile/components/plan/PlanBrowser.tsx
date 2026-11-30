@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Keyboard,
   FlatList,
+  RefreshControl,
   Pressable,
   StyleSheet,
   Text,
@@ -117,12 +118,14 @@ export function PlanBrowser({
   actions,
   external,
   onClearExternal,
+  refresh,
 }: {
   today: string;
   destination: string;
   actions: PlanBrowserActions;
   external: PlanTarget | null;
   onClearExternal: () => void;
+  refresh: { refreshing: boolean; onRefresh: () => void };
 }) {
   const styles = useQuietStyles(makeStyles);
   const { q } = useQuiet();
@@ -490,6 +493,9 @@ export function PlanBrowser({
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             scrollEnabled={!dragging}
+            refreshControl={
+              <RefreshControl {...refresh} tintColor={q.strongAccent} />
+            }
             scrollEventThrottle={16}
             onScroll={(e) => {
               offsets.current[listKey] = Math.max(
