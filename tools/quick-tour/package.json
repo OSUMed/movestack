@@ -35,7 +35,11 @@
     "tour:upload": "node scripts/upload.mjs",
     "build": "remotion bundle",
     "upgrade": "remotion upgrade",
-    "lint": "eslint src && tsc"
+    "lint": "eslint src && tsc",
+    "gs:seed": "node scripts/seed-gs.mjs",
+    "gs:record": "node scripts/record-gs.mjs && node scripts/gs-edit.mjs",
+    "gs:render": "remotion render GettingStarted out/getting-started.mp4 --codec=h264 --crf=26 --license-key=free-license",
+    "gs:upload": "node scripts/upload.mjs out/getting-started.mp4 movekeep-getting-started.mp4"
   },
   "allowScripts": {
     "esbuild": false

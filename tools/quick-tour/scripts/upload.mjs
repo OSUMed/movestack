@@ -5,10 +5,13 @@ import { join } from "node:path";
 import { ROOT, signIn, supabaseConfig } from "./env.mjs";
 
 const CURRENT = "movestack-quick-tour.mp4";
+const GETTING_STARTED = "movekeep-getting-started.mp4";
+/** The live objects the app plays; these are replaced in place. */
+const LIVE = [CURRENT, GETTING_STARTED];
 const object = process.argv[3] ?? CURRENT;
 if (
   ![
-    CURRENT,
+    ...LIVE,
     "movestack-quick-tour-v1.mp4",
     "movestack-quick-tour-v2.mp4",
   ].includes(object)
@@ -26,7 +29,7 @@ const res = await fetch(`${url}/storage/v1/object/tutorials/${object}`, {
     Authorization: `Bearer ${token}`,
     "Content-Type": "video/mp4",
     "Cache-Control": "max-age=300",
-    "x-upsert": object === CURRENT ? "true" : "false",
+    "x-upsert": LIVE.includes(object) ? "true" : "false",
   },
   body: bytes,
 });

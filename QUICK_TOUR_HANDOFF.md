@@ -159,3 +159,40 @@ using the stable URL.
 
 - [V2 release](https://wujaixtozyjfthofmrbu.supabase.co/storage/v1/object/public/tutorials/movestack-quick-tour-v2.mp4)
 - [Stable in-app video](https://wujaixtozyjfthofmrbu.supabase.co/storage/v1/object/public/tutorials/movestack-quick-tour.mp4)
+
+## 8. Getting Started video and music (2026-11-30)
+
+A second tutorial, complementary to the Quick Tour: the Quick Tour shows what the app can do, Getting Started shows how to use it consistently. Both play from Settings > Learn MoveKeep.
+
+**Hosted:** https://wujaixtozyjfthofmrbu.supabase.co/storage/v1/object/public/tutorials/movekeep-getting-started.mp4 (68.7 s, 1080x1920, 5.8 MB). The Quick Tour object was re-rendered with the same V2 footage and timing plus music (52.2 s, 3.9 MB); the previous file is not kept in Storage.
+
+**Chapters** (one example collection throughout, every number a genuine result of the demo seed and the on-camera actions):
+
+1. Set your foundation: Collections, Foundations filter, then Edit and Shoulder mobility's weekly target 0 to 2.
+2. Collection goals: Shoulder mobility shows 0 of 2; Shoulder rotations, Just did it; the collection shows 1 of 2.
+3. Build consistency: Start day, two check-offs, Past practice logs Calf raises on the previous Sunday, End day and the Weekly Journey.
+4. Personal goals: Edit, Single-leg balance weekly target 0 to 2 and priority +1, Save; Just did it shows 1 of 2 planned practices, and its collection (Balance & Single-leg Control) shows 1 of 1.
+5. Grow your library: Add exercise "Band pull-apart(s)" into Shoulder mobility with no weekly target.
+
+**Commands** (from `tools/quick-tour/`, Node 24, recording simulator signed in as the demo account with Light mode, Autumn Café and Autumn leaves):
+
+```bash
+npm run gs:seed      # resets the demo account to the Getting Started state (run by gs:record too)
+npm run gs:record    # records the five chapters, then cuts automation idle time (gs-edit.mjs)
+ONLY=gs-5-library node scripts/record-gs.mjs && node scripts/gs-edit.mjs   # re-record one chapter
+npm run gs:render    # out/getting-started.mp4
+npm run gs:upload    # replaces the hosted Getting Started object
+```
+
+**Files:** `scripts/seed-gs.mjs`, `scripts/record-gs.mjs`, `scripts/gs-edit.mjs` (builds the edit manifest from each touch log: every interaction keeps a short lead-in and enough time after it for the app to respond; only idle time spent reading the screen is cut; originals are kept in `out/raw/`), and in `src/`: `GS_CHAPTERS` in `chapters.ts`, a second composition `GettingStarted` in `Root.tsx`, mid-chapter captions (`caption` events) in `Chapter.tsx`.
+
+**Music:** `scripts/make-music.py` synthesizes the track from scratch (soft electric piano and pad, 72 BPM, Fmaj9 - Am7 - Dm9 - Bbmaj7, gentle reverb), so it is owned outright with no license to track. Regenerate with `uv run --with numpy python scripts/make-music.py`, then `afconvert -f m4af -d aac -b 96000 out/quiet-joy.wav public/music/quiet-joy.m4a`. Both compositions play it at 0.55 with fades.
+
+**App:** Settings > Learn MoveKeep has two cards (Quick tour, Getting started) that open `/quick-tour?video=...`. The player's speaker button toggles sound; it starts muted and the choice is remembered on the device for both videos (`stores/tutorialStore.ts`).
+
+**Known limitations:**
+
+- **Seed renames make Foundations re-add copies.** Each Foundations install adds a fresh copy of an exercise the seed renamed. `seed-gs.mjs` deletes the unkeyed same-named copies each run (demo account only); `seed.mjs` (Quick Tour) does not, so run `gs:seed` after it before recording Getting Started.
+- **Weeks start on Monday.** Recorded on a Monday, past practice for "yesterday" lands in the previous week, so it does not raise this week's numbers; the caption says only "Forgot to log one? Add it later."
+- **idb can drop a final keystroke**, hence "Band pull-apart" in the current take; the seed and recorder accept both spellings.
+- **Length is 68.7 s**, over the 60 s goal; chapters 3 and 4 play up to 1.5x speed to keep it there.

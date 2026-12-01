@@ -66,7 +66,7 @@ export const Chapter: React.FC<{ chapter: ChapterData; index: number }> = ({
             color: AUTUMN.primary,
           }}
         >
-          {index + 1} of 5
+          {index + 1} of {chapter.total}
         </div>
         <div
           style={{
@@ -88,7 +88,7 @@ export const Chapter: React.FC<{ chapter: ChapterData; index: number }> = ({
             marginTop: 10,
           }}
         >
-          {chapter.caption}
+          <Caption chapter={chapter} />
         </div>
       </div>
       <Phone>
@@ -100,6 +100,26 @@ export const Chapter: React.FC<{ chapter: ChapterData; index: number }> = ({
       </Phone>
     </AbsoluteFill>
   );
+};
+
+/** The caption in effect now: the chapter's own, or the latest "caption"
+ * event's, cross-fading over a third of a second when it changes. */
+const Caption: React.FC<{ chapter: ChapterData }> = ({ chapter }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const now = chapter.start + (frame / fps) * chapter.playbackRate;
+  let text: string = chapter.caption;
+  let since = -Infinity;
+  for (const e of chapter.events)
+    if (e.kind === "caption" && e.label && e.t <= now) {
+      text = e.label;
+      since = e.t;
+    }
+  const age = ((now - since) / chapter.playbackRate) * fps;
+  const shown = Number.isFinite(since)
+    ? interpolate(age, [0, fps / 3], [0, 1], clamp)
+    : 1;
+  return <span style={{ opacity: shown }}>{text}</span>;
 };
 
 const Phone: React.FC<{ children: React.ReactNode }> = ({ children }) => (

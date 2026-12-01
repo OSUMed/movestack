@@ -29,6 +29,40 @@ export const CHAPTERS = [
   },
 ] as const;
 
+/** Getting Started: how to use the app consistently (the Quick Tour shows
+ * what it can do). Recorded by scripts/record-gs.mjs, edited by gs-edit.mjs;
+ * a chapter's caption can change mid-chapter through "caption" events. */
+export const GS_CHAPTERS = [
+  {
+    recording: "gs-1-foundation",
+    title: "Set your foundation",
+    caption: "Start from Foundations, or your own.",
+  },
+  {
+    recording: "gs-2-collection-goal",
+    title: "Collection goals",
+    caption: "Any exercise contributes to its collection goal.",
+  },
+  {
+    recording: "gs-3-daily",
+    title: "Build consistency",
+    caption: "Complete exercises throughout the week.",
+  },
+  {
+    recording: "gs-4-personal",
+    title: "Personal goals",
+    caption: "Add individual goals when you want more specificity.",
+  },
+  {
+    recording: "gs-5-library",
+    title: "Grow your library",
+    caption: "Save new exercises as you discover them.",
+  },
+] as const;
+
+/** Getting Started chapters carry more steps, so each may run longer. */
+export const GS_MAX_CHAPTER_SECONDS = 16;
+
 /** Timing budget: the whole tour stays under 60 seconds. */
 export const TIMING = {
   fps: 30,
@@ -48,7 +82,8 @@ export const TIMING = {
   maxZoom: 1.15,
 };
 
-/** One touch or moment from a recording's log (scripts/sim.mjs). Times are
+/** One touch or moment from a recording's log (scripts/sim.mjs). A
+ * "caption" event switches the chapter caption to `label` from time `t`. Times are
  * seconds into the recording; positions are simulator points (402 x 874).
  * - tap / swipe: a real interaction, drawn as a touch indicator.
  * - begin / end: where the chapter starts and stops in the recording.
@@ -57,7 +92,7 @@ export const TIMING = {
  *   frame's top-left and size) for `d` seconds. */
 export type TourEvent = {
   t: number;
-  kind: "tap" | "swipe" | "begin" | "end" | "zoom" | "highlight";
+  kind: "tap" | "swipe" | "begin" | "end" | "zoom" | "highlight" | "caption";
   x?: number;
   y?: number;
   toX?: number;
@@ -81,6 +116,8 @@ export type ChapterData = {
   events: TourEvent[];
   /** False until the chapter has been recorded (Studio still opens). */
   recorded: boolean;
+  /** How many chapters the video has (for "2 of 5"). */
+  total: number;
 };
 
 /** Simulator screen in points, and the recording's pixel scale. */

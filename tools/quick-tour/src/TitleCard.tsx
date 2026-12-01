@@ -11,11 +11,13 @@ const CARDS = {
 };
 
 /** The opening and closing cards: a word or two, settling into place. */
-export const TitleCard: React.FC<{ variant: keyof typeof CARDS }> = ({
-  variant,
-}) => {
+export const TitleCard: React.FC<{
+  variant: keyof typeof CARDS;
+  line?: string;
+}> = ({ variant, line: lineOverride }) => {
   const frame = useCurrentFrame();
-  const { title, line } = CARDS[variant];
+  const { title } = CARDS[variant];
+  const line = lineOverride ?? CARDS[variant].line;
   const rise = (delay: number) =>
     interpolate(frame, [delay, delay + 18], [0, 1], {
       extrapolateLeft: "clamp",

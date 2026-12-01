@@ -106,18 +106,26 @@ export function SettingsScreen() {
       contentContainerStyle={styles.content}
       contentInsetAdjustmentBehavior="automatic"
     >
+      <Text style={styles.sectionLabel}>LEARN MOVEKEEP</Text>
       <View style={{ gap: space[3] }}>
         <Pressable
-          onPress={() => router.push('/quick-tour')}
+          onPress={() => router.push('/quick-tour?video=quick-tour')}
           accessibilityRole="button"
           style={styles.card}
         >
           <Text style={styles.cardTitle}>Quick tour</Text>
-          <Text style={styles.cardSubtitle}>
-            A one-minute look at starting your day, practice, Focus, Plan and
-            progress.
-          </Text>
+          <Text style={styles.cardSubtitle}>Explore the features (~1 min)</Text>
         </Pressable>
+        <Pressable
+          onPress={() => router.push('/quick-tour?video=getting-started')}
+          accessibilityRole="button"
+          style={styles.card}
+        >
+          <Text style={styles.cardTitle}>Getting started</Text>
+          <Text style={styles.cardSubtitle}>Learn the system (~1 min)</Text>
+        </Pressable>
+      </View>
+      <View style={[{ gap: space[3] }, styles.spaced]}>
         <StarterLibrarySettings />
         <FoundationsSettings />
       </View>
