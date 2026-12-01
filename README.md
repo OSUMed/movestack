@@ -4,7 +4,7 @@ MoveKeep is a cross-platform movement and exercise tracker designed to help user
 
 ## Product Demo
 
-- [Getting Started](https://wujaixtozyjfthofmrbu.supabase.co/storage/v1/object/public/tutorials/movekeep-getting-started.mp4) — Setting up and beginning your movement practice.
+- [Getting Started](https://wujaixtozyjfthofmrbu.supabase.co/storage/v1/object/public/tutorials/movekeep-getting-started-v3.mp4) — Setting up and beginning your movement practice.
 - [Quick Tour](https://wujaixtozyjfthofmrbu.supabase.co/storage/v1/object/public/tutorials/movestack-quick-tour.mp4) — An overview of the application and its core features.
 
 ## Motivation
