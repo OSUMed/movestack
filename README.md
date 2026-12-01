@@ -1,29 +1,88 @@
-# MoveStack
+# MoveKeep
 
-A movement practice tracker for mobility exercises, workout drills, and coaching insights.
+MoveKeep is a cross-platform movement and exercise tracker designed to help users build strong, resilient, and physically capable bodies through curated exercise collections, personalized routines, and habit formation.
 
-Next.js (static) + shadcn/Tailwind frontend, NestJS + Prisma API, PostgreSQL. See [CLAUDE.md](CLAUDE.md) for architecture and conventions, [docs/product.md](docs/product.md) for the product vision, and [docs/deployment.md](docs/deployment.md) for hosting.
+## Product Demo
 
-## Local setup
+- [Getting Started](https://wujaixtozyjfthofmrbu.supabase.co/storage/v1/object/public/tutorials/movekeep-getting-started.mp4) — Setting up and beginning your movement practice.
+- [Quick Tour](https://wujaixtozyjfthofmrbu.supabase.co/storage/v1/object/public/tutorials/movestack-quick-tour.mp4) — An overview of the application and its core features.
 
-Requires Node 24 (`nvm use`). Local and deployed frontends use the same production Render API and Supabase project for this course project.
+## Motivation
+
+Traditional fitness applications primarily focus on workout performance, strength progression, and calorie expenditure. MoveKeep focuses on a complementary problem: helping users consistently practice the movements and exercises that build physical capability over time.
+
+The product draws on principles from behavioral science, exercise physiology, and habit formation to make daily movement engaging, intentional, and sustainable.
+
+## Core Features
+
+- **Exercise Library:** Organize and manage exercises with customizable priorities and collections.
+- **Daily Practice:** Build personalized movement routines and track exercise completion.
+- **Progress Tracking:** Visualize practice history, consistency, and progress toward weekly goals.
+- **Behavioral Design:** Reduce friction through daily rituals, interactive feedback, and completion celebrations.
+- **Cross-Platform Experience:** Access a shared movement practice across web and mobile applications.
+
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Web | Next.js, React, TypeScript, shadcn/ui, Tailwind CSS |
+| Mobile | React Native, TypeScript |
+| Backend | NestJS, REST API, Prisma ORM |
+| Database | PostgreSQL, Supabase |
+| Infrastructure | Render, Supabase |
+| Testing | Automated tests, API end-to-end tests |
+
+## Architecture & Engineering Decisions
+
+MoveKeep uses a monorepo architecture with dedicated web, mobile, and backend applications.
+
+- **Shared Backend:** A centralized NestJS API supports consistent business logic and data across platforms.
+- **Relational Data Model:** PostgreSQL and Prisma manage exercises, collections, routines, and practice history.
+- **Data Integrity:** Transactional updates support reliable bulk exercise management.
+- **Deployment Simplicity:** Static web delivery and managed backend infrastructure minimize operational overhead.
+- **Test Isolation:** Automated database tests use isolated PostgreSQL instances to protect production data.
+
+## Product Design Decisions
+
+MoveKeep prioritizes consistency over exhaustive fitness metrics. Rather than expanding into a comprehensive fitness platform, the product focuses on reducing the friction between knowing which exercises to perform and consistently performing them.
+
+The experience emphasizes minimal interfaces, intentional daily routines, meaningful progress visualization, and positive reinforcement.
+
+## Project Status
+
+MoveKeep is an actively developed personal project with web and mobile applications. Current development focuses on refining the exercise collection system, improving cross-platform consistency, and enhancing the daily practice experience.
+
+## Local Development
+
+Requires Node.js 24 (`nvm use`).
+
+Local and deployed frontends currently use the same Render API and Supabase project.
 
 ```bash
 npm install
-cp apps/web/.env.example apps/web/.env.local # only if not already configured
-# Set the existing Supabase project URL and publishable key in .env.local.
-npm run dev # web on :3000, using the production API
+cp apps/web/.env.example apps/web/.env.local
+npm run dev
 ```
 
-Visit http://localhost:3000. No local API or Docker is needed for everyday use. Changes made locally affect the same data as the deployed site.
+Configure the Supabase project URL and publishable key in `.env.local` before starting the application.
 
-`npm run dev:local` retains the optional local API/database workflow. Automated database tests still use isolated local Postgres; they must not run against production.
+Visit [http://localhost:3000](http://localhost:3000).
 
-## Common commands
+No local API or Docker is required for the default development workflow. Local changes affect the same data as the deployed application.
 
-| Command                                 | Purpose                                                 |
-| --------------------------------------- | ------------------------------------------------------- |
-| `npm run check`                         | Format check, lint, typecheck, tests, production builds |
-| `npm run test:e2e`                      | API end-to-end tests                                    |
-| `npm run db:migrate -- --name <change>` | Create and apply a Prisma migration                     |
-| `npm run db:down`                       | Stop the local database                                 |
+For isolated local API and database development, use:
+
+```bash
+npm run dev:local
+```
+
+Automated database tests must not run against production.
+
+## Common Commands
+
+| Command | Purpose |
+|---|---|
+| `npm run check` | Format check, lint, typecheck, tests, production builds |
+| `npm run test:e2e` | API end-to-end tests |
+| `npm run db:migrate -- --name <change>` | Create and apply a Prisma migration |
+| `npm run db:down` | Stop the local database |
