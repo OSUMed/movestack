@@ -48,15 +48,34 @@ MoveKeep prioritizes consistency over exhaustive fitness metrics. Rather than ex
 
 The experience emphasizes minimal interfaces, intentional daily routines, meaningful progress visualization, and positive reinforcement.
 
+## MCP Integration
+
+The NestJS API includes an MCP server at `/mcp` (official TypeScript MCP SDK, Streamable HTTP). An AI assistant such as Claude can use it to search and create exercises, attach video links, add exercises to collections, schedule practice, log completions, and read practice history and analytics.
+
+This is how exercises found on social media get into the library: give the assistant an Instagram or TikTok post's link and what it shows, and it creates the exercise with its instructions and source link. Creating an exercise reuses an existing one with the same name rather than adding a duplicate.
+
+- **Implemented:** bearer-token access for up to four accounts, each configured on the server by the operator. The server does not fetch links itself; the assistant reads the post and sends structured data. In the app, YouTube and Vimeo links play inline; other links, including Instagram and TikTok, open in the in-app browser.
+- **Not implemented:** self-service connection through OAuth. Accounts are set up by hand, so clients that require OAuth, such as ChatGPT's custom connectors, cannot connect.
+
+## AI-Assisted Development
+
+MoveKeep is built with AI coding agents. The agents generated the implementation code under my direction; I did not write it by hand.
+
+I directed development using the architectural patterns and technologies I work with professionally, particularly React, NestJS, and PostgreSQL. My contributions were the product requirements, architectural decisions, technical direction, testing, troubleshooting, and UX iteration.
+
+I set up the infrastructure, developer tooling, and deployment myself, including Supabase, Render, the MCP configuration, local development, and App Store Connect.
+
 ## Project Status
 
-MoveKeep is an actively developed personal project with web and mobile applications. Current development focuses on refining the exercise collection system, improving cross-platform consistency, and enhancing the daily practice experience.
+MoveKeep is an actively developed personal project, not a commercial product. The iOS app is available through TestFlight to a small group of friends. Current development focuses on refining the exercise collection system, improving cross-platform consistency, and enhancing the daily practice experience.
 
 ## Local Development
 
 Requires Node.js 24 (`nvm use`).
 
-Local and deployed frontends currently use the same Render API and Supabase project.
+### Default: shared production backend
+
+By default, the local web app uses the deployed Render API and the production Supabase project. There is no separate development database.
 
 ```bash
 npm install
@@ -68,13 +87,20 @@ Configure the Supabase project URL and publishable key in `.env.local` before st
 
 Visit [http://localhost:3000](http://localhost:3000).
 
-No local API or Docker is required for the default development workflow. Local changes affect the same data as the deployed application.
+This needs no local API or Docker, and frontend work runs against real data. The tradeoff is that anything you create, edit, or delete locally changes the same data as the deployed apps.
 
-For isolated local API and database development, use:
+### Isolated: local API and database
+
+To keep data local, run the API against the Docker Compose PostgreSQL database (port 5433):
 
 ```bash
-npm run dev:local
+npm run db:up
+cp apps/api/.env.example apps/api/.env
+npm run db:local-setup -w apps/api   # once: local auth stub, migrations, grants, seed data
+npm run dev:local                    # API on :3001 and web on :3000
 ```
+
+Set `NEXT_PUBLIC_API_URL=http://localhost:3001` in `apps/web/.env.local` so the web app uses the local API. Sign-in still goes through Supabase Auth; exercise and practice data stay in the local database. Schema changes (`npm run db:migrate`) should be made here.
 
 Automated database tests must not run against production.
 
