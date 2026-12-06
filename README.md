@@ -1,6 +1,8 @@
 # MoveKeep
 
-MoveKeep is a cross-platform movement and exercise tracker designed to help users build strong, resilient, and physically capable bodies through curated exercise collections, personalized routines, and habit formation.
+MoveKeep is a cross-platform exercise tracker initially built to help me stay consistent with my rehabilitation exercises.
+
+The app focuses on exercise completion rather than traditional fitness metrics like reps and weights. It also provides a way to collect, organize, and regularly practice exercises learned from physical therapy, fitness classes, and online resources.
 
 ## Product Demo
 
@@ -9,9 +11,11 @@ MoveKeep is a cross-platform movement and exercise tracker designed to help user
 
 ## Motivation
 
-Traditional fitness applications primarily focus on workout performance, strength progression, and calorie expenditure. MoveKeep focuses on a complementary problem: helping users consistently practice the movements and exercises that build physical capability over time.
+I started building MoveKeep after reinjuring myself due to not keeping up with my rehabilitation exercises.
 
-The product draws on principles from behavioral science, exercise physiology, and habit formation to make daily movement engaging, intentional, and sustainable.
+I didn't need an application to track how much weight I lifted or how many reps I completed. I needed something that helped me stay consistent with the exercises themselves.
+
+As I continued developing the app, I expanded it to accommodate exercises I learned from fitness classes, coaches, and social media. This eventually led to the development of an MCP server to make adding and organizing exercises easier.
 
 ## Core Features
 
@@ -44,9 +48,11 @@ MoveKeep uses a monorepo architecture with dedicated web, mobile, and backend ap
 
 ## Product Design Decisions
 
-MoveKeep prioritizes consistency over exhaustive fitness metrics. Rather than expanding into a comprehensive fitness platform, the product focuses on reducing the friction between knowing which exercises to perform and consistently performing them.
+MoveKeep prioritizes exercise completion and consistency over performance metrics.
 
-The experience emphasizes minimal interfaces, intentional daily routines, meaningful progress visualization, and positive reinforcement.
+The app draws on principles from behavioral science and habit formation to reduce the friction of daily exercise. This includes simple daily routines, visual progress tracking, interactive feedback, and completion celebrations.
+
+Users can organize exercises into collections, assign priorities, and build routines around their individual needs.
 
 ## MCP Integration
 
