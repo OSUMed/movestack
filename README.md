@@ -24,6 +24,7 @@ As I continued developing the app, I expanded it to accommodate exercises I lear
 - **Progress Tracking:** Visualize practice history, consistency, and progress toward weekly goals.
 - **Behavioral Design:** Reduce friction through daily rituals, interactive feedback, and completion celebrations.
 - **Cross-Platform Experience:** Access a shared movement practice across web and mobile applications.
+- **AI Integration:** Add and organize exercises, schedule routines, and track exercise completion through an AI assistant using MCP.
 
 ## Technology Stack
 
