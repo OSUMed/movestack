@@ -62,7 +62,14 @@ beforeEach(() => {
                   collectionExercises: [],
                 },
               ]
-            : [],
+            : path === '/day'
+              ? {
+                  behavioralDate: '2026-12-07',
+                  status: 'active',
+                  dayResetHour: 4,
+                  resetsAt: '2099-01-01T04:00:00Z',
+                }
+              : [],
         ),
       );
     }),

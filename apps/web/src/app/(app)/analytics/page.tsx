@@ -36,10 +36,10 @@ import {
   filterAnalytics,
   nextSort,
   sortAnalytics,
+  type AnalyticsCollection,
   type AnalyticsSortKey,
 } from '@/lib/analyticsTable';
 
-const TRACKED_COLLECTIONS = ['Foundations', 'Hip Mobility', 'Core & Stability'];
 const PERIODS: AnalyticsDays[] = [7, 14, 28];
 
 const PACE_LABEL: Record<AnalyticsPace, string> = {
@@ -106,63 +106,70 @@ function PeriodSelector({
   );
 }
 
-function CollectionCard({
-  name,
-  score,
-  deltaPp,
-  exerciseCount,
-}: {
-  name: string;
-  score: number | null | undefined;
-  deltaPp: number | null | undefined;
-  exerciseCount: number | undefined;
-}) {
+/** One collection, as the mobile app's Progress view describes it: scored
+ * against its own weekly target, or its activity alone when it has none. */
+function CollectionCard({ c }: { c: AnalyticsCollection }) {
+  const scored = c.score != null;
+  const active = c.activeDays ?? 0;
+  const detail = scored
+    ? `${active} of ${c.expected} days`
+    : c.sleeping
+      ? 'Sleeping'
+      : 'No weekly target';
   return (
-    <motion.div
-      whileHover={{ y: -2 }}
-      className="rounded-xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
-    >
-      <p className="text-sm font-medium text-muted-foreground">{name}</p>
-      {score == null ? (
-        <p className="mt-3 text-sm text-muted-foreground">
-          {exerciseCount === undefined
-            ? 'No "{name}" collection yet.'.replace('{name}', name)
-            : 'No exercises with a practice target in this collection yet.'}
-        </p>
-      ) : (
-        <>
+    <motion.div whileHover={{ y: -2 }}>
+      <Link
+        href={`/collections/detail?id=${c.id}`}
+        className="block rounded-xl border bg-card p-5 shadow-sm transition-shadow hover:shadow-md"
+      >
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="truncate text-sm font-medium">{c.name}</p>
+          <p className="shrink-0 text-xs text-muted-foreground">
+            {c.exerciseCount} exercise{c.exerciseCount === 1 ? '' : 's'}
+          </p>
+        </div>
+        {scored ? (
           <div className="mt-1 flex items-baseline gap-0.5">
             <AnimatedNumber
-              value={Math.round(score)}
+              value={Math.round(c.score!)}
               className="font-heading text-4xl font-semibold"
             />
             <span className="font-heading text-4xl font-semibold">%</span>
           </div>
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
-            <motion.div
-              className="h-full rounded-full bg-primary"
-              initial={false}
-              animate={{ width: `${Math.min(100, Math.max(0, score))}%` }}
-              transition={{ type: 'spring', stiffness: 120, damping: 22 }}
-            />
-          </div>
-          <AnimatePresence mode="wait">
-            {deltaPp != null && (
-              <motion.p
-                key={Math.round(deltaPp * 10)}
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 4 }}
-                className={cn('mt-2 text-sm', trendColor(deltaPp))}
-              >
-                {deltaPp > 0 ? '↑' : deltaPp < 0 ? '↓' : '—'}{' '}
-                {deltaPp > 0 ? '+' : ''}
-                {Math.round(deltaPp)} pp versus prior period
-              </motion.p>
-            )}
-          </AnimatePresence>
-        </>
-      )}
+        ) : (
+          <p className="mt-1 font-heading text-4xl font-semibold text-muted-foreground">
+            —
+          </p>
+        )}
+        <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
+          <motion.div
+            className="h-full rounded-full bg-primary"
+            initial={false}
+            animate={{
+              width: `${scored ? Math.min(100, Math.max(0, c.score!)) : 0}%`,
+            }}
+            transition={{ type: 'spring', stiffness: 120, damping: 22 }}
+          />
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {detail} · Active {active} day{active === 1 ? '' : 's'}
+        </p>
+        <AnimatePresence mode="wait">
+          {scored && c.deltaPp != null && (
+            <motion.p
+              key={Math.round(c.deltaPp * 10)}
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 4 }}
+              className={cn('mt-1 text-sm', trendColor(c.deltaPp))}
+            >
+              {c.deltaPp > 0 ? '↑' : c.deltaPp < 0 ? '↓' : '—'}{' '}
+              {c.deltaPp > 0 ? '+' : ''}
+              {Math.round(c.deltaPp)} pp versus prior period
+            </motion.p>
+          )}
+        </AnimatePresence>
+      </Link>
     </motion.div>
   );
 }
@@ -240,13 +247,17 @@ export default function AnalyticsPage() {
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [exercises]);
 
-  function cardFor(trackedName: string) {
-    const match = data?.collections.find(
-      (c) => c.name.trim().toLowerCase() === trackedName.toLowerCase(),
-    );
-    return match;
-  }
-  const collectionsExist = (data?.collections.length ?? 0) > 0;
+  // Every collection, goals first (highest score first), then by name.
+  const collectionCards = useMemo(
+    () =>
+      [...(data?.collections ?? [])].sort(
+        (a, b) =>
+          Number(b.score != null) - Number(a.score != null) ||
+          (b.score ?? 0) - (a.score ?? 0) ||
+          a.name.localeCompare(b.name),
+      ),
+    [data],
+  );
 
   const rows = useMemo(
     () =>
@@ -317,24 +328,14 @@ export default function AnalyticsPage() {
       ) : (
         !isError && (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {TRACKED_COLLECTIONS.map((name) => {
-              const card = cardFor(name);
-              return (
-                <CollectionCard
-                  key={name}
-                  name={name}
-                  score={card?.score}
-                  deltaPp={card?.deltaPp}
-                  exerciseCount={
-                    collectionsExist
-                      ? card
-                        ? card.exerciseCount
-                        : -1
-                      : undefined
-                  }
-                />
-              );
-            })}
+            {collectionCards.map((c) => (
+              <CollectionCard key={c.id} c={c} />
+            ))}
+            {collectionCards.length === 0 && (
+              <p className="text-sm text-muted-foreground sm:col-span-3">
+                No collections yet. Create one to track a weekly target.
+              </p>
+            )}
           </div>
         )
       )}
@@ -353,6 +354,7 @@ export default function AnalyticsPage() {
             </div>
             <Select
               value={paceFilter}
+              items={{ all: 'All paces', good: 'Good pace', behind: 'Behind' }}
               onValueChange={(v) =>
                 setPaceFilter((v as typeof paceFilter) ?? 'all')
               }
@@ -361,7 +363,7 @@ export default function AnalyticsPage() {
                 <SelectValue placeholder="Pace" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All</SelectItem>
+                <SelectItem value="all">All paces</SelectItem>
                 <SelectItem value="good">Good pace</SelectItem>
                 <SelectItem value="behind">Behind</SelectItem>
               </SelectContent>

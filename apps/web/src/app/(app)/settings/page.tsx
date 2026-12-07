@@ -1,8 +1,15 @@
 'use client';
 
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
+import {
+  DaySettings,
+  LearnSettings,
+  LibrarySettings,
+  PlanSettings,
+} from '@/components/settings/MoveKeepSettings';
 import { MobileNavigationSettings } from '@/components/settings/MobileNavigationSettings';
 import { ThemeGallery } from '@/components/settings/ThemeGallery';
 import {
@@ -35,20 +42,7 @@ export default function SettingsPage() {
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
       <h1 className="font-heading text-2xl font-semibold">Settings</h1>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Account</CardTitle>
-        </CardHeader>
-        <CardContent className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">{session?.user.email}</p>
-          <Button
-            variant="outline"
-            onClick={() => void supabase.auth.signOut()}
-          >
-            Log out
-          </Button>
-        </CardContent>
-      </Card>
+      <LearnSettings />
 
       <Card>
         <CardHeader>
@@ -74,6 +68,12 @@ export default function SettingsPage() {
       </Card>
 
       <MobileNavigationSettings />
+
+      <DaySettings />
+
+      <LibrarySettings />
+
+      <PlanSettings />
 
       <Card>
         <CardHeader>
@@ -124,6 +124,30 @@ export default function SettingsPage() {
           </div>
           <Button variant="outline" onClick={() => startTour()}>
             Take a Tour now
+          </Button>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Account</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <p className="text-sm text-muted-foreground">
+              {session?.user.email}
+            </p>
+            <Link
+              href="/privacy"
+              className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
+            >
+              Privacy Policy
+            </Link>
+          </div>
+          <Button
+            variant="outline"
+            onClick={() => void supabase.auth.signOut()}
+          >
+            Log out
           </Button>
         </CardContent>
       </Card>

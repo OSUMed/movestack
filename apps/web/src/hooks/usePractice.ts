@@ -33,6 +33,8 @@ export interface PracticeStats {
   status28: PracticeStatus;
   latest: string | null;
   todayLogs: Pick<PracticeLog, 'id' | 'performedAt'>[];
+  /** Local dates practiced since the week began (newer API versions). */
+  weekDays?: string[];
 }
 
 export interface TodayItem {

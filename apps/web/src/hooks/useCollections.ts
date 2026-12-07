@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/services/apiClient';
 import { useAuthStore } from '@/stores/authStore';
-import type { Collection, Visibility } from '@/lib/types';
+import type { Collection, CollectionProgress, Visibility } from '@/lib/types';
+import { useDay } from './useDay';
 
 export interface CollectionInput {
   name: string;
@@ -79,5 +80,28 @@ export function useRemoveCollectionExercise(collectionId: string) {
     mutationFn: (exerciseId: string) =>
       apiClient.delete(`/collections/${collectionId}/exercises/${exerciseId}`),
     onSuccess: invalidate,
+  });
+}
+
+/** This week's practice days per collection, for collection weekly goals.
+ * Under the 'practice' key so logging or undoing refreshes it. */
+export function useCollectionProgress() {
+  const session = useAuthStore((s) => s.session);
+  const { day } = useDay();
+  const date = day.data?.behavioralDate;
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return useQuery<CollectionProgress[]>({
+    queryKey: [
+      'practice',
+      'collection-progress',
+      session?.user.id,
+      date,
+      timezone,
+    ],
+    queryFn: () =>
+      apiClient.get<CollectionProgress[]>(
+        `/practice/collection-progress?date=${date}&timezone=${encodeURIComponent(timezone)}`,
+      ),
+    enabled: !!session && !!date,
   });
 }

@@ -172,3 +172,19 @@ export function useRemovePlanItem() {
     onSettled: () => void settle(queryClient),
   });
 }
+
+/** Clears every scheduled item from today onward (server-side "today", in
+ * the given timezone). Past days stay as history. */
+export function useClearFutureSchedule() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (timezone: string) =>
+      apiClient.post<{ count: number; date: string }>('/plan/clear', {
+        scope: 'future',
+        timezone,
+      }),
+    onSuccess: ({ date }) =>
+      patchAll(queryClient, (items) => items.filter((i) => i.date < date)),
+    onSettled: () => void settle(queryClient),
+  });
+}

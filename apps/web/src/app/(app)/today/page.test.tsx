@@ -29,10 +29,18 @@ const exercise = {
   targetPerWeek: 0,
 };
 let scheduled: boolean, logs: { id: string; performedAt: string }[];
+let dayStatus: 'not_started' | 'active' | 'completed';
+const dayState = () => ({
+  behavioralDate: '2026-12-07',
+  status: dayStatus,
+  dayResetHour: 4,
+  resetsAt: '2099-01-01T04:00:00Z',
+});
 beforeEach(() => {
   vi.clearAllMocks();
   scheduled = true;
   logs = [];
+  dayStatus = 'not_started';
   useAuthStore.setState({
     session: { user: { id: 'owner' } } as Session,
     loading: false,
@@ -61,6 +69,12 @@ beforeEach(() => {
         logs = logs.filter((l) => l.id !== path.split('/').pop());
         return new Response(null, { status: 204 });
       }
+      if (path === '/day') return Response.json(dayState());
+      if (init.method === 'POST' && path === '/day/start') {
+        dayStatus = 'active';
+        return Response.json(dayState());
+      }
+      if (path === '/practice/collection-progress') return Response.json([]);
       if (path === '/exercises') return Response.json([exercise]);
       if (path === '/practice/today')
         return Response.json(
@@ -186,4 +200,17 @@ it('celebrates one milestone per successful crossing, including after undo', asy
   await screen.findByRole('button', { name: '✓ Complete' });
   fireEvent.click(screen.getByRole('button', { name: '✓ Complete' }));
   await waitFor(() => expect(celebrateMilestone).toHaveBeenCalledTimes(2));
+});
+
+it('starts the day from the day panel and shows what is up next', async () => {
+  setup();
+  expect(
+    await screen.findByText('Start your day when you’re ready.'),
+  ).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /Start day/ }));
+  expect(await screen.findByText('Up next: Hip CARs')).toBeInTheDocument();
+  expect(fetch).toHaveBeenCalledWith(
+    expect.stringContaining('/day/start'),
+    expect.objectContaining({ method: 'POST' }),
+  );
 });

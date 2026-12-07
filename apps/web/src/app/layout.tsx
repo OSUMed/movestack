@@ -2,10 +2,11 @@ import type { Metadata } from 'next';
 import Script from 'next/script';
 import { Providers } from './providers';
 import './globals.css';
-import { Inter, Geist } from 'next/font/google';
+import { Inter, Lora } from 'next/font/google';
 import { cn } from '@/lib/utils';
 
-const geistHeading = Geist({ subsets: ['latin'], variable: '--font-heading' });
+// Lora for headings and Inter for UI text, the mobile app's pairing.
+const loraHeading = Lora({ subsets: ['latin'], variable: '--font-heading' });
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans' });
 
@@ -34,7 +35,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={cn('font-sans', inter.variable, geistHeading.variable)}
+      className={cn('font-sans', inter.variable, loraHeading.variable)}
     >
       <body>
         <Script

@@ -23,6 +23,7 @@ import {
   AnimatedNumber,
   TodayProgress,
 } from '@/components/practice/MoveStackProgress';
+import { DayPanel } from '@/components/day/DayPanel';
 import { EmptyTodayIllustration } from '@/components/practice/EmptyToday';
 import { FocusHeroIllustration } from '@/components/focus/FocusHeroIllustration';
 import {
@@ -30,7 +31,10 @@ import {
   celebrateMilestone,
   originFromEvent,
 } from '@/lib/celebrate';
+import { useCollectionProgress } from '@/hooks/useCollections';
+import { useDay } from '@/hooks/useDay';
 import { useExercises } from '@/hooks/useExercises';
+import { weekGoals } from '@/lib/day';
 import { localDate, usePractice, type TodayItem } from '@/hooks/usePractice';
 import { useSuggestedExercises } from '@/hooks/useSuggestedExercises';
 import { useFocusStore } from '@/stores/focusStore';
@@ -228,7 +232,11 @@ function TodayRow({
   );
 }
 export default function TodayPage() {
-  const date = localDate();
+  // The server's behavioral day (reset hour, timezone), as on mobile; the
+  // calendar date only until it has loaded.
+  const { day } = useDay();
+  const date = day.data?.behavioralDate ?? localDate();
+  const collectionProgress = useCollectionProgress();
   const reducedMotion = useReducedMotion();
   const p = usePractice(date);
   const exercises = useExercises();
@@ -312,6 +320,16 @@ export default function TodayPage() {
     date,
   });
 
+  const names = new Map(
+    (focusExercises.data ?? []).map((e) => [e.id, e.name] as const),
+  );
+  const week = weekGoals(p.stats.data ?? [], collectionProgress.data, names);
+  const firstUp = rows.find(
+    (item) =>
+      (p.stats.data?.find((s) => s.exerciseId === item.exerciseId)?.todayLogs
+        .length ?? 0) === 0,
+  );
+
   function openAddDialog() {
     setSelected([]);
     setSearch('');
@@ -320,18 +338,23 @@ export default function TodayPage() {
 
   return (
     <div className="space-y-4">
-      <div
-        data-tour="tour-today"
-        className="flex flex-wrap items-center justify-between gap-3"
-      >
-        <div>
-          <h1 className="font-heading text-2xl font-semibold">Today</h1>
-          <p className="text-sm text-muted-foreground">
-            A little practice, consistently.
-          </p>
-        </div>
-        <Button onClick={openAddDialog}>Add Exercises</Button>
-      </div>
+      <DayPanel
+        week={week}
+        count={rows.length}
+        firstUpName={firstUp?.exercise.name}
+        actions={
+          <>
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={<Link href="/history" />}
+            >
+              Past practice
+            </Button>
+            <Button onClick={openAddDialog}>Add Exercises</Button>
+          </>
+        }
+      />
       {basketIds.length > 0 && (
         <section
           aria-label="Selected to be in Focus"
