@@ -37,6 +37,9 @@ import { useExercises } from '@/hooks/useExercises';
 import { weekGoals } from '@/lib/day';
 import { localDate, usePractice, type TodayItem } from '@/hooks/usePractice';
 import { useSuggestedExercises } from '@/hooks/useSuggestedExercises';
+import { useFoundationsOverview } from '@/hooks/useFoundations';
+import { FoundationWorkouts } from '@/components/foundations/FoundationWorkouts';
+import { workoutSuggestions } from '@/lib/foundations';
 import { useFocusStore } from '@/stores/focusStore';
 
 function TodayRow({
@@ -320,6 +323,14 @@ export default function TodayPage() {
     date,
   });
 
+  // Foundation workouts join the same suggestions (only once installed), so
+  // there's one place for possibilities, not two - as on mobile.
+  const foundations = useFoundationsOverview();
+  const workoutRecs = workoutSuggestions(
+    foundations.data?.recommendations ?? [],
+    rows.map((r) => r.exerciseId),
+  );
+
   const names = new Map(
     (focusExercises.data ?? []).map((e) => [e.id, e.name] as const),
   );
@@ -517,58 +528,80 @@ export default function TodayPage() {
           />
         ))}
       </Reorder.Group>
-      {!p.stats.isLoading && !p.stats.isError && suggestions.length > 0 && (
-        <section className="space-y-2">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-medium">Suggested for Today</h2>
-              <p className="text-xs text-muted-foreground">
-                Due, or behind their 14/28-day target. You choose what to add.
-              </p>
+      {!p.stats.isLoading &&
+        !p.stats.isError &&
+        (suggestions.length > 0 || workoutRecs.length > 0) && (
+          <section className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-medium">Suggested for Today</h2>
+                <p className="text-xs text-muted-foreground">
+                  {workoutRecs.length > 0
+                    ? 'Foundation workouts for this week, and exercises that are due or behind. You choose what to add.'
+                    : 'Due, or behind their 14/28-day target. You choose what to add.'}
+                </p>
+              </div>
+              {suggestedSelected.length > 0 && (
+                <Button
+                  size="sm"
+                  disabled={p.add.isPending}
+                  onClick={() =>
+                    p.add.mutate(suggestedSelected, {
+                      onSuccess: () => setSuggestedSelected([]),
+                      onError: () => toast.error('Could not schedule'),
+                    })
+                  }
+                >
+                  Add {suggestedSelected.length} to Today
+                </Button>
+              )}
             </div>
-            {suggestedSelected.length > 0 && (
-              <Button
-                size="sm"
+            {workoutRecs.length > 0 && (
+              <FoundationWorkouts
+                workouts={workoutRecs}
+                coverage={foundations.data?.collections ?? []}
                 disabled={p.add.isPending}
-                onClick={() =>
-                  p.add.mutate(suggestedSelected, {
-                    onSuccess: () => setSuggestedSelected([]),
-                    onError: () => toast.error('Could not schedule'),
-                  })
-                }
-              >
-                Add {suggestedSelected.length} to Today
-              </Button>
-            )}
-          </div>
-          {suggestions.map(({ exercise: e, reasons }) => (
-            <label
-              key={e.id}
-              className="flex items-center gap-3 rounded border p-3 text-sm"
-            >
-              <input
-                type="checkbox"
-                aria-label={`Select ${e.name}`}
-                checked={suggestedSelected.includes(e.id)}
-                onChange={() =>
-                  setSuggestedSelected((prev) =>
-                    prev.includes(e.id)
-                      ? prev.filter((id) => id !== e.id)
-                      : [...prev, e.id],
-                  )
-                }
+                onAdd={(w) => {
+                  const onToday = new Set(rows.map((r) => r.exerciseId));
+                  p.add.mutate(
+                    w.exerciseIds.filter((id) => !onToday.has(id)),
+                    {
+                      onSuccess: () =>
+                        toast.success(`Added ${w.name} to Today`),
+                      onError: () => toast.error('Could not schedule'),
+                    },
+                  );
+                }}
               />
-              <span className="min-w-0 flex-1 break-words">
-                {e.name}{' '}
-                <span className="text-muted-foreground">
-                  {'· '}
-                  {reasons.join(' · ')}
+            )}
+            {suggestions.map(({ exercise: e, reasons }) => (
+              <label
+                key={e.id}
+                className="flex items-center gap-3 rounded border p-3 text-sm"
+              >
+                <input
+                  type="checkbox"
+                  aria-label={`Select ${e.name}`}
+                  checked={suggestedSelected.includes(e.id)}
+                  onChange={() =>
+                    setSuggestedSelected((prev) =>
+                      prev.includes(e.id)
+                        ? prev.filter((id) => id !== e.id)
+                        : [...prev, e.id],
+                    )
+                  }
+                />
+                <span className="min-w-0 flex-1 break-words">
+                  {e.name}{' '}
+                  <span className="text-muted-foreground">
+                    {'· '}
+                    {reasons.join(' · ')}
+                  </span>
                 </span>
-              </span>
-            </label>
-          ))}
-        </section>
-      )}
+              </label>
+            ))}
+          </section>
+        )}
       {!p.stats.isLoading && !p.stats.isError && completedToday.length > 0 && (
         <details className="rounded-xl border bg-card p-4">
           <summary className="cursor-pointer text-sm font-semibold text-primary">

@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  foundationRefs,
+  inFoundations,
   installSummary,
+  workoutSuggestions,
   isFoundation,
   tutorialUrl,
   type FoundationsInstallReport,
@@ -62,5 +65,45 @@ describe('tutorialUrl', () => {
       'https://abc.supabase.co/storage/v1/object/public/tutorials/movekeep-getting-started.mp4',
     );
     expect(tutorialUrl('', 'quick-tour')).toBeNull();
+  });
+});
+
+describe('Foundation suggestions and filter', () => {
+  const rec = (id: string, exerciseIds: string[]) => ({
+    workoutId: id,
+    name: id,
+    exerciseCount: exerciseIds.length,
+    exerciseIds,
+    collectionKeys: ['hips'],
+    reason: 'Not yet this week',
+  });
+
+  it('suggests only workouts with something not already on Today', () => {
+    expect(
+      workoutSuggestions(
+        [rec('done', ['a']), rec('open', ['a', 'b'])],
+        ['a'],
+      ).map((r) => r.workoutId),
+    ).toEqual(['open']);
+  });
+
+  it('names the Foundations a workout covers', () => {
+    expect(
+      foundationRefs(['hips'], [
+        { key: 'hips', collectionId: 'c1', name: 'Hips' },
+        { key: 'feet', collectionId: 'c2', name: 'Feet' },
+      ] as never),
+    ).toEqual([{ id: 'c1', name: 'Hips' }]);
+  });
+
+  it('keeps exercises that belong to a Foundation collection', () => {
+    const exercises = [
+      { id: 'a', collectionExercises: [{ collection: { id: 'f' } }] },
+      { id: 'b', collectionExercises: [{ collection: { id: 'x' } }] },
+      { id: 'c' },
+    ];
+    expect(inFoundations(exercises, new Set(['f'])).map((e) => e.id)).toEqual([
+      'a',
+    ]);
   });
 });

@@ -89,3 +89,74 @@ export function tutorialUrl(supabaseUrl: string, id: TutorialId) {
   if (!supabaseUrl) return null;
   return `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/${TUTORIALS[id].object}`;
 }
+
+/** This week's Foundation coverage and workout recommendations
+ * (GET /foundations/overview). */
+export interface FoundationCoverage {
+  key: string;
+  collectionId: string;
+  name: string;
+  priority: number;
+  weeklyTarget: number;
+  practiceDays: number;
+  covered: boolean;
+  lastPracticed: string | null;
+  scheduled: boolean;
+  sleeping?: boolean;
+  active?: boolean;
+}
+
+export interface FoundationRecommendation {
+  workoutId: string;
+  name: string;
+  exerciseCount: number;
+  exerciseIds: string[];
+  collectionKeys: string[];
+  reason: string;
+}
+
+export interface FoundationsOverview {
+  installed: boolean;
+  today: string;
+  weekStart: string;
+  covered: number;
+  total: number;
+  collections: FoundationCoverage[];
+  recommendations: FoundationRecommendation[];
+}
+
+/** Recommendations Today can still act on: at least one exercise isn't on
+ * Today already. */
+export function workoutSuggestions(
+  recommendations: readonly FoundationRecommendation[],
+  todayExerciseIds: readonly string[],
+) {
+  const onToday = new Set(todayExerciseIds);
+  return recommendations.filter((r) =>
+    r.exerciseIds.some((id) => !onToday.has(id)),
+  );
+}
+
+/** The Foundation collections a recommendation covers, in the pack's order. */
+export function foundationRefs(
+  keys: readonly string[],
+  coverage: readonly FoundationCoverage[],
+) {
+  return coverage
+    .filter((c) => keys.includes(c.key))
+    .map((c) => ({ id: c.collectionId, name: c.name }));
+}
+
+/** The Library's "Foundations" pill reuses the single collection filter slot
+ * with this value, so nothing else about filtering changes. */
+export const FOUNDATIONS_FILTER = '__foundations__';
+
+/** Exercises that currently belong to one of the given Foundation
+ * collections, so the filter follows edits to those collections. */
+export function inFoundations<
+  E extends { collectionExercises?: { collection: { id: string } }[] },
+>(exercises: readonly E[], ids: ReadonlySet<string>): E[] {
+  return exercises.filter((e) =>
+    e.collectionExercises?.some((ce) => ids.has(ce.collection.id)),
+  );
+}

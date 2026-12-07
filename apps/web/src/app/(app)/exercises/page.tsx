@@ -35,6 +35,12 @@ import { StarterGuideCard } from '@/components/onboarding/StarterGuideCard';
 import { ExerciseAdherenceBar } from '@/components/practice/MoveStackProgress';
 import { celebrateCompletion, originFromEvent } from '@/lib/celebrate';
 import { useExercises } from '@/hooks/useExercises';
+import { useCollections } from '@/hooks/useCollections';
+import {
+  FOUNDATIONS_FILTER,
+  inFoundations,
+  isFoundation,
+} from '@/lib/foundations';
 import { useOnboardingStatus, useStarterGuide } from '@/hooks/useOnboarding';
 import { usePractice, type PracticeStatus } from '@/hooks/usePractice';
 import {
@@ -133,7 +139,27 @@ function ExercisesPageContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const collections = useMemo(() => collectionsIn(data), [data]);
+  // As on mobile, a "Foundations" pill leads the collection filters once the
+  // pack is installed; it reuses the single collection filter slot.
+  const allCollections = useCollections();
+  const foundationIds = useMemo(
+    () =>
+      new Set(
+        (allCollections.data ?? []).filter(isFoundation).map((c) => c.id),
+      ),
+    [allCollections.data],
+  );
+  const collections = useMemo(
+    () => [
+      ...(foundationIds.size > 0
+        ? [{ id: FOUNDATIONS_FILTER, name: 'Foundations' }]
+        : []),
+      ...collectionsIn(data),
+    ],
+    [data, foundationIds],
+  );
+  const foundationsOn =
+    selectedCollection === FOUNDATIONS_FILTER && foundationIds.size > 0;
 
   // null until the user manually expands/collapses a group - until then the
   // first group (alphabetically) is expanded by default.
@@ -153,11 +179,24 @@ function ExercisesPageContent() {
   const filteredBase = useMemo(
     () =>
       filterExercises(
-        data ?? [],
-        { collectionId: selectedCollection, status: statusFilter },
+        foundationsOn ? inFoundations(data ?? [], foundationIds) : (data ?? []),
+        {
+          collectionId:
+            selectedCollection === FOUNDATIONS_FILTER
+              ? null
+              : selectedCollection,
+          status: statusFilter,
+        },
         stat,
       ),
-    [data, selectedCollection, statusFilter, stat],
+    [
+      data,
+      selectedCollection,
+      statusFilter,
+      stat,
+      foundationsOn,
+      foundationIds,
+    ],
   );
 
   const groups = useMemo(

@@ -30,6 +30,8 @@ const exercise = {
 };
 let scheduled: boolean, logs: { id: string; performedAt: string }[];
 let dayStatus: 'not_started' | 'active' | 'completed';
+let overview: unknown;
+let requests: unknown[];
 const dayState = () => ({
   behavioralDate: '2026-12-07',
   status: dayStatus,
@@ -41,6 +43,8 @@ beforeEach(() => {
   scheduled = true;
   logs = [];
   dayStatus = 'not_started';
+  overview = null;
+  requests = [];
   useAuthStore.setState({
     session: { user: { id: 'owner' } } as Session,
     loading: false,
@@ -75,6 +79,12 @@ beforeEach(() => {
         return Response.json(dayState());
       }
       if (path === '/practice/collection-progress') return Response.json([]);
+      if (path === '/foundations/overview' && overview)
+        return Response.json(overview);
+      if (init.method === 'POST' && path === '/practice/today') {
+        requests.push(JSON.parse(init.body as string));
+        return Response.json([]);
+      }
       if (path === '/exercises') return Response.json([exercise]);
       if (path === '/practice/today')
         return Response.json(
@@ -212,5 +222,38 @@ it('starts the day from the day panel and shows what is up next', async () => {
   expect(fetch).toHaveBeenCalledWith(
     expect.stringContaining('/day/start'),
     expect.objectContaining({ method: 'POST' }),
+  );
+});
+
+it('suggests Foundation workouts and adds only what is not already on Today', async () => {
+  overview = {
+    installed: true,
+    collections: [
+      { key: 'hips', collectionId: 'c-hips', name: 'Hips', covered: false },
+    ],
+    recommendations: [
+      {
+        workoutId: 'w1',
+        name: 'Hip Reset',
+        exerciseCount: 2,
+        exerciseIds: ['hip', 'squat'],
+        collectionKeys: ['hips'],
+        reason: 'Hips not practiced this week',
+      },
+    ],
+  };
+  setup();
+  expect(await screen.findByText('Hip Reset')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Hips' })).toHaveAttribute(
+    'href',
+    '/collections/detail?id=c-hips',
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Add Hip Reset to Today' }),
+  );
+  await waitFor(() =>
+    expect(requests).toContainEqual(
+      expect.objectContaining({ exerciseIds: ['squat'] }),
+    ),
   );
 });
