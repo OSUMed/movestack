@@ -355,7 +355,7 @@ export function PlanSettings() {
         <div>
           <p className="text-sm font-medium">Clear future schedule</p>
           <p className="text-xs text-muted-foreground">
-            Removes everything scheduled from today onward. Past practice is
+            Removes everything scheduled from today onward. Logged exercises are
             kept.
           </p>
         </div>

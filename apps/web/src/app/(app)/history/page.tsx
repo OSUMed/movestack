@@ -24,7 +24,7 @@ import {
 import { cn } from '@/lib/utils';
 
 /**
- * Past practice, as on mobile: a week of squares per exercise. Click an empty
+ * Log past exercises (mobile's Past practice): a week of squares per exercise. Click an empty
  * square to record practice on that day; a filled square offers to log
  * another or remove one record. Future days are disabled.
  */
@@ -54,9 +54,9 @@ export default function PastPracticePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="font-heading text-3xl">Past practice</h1>
+        <h1 className="font-heading text-3xl">Log past exercises</h1>
         <p className="text-sm text-muted-foreground">
-          Forgot to log one? Record it on the day you practiced.
+          Add exercises you did on earlier days.
         </p>
       </div>
 

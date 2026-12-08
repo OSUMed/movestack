@@ -297,6 +297,787 @@
   --palette-progress-sparkle: #fff2e6;
 }
 
+/* The mobile app's Quiet Joy editions (apps/mobile/theme/quietJoy.tokens.json),
+ * mapped to the same roles mobile's theme registry uses: background -> base,
+ * text -> structure, accent -> primary, motif -> achievement, expressive
+ * accent -> warm. Web puts structure-colored text on primary fills, so each
+ * accent is lightened just enough for 4.5:1 contrast (same hue). */
+[data-theme='ink-paper'] {
+  --palette-base: #f7f6f2;
+  --palette-structure: #292b2d;
+  --palette-structure-light: color-mix(in oklch, #292b2d, white 18%);
+  /* #626b73 lightened for text contrast. */
+  --palette-primary: #91979d;
+  --palette-achievement: #b49a69;
+  --palette-warm: #b49a69;
+  /* Ink grey into antique gold. */
+  --palette-progress-from: #91979d;
+  --palette-progress-to: #b49a69;
+  --palette-progress-glow: #b49a69;
+  --palette-progress-sparkle: #f7f6f2;
+}
+[data-theme='kyoto'] {
+  --palette-base: #f7f4eb;
+  --palette-structure: #333d32;
+  --palette-structure-light: color-mix(in oklch, #333d32, white 18%);
+  /* #83936b lightened for text contrast. */
+  --palette-primary: #9ca989;
+  --palette-achievement: #bc795c;
+  --palette-warm: #bc795c;
+  /* Matcha into terracotta. */
+  --palette-progress-from: #9ca989;
+  --palette-progress-to: #bc795c;
+  --palette-progress-glow: #bc795c;
+  --palette-progress-sparkle: #f7f4eb;
+}
+[data-theme='alpine'] {
+  --palette-base: #f0f4f6;
+  --palette-structure: #263d48;
+  --palette-structure-light: color-mix(in oklch, #263d48, white 18%);
+  /* #7595a8 lightened for text contrast. */
+  --palette-primary: #91aab9;
+  --palette-achievement: #839d93;
+  --palette-warm: #839d93;
+  /* Slate blue into sage. */
+  --palette-progress-from: #91aab9;
+  --palette-progress-to: #839d93;
+  --palette-progress-glow: #839d93;
+  --palette-progress-sparkle: #f0f4f6;
+}
+[data-theme='rosewood'] {
+  --palette-base: #faf1f0;
+  --palette-structure: #50343d;
+  --palette-structure-light: color-mix(in oklch, #50343d, white 18%);
+  /* #b47788 lightened for text contrast. */
+  --palette-primary: #cba0ac;
+  --palette-achievement: #c49089;
+  --palette-warm: #c49089;
+  /* Dusty rose into clay. */
+  --palette-progress-from: #cba0ac;
+  --palette-progress-to: #c49089;
+  --palette-progress-glow: #c49089;
+  --palette-progress-sparkle: #faf1f0;
+}
+
+/* ---------------------------------------------------------------------------
+ * Quiet Joy: the mobile app's look (apps/mobile/theme/quietJoy.ts). Generated
+ * once from the mobile code's own resolved palettes (quietPalette, the
+ * 'functional' context every screen uses), light and dark, for every theme:
+ * a neutral canvas and text, with each theme's strong accent for actions,
+ * its soft accent for selection, and its tinted navigation surface.
+ * These override the older derived tokens above (higher specificity); the
+ * --palette-* vars still feed Focus Mode and decorative art.
+ * ------------------------------------------------------------------------- */
+
+/* coastal-night */
+:root:not(.dark),
+:root:not(.dark)[data-theme='coastal-night'] {
+  --background: #ffffff;
+  --foreground: #252925;
+  --card: #ffffff;
+  --card-foreground: #252925;
+  --popover: #ffffff;
+  --popover-foreground: #252925;
+  --primary: #306d68;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f4f2;
+  --secondary-foreground: #252925;
+  --muted: #f3f4f2;
+  --muted-foreground: #60645f;
+  --accent: #e0f0ec;
+  --accent-foreground: #252925;
+  --destructive: #e7000b;
+  --border: #e2e4e1;
+  --input: #e2e4e1;
+  --ring: #306d68;
+  --achievement: #cbb375;
+  --achievement-foreground: #252925;
+  --progress-complete-from: #8fd7c6;
+  --progress-complete-to: #cbb375;
+  --progress-complete-glow: #cbb375;
+  --progress-complete-foreground: #252925;
+  --sidebar: #e8efed;
+  --sidebar-foreground: #252925;
+  --sidebar-primary: #306d68;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e0f0ec;
+  --sidebar-accent-foreground: #306d68;
+  --sidebar-border: #e2e4e1;
+  --sidebar-ring: #306d68;
+}
+:root.dark,
+:root.dark[data-theme='coastal-night'] {
+  --background: #191a1d;
+  --foreground: #f0f0f2;
+  --card: #2c2d32;
+  --card-foreground: #f0f0f2;
+  --popover: #2c2d32;
+  --popover-foreground: #f0f0f2;
+  --primary: #a3d0cf;
+  --primary-foreground: #233b46;
+  --secondary: #25262a;
+  --secondary-foreground: #f0f0f2;
+  --muted: #25262a;
+  --muted-foreground: #b2b2ba;
+  --accent: #345760;
+  --accent-foreground: #f0f0f2;
+  --destructive: #ffaaa0;
+  --border: #36373c;
+  --input: #36373c;
+  --ring: #a3d0cf;
+  --achievement: #98c7cc;
+  --achievement-foreground: #f0f0f2;
+  --progress-complete-from: #81b9be;
+  --progress-complete-to: #98c7cc;
+  --progress-complete-glow: #98c7cc;
+  --progress-complete-foreground: #f0f0f2;
+  --sidebar: #2c4852;
+  --sidebar-foreground: #f0f0f2;
+  --sidebar-primary: #a3d0cf;
+  --sidebar-primary-foreground: #233b46;
+  --sidebar-accent: #345760;
+  --sidebar-accent-foreground: #a3d0cf;
+  --sidebar-border: #36373c;
+  --sidebar-ring: #a3d0cf;
+}
+
+/* warm-forest */
+:root:not(.dark)[data-theme='warm-forest'] {
+  --background: #ffffff;
+  --foreground: #252925;
+  --card: #ffffff;
+  --card-foreground: #252925;
+  --popover: #ffffff;
+  --popover-foreground: #252925;
+  --primary: #345b47;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f4f2;
+  --secondary-foreground: #252925;
+  --muted: #f3f4f2;
+  --muted-foreground: #60645f;
+  --accent: #e3ede3;
+  --accent-foreground: #252925;
+  --destructive: #a13e38;
+  --border: #e2e4e1;
+  --input: #e2e4e1;
+  --ring: #345b47;
+  --achievement: #cbb375;
+  --achievement-foreground: #252925;
+  --progress-complete-from: #64866b;
+  --progress-complete-to: #cbb375;
+  --progress-complete-glow: #cbb375;
+  --progress-complete-foreground: #252925;
+  --sidebar: #edf0e8;
+  --sidebar-foreground: #252925;
+  --sidebar-primary: #345b47;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e3ede3;
+  --sidebar-accent-foreground: #345b47;
+  --sidebar-border: #e2e4e1;
+  --sidebar-ring: #345b47;
+}
+:root.dark[data-theme='warm-forest'] {
+  --background: #191a1d;
+  --foreground: #f0f0f2;
+  --card: #2c2d32;
+  --card-foreground: #f0f0f2;
+  --popover: #2c2d32;
+  --popover-foreground: #f0f0f2;
+  --primary: #79ab89;
+  --primary-foreground: #191a1d;
+  --secondary: #25262a;
+  --secondary-foreground: #f0f0f2;
+  --muted: #25262a;
+  --muted-foreground: #b2b2ba;
+  --accent: #25262a;
+  --accent-foreground: #f0f0f2;
+  --destructive: #ff6467;
+  --border: #36373c;
+  --input: #36373c;
+  --ring: #79ab89;
+  --achievement: #e7c47e;
+  --achievement-foreground: #f0f0f2;
+  --progress-complete-from: #79ab89;
+  --progress-complete-to: #e7c47e;
+  --progress-complete-glow: #e7c47e;
+  --progress-complete-foreground: #f0f0f2;
+  --sidebar: #191a1d;
+  --sidebar-foreground: #f0f0f2;
+  --sidebar-primary: #79ab89;
+  --sidebar-primary-foreground: #191a1d;
+  --sidebar-accent: #25262a;
+  --sidebar-accent-foreground: #79ab89;
+  --sidebar-border: #36373c;
+  --sidebar-ring: #79ab89;
+}
+
+/* mint-lilac */
+:root:not(.dark)[data-theme='mint-lilac'] {
+  --background: #ffffff;
+  --foreground: #252925;
+  --card: #ffffff;
+  --card-foreground: #252925;
+  --popover: #ffffff;
+  --popover-foreground: #252925;
+  --primary: #367563;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f4f2;
+  --secondary-foreground: #252925;
+  --muted: #f3f4f2;
+  --muted-foreground: #60645f;
+  --accent: #e0f1e9;
+  --accent-foreground: #252925;
+  --destructive: #a13e38;
+  --border: #e2e4e1;
+  --input: #e2e4e1;
+  --ring: #367563;
+  --achievement: #b5a3d3;
+  --achievement-foreground: #252925;
+  --progress-complete-from: #829e90;
+  --progress-complete-to: #b5a3d3;
+  --progress-complete-glow: #b5a3d3;
+  --progress-complete-foreground: #252925;
+  --sidebar: #f0eef6;
+  --sidebar-foreground: #252925;
+  --sidebar-primary: #367563;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e0f1e9;
+  --sidebar-accent-foreground: #367563;
+  --sidebar-border: #e2e4e1;
+  --sidebar-ring: #367563;
+}
+:root.dark[data-theme='mint-lilac'] {
+  --background: #191a1d;
+  --foreground: #f0f0f2;
+  --card: #2c2d32;
+  --card-foreground: #f0f0f2;
+  --popover: #2c2d32;
+  --popover-foreground: #f0f0f2;
+  --primary: #98d8c1;
+  --primary-foreground: #4a3f6b;
+  --secondary: #25262a;
+  --secondary-foreground: #f0f0f2;
+  --muted: #25262a;
+  --muted-foreground: #b2b2ba;
+  --accent: #25262a;
+  --accent-foreground: #f0f0f2;
+  --destructive: #ff6467;
+  --border: #36373c;
+  --input: #36373c;
+  --ring: #98d8c1;
+  --achievement: #fff2bb;
+  --achievement-foreground: #f0f0f2;
+  --progress-complete-from: #98d8c1;
+  --progress-complete-to: #fff2bb;
+  --progress-complete-glow: #fff2bb;
+  --progress-complete-foreground: #f0f0f2;
+  --sidebar: #3f355c;
+  --sidebar-foreground: #f0f0f2;
+  --sidebar-primary: #98d8c1;
+  --sidebar-primary-foreground: #4a3f6b;
+  --sidebar-accent: #25262a;
+  --sidebar-accent-foreground: #98d8c1;
+  --sidebar-border: #36373c;
+  --sidebar-ring: #98d8c1;
+}
+
+/* golden-grove */
+:root:not(.dark)[data-theme='golden-grove'] {
+  --background: #ffffff;
+  --foreground: #252925;
+  --card: #ffffff;
+  --card-foreground: #252925;
+  --popover: #ffffff;
+  --popover-foreground: #252925;
+  --primary: #89601f;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f4f2;
+  --secondary-foreground: #252925;
+  --muted: #f3f4f2;
+  --muted-foreground: #60645f;
+  --accent: #f5e8c9;
+  --accent-foreground: #252925;
+  --destructive: #a13e38;
+  --border: #e2e4e1;
+  --input: #e2e4e1;
+  --ring: #89601f;
+  --achievement: #c5a04c;
+  --achievement-foreground: #252925;
+  --progress-complete-from: #aa904f;
+  --progress-complete-to: #c5a04c;
+  --progress-complete-glow: #c5a04c;
+  --progress-complete-foreground: #252925;
+  --sidebar: #f5f0e4;
+  --sidebar-foreground: #252925;
+  --sidebar-primary: #89601f;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f5e8c9;
+  --sidebar-accent-foreground: #89601f;
+  --sidebar-border: #e2e4e1;
+  --sidebar-ring: #89601f;
+}
+:root.dark[data-theme='golden-grove'] {
+  --background: #191a1d;
+  --foreground: #f0f0f2;
+  --card: #2c2d32;
+  --card-foreground: #f0f0f2;
+  --popover: #2c2d32;
+  --popover-foreground: #f0f0f2;
+  --primary: #8ebe6d;
+  --primary-foreground: #191a1d;
+  --secondary: #25262a;
+  --secondary-foreground: #f0f0f2;
+  --muted: #25262a;
+  --muted-foreground: #b2b2ba;
+  --accent: #25262a;
+  --accent-foreground: #f0f0f2;
+  --destructive: #ff6467;
+  --border: #36373c;
+  --input: #36373c;
+  --ring: #8ebe6d;
+  --achievement: #f5c45e;
+  --achievement-foreground: #f0f0f2;
+  --progress-complete-from: #8ebe6d;
+  --progress-complete-to: #f5c45e;
+  --progress-complete-glow: #f5c45e;
+  --progress-complete-foreground: #f0f0f2;
+  --sidebar: #34482f;
+  --sidebar-foreground: #f0f0f2;
+  --sidebar-primary: #8ebe6d;
+  --sidebar-primary-foreground: #191a1d;
+  --sidebar-accent: #25262a;
+  --sidebar-accent-foreground: #8ebe6d;
+  --sidebar-border: #36373c;
+  --sidebar-ring: #8ebe6d;
+}
+
+/* starlight */
+:root:not(.dark)[data-theme='starlight'] {
+  --background: #ffffff;
+  --foreground: #252925;
+  --card: #ffffff;
+  --card-foreground: #252925;
+  --popover: #ffffff;
+  --popover-foreground: #252925;
+  --primary: #425e9e;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f4f2;
+  --secondary-foreground: #252925;
+  --muted: #f3f4f2;
+  --muted-foreground: #60645f;
+  --accent: #e8edfa;
+  --accent-foreground: #252925;
+  --destructive: #e7000b;
+  --border: #e2e4e1;
+  --input: #e2e4e1;
+  --ring: #425e9e;
+  --achievement: #cbb375;
+  --achievement-foreground: #252925;
+  --progress-complete-from: #7692d5;
+  --progress-complete-to: #cbb375;
+  --progress-complete-glow: #cbb375;
+  --progress-complete-foreground: #252925;
+  --sidebar: #eef0f7;
+  --sidebar-foreground: #252925;
+  --sidebar-primary: #425e9e;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e8edfa;
+  --sidebar-accent-foreground: #425e9e;
+  --sidebar-border: #e2e4e1;
+  --sidebar-ring: #425e9e;
+}
+:root.dark[data-theme='starlight'] {
+  --background: #191a1d;
+  --foreground: #f0f0f2;
+  --card: #2c2d32;
+  --card-foreground: #f0f0f2;
+  --popover: #2c2d32;
+  --popover-foreground: #f0f0f2;
+  --primary: #d0bfef;
+  --primary-foreground: #302d49;
+  --secondary: #25262a;
+  --secondary-foreground: #f0f0f2;
+  --muted: #25262a;
+  --muted-foreground: #b2b2ba;
+  --accent: #484364;
+  --accent-foreground: #f0f0f2;
+  --destructive: #ffaaa0;
+  --border: #36373c;
+  --input: #36373c;
+  --ring: #d0bfef;
+  --achievement: #dbcaec;
+  --achievement-foreground: #f0f0f2;
+  --progress-complete-from: #b6a4dc;
+  --progress-complete-to: #dbcaec;
+  --progress-complete-glow: #dbcaec;
+  --progress-complete-foreground: #f0f0f2;
+  --sidebar: #3b3657;
+  --sidebar-foreground: #f0f0f2;
+  --sidebar-primary: #d0bfef;
+  --sidebar-primary-foreground: #302d49;
+  --sidebar-accent: #484364;
+  --sidebar-accent-foreground: #d0bfef;
+  --sidebar-border: #36373c;
+  --sidebar-ring: #d0bfef;
+}
+
+/* autumn-cafe */
+:root:not(.dark)[data-theme='autumn-cafe'] {
+  --background: #ffffff;
+  --foreground: #252925;
+  --card: #ffffff;
+  --card-foreground: #252925;
+  --popover: #ffffff;
+  --popover-foreground: #252925;
+  --primary: #80583d;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f4f2;
+  --secondary-foreground: #252925;
+  --muted: #f3f4f2;
+  --muted-foreground: #60645f;
+  --accent: #f3f4f2;
+  --accent-foreground: #252925;
+  --destructive: #a13e38;
+  --border: #e2e4e1;
+  --input: #e2e4e1;
+  --ring: #80583d;
+  --achievement: #c48d49;
+  --achievement-foreground: #252925;
+  --progress-complete-from: #ac7957;
+  --progress-complete-to: #c48d49;
+  --progress-complete-glow: #c48d49;
+  --progress-complete-foreground: #252925;
+  --sidebar: #eee0cf;
+  --sidebar-foreground: #252925;
+  --sidebar-primary: #80583d;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f3f4f2;
+  --sidebar-accent-foreground: #80583d;
+  --sidebar-border: #e2e4e1;
+  --sidebar-ring: #80583d;
+}
+:root.dark[data-theme='autumn-cafe'] {
+  --background: #191a1d;
+  --foreground: #f0f0f2;
+  --card: #2c2d32;
+  --card-foreground: #f0f0f2;
+  --popover: #2c2d32;
+  --popover-foreground: #f0f0f2;
+  --primary: #d78c69;
+  --primary-foreground: #191a1d;
+  --secondary: #25262a;
+  --secondary-foreground: #f0f0f2;
+  --muted: #25262a;
+  --muted-foreground: #b2b2ba;
+  --accent: #25262a;
+  --accent-foreground: #f0f0f2;
+  --destructive: #ff6467;
+  --border: #36373c;
+  --input: #36373c;
+  --ring: #d78c69;
+  --achievement: #eac08c;
+  --achievement-foreground: #f0f0f2;
+  --progress-complete-from: #d78c69;
+  --progress-complete-to: #eac08c;
+  --progress-complete-glow: #eac08c;
+  --progress-complete-foreground: #f0f0f2;
+  --sidebar: #191a1d;
+  --sidebar-foreground: #f0f0f2;
+  --sidebar-primary: #d78c69;
+  --sidebar-primary-foreground: #191a1d;
+  --sidebar-accent: #25262a;
+  --sidebar-accent-foreground: #d78c69;
+  --sidebar-border: #36373c;
+  --sidebar-ring: #d78c69;
+}
+
+/* ink-paper */
+:root:not(.dark)[data-theme='ink-paper'] {
+  --background: #ffffff;
+  --foreground: #252925;
+  --card: #ffffff;
+  --card-foreground: #252925;
+  --popover: #ffffff;
+  --popover-foreground: #252925;
+  --primary: #41474d;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f4f2;
+  --secondary-foreground: #252925;
+  --muted: #f3f4f2;
+  --muted-foreground: #60645f;
+  --accent: #e7e8e7;
+  --accent-foreground: #252925;
+  --destructive: #a13e38;
+  --border: #e2e4e1;
+  --input: #e2e4e1;
+  --ring: #41474d;
+  --achievement: #b49a69;
+  --achievement-foreground: #252925;
+  --progress-complete-from: #626b73;
+  --progress-complete-to: #b49a69;
+  --progress-complete-glow: #b49a69;
+  --progress-complete-foreground: #252925;
+  --sidebar: #f0efeb;
+  --sidebar-foreground: #252925;
+  --sidebar-primary: #41474d;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e7e8e7;
+  --sidebar-accent-foreground: #41474d;
+  --sidebar-border: #deded8;
+  --sidebar-ring: #41474d;
+}
+:root.dark[data-theme='ink-paper'] {
+  --background: #191a1d;
+  --foreground: #f0f0f2;
+  --card: #2c2d32;
+  --card-foreground: #f0f0f2;
+  --popover: #2c2d32;
+  --popover-foreground: #f0f0f2;
+  --primary: #d8d9d3;
+  --primary-foreground: #202322;
+  --secondary: #25262a;
+  --secondary-foreground: #f0f0f2;
+  --muted: #25262a;
+  --muted-foreground: #b2b2ba;
+  --accent: #373c3c;
+  --accent-foreground: #f0f0f2;
+  --destructive: #ffaaa0;
+  --border: #36373c;
+  --input: #36373c;
+  --ring: #d8d9d3;
+  --achievement: #c3aa78;
+  --achievement-foreground: #f0f0f2;
+  --progress-complete-from: #aeb5b5;
+  --progress-complete-to: #c3aa78;
+  --progress-complete-glow: #c3aa78;
+  --progress-complete-foreground: #f0f0f2;
+  --sidebar: #232624;
+  --sidebar-foreground: #f0f0f2;
+  --sidebar-primary: #d8d9d3;
+  --sidebar-primary-foreground: #202322;
+  --sidebar-accent: #373c3c;
+  --sidebar-accent-foreground: #d8d9d3;
+  --sidebar-border: #373a37;
+  --sidebar-ring: #d8d9d3;
+}
+
+/* kyoto */
+:root:not(.dark)[data-theme='kyoto'] {
+  --background: #ffffff;
+  --foreground: #252925;
+  --card: #ffffff;
+  --card-foreground: #252925;
+  --popover: #ffffff;
+  --popover-foreground: #252925;
+  --primary: #526b43;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f4f2;
+  --secondary-foreground: #252925;
+  --muted: #f3f4f2;
+  --muted-foreground: #60645f;
+  --accent: #e5ebdd;
+  --accent-foreground: #252925;
+  --destructive: #a13e38;
+  --border: #e2e4e1;
+  --input: #e2e4e1;
+  --ring: #526b43;
+  --achievement: #bc795c;
+  --achievement-foreground: #252925;
+  --progress-complete-from: #83936b;
+  --progress-complete-to: #bc795c;
+  --progress-complete-glow: #bc795c;
+  --progress-complete-foreground: #252925;
+  --sidebar: #eeeee4;
+  --sidebar-foreground: #252925;
+  --sidebar-primary: #526b43;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e5ebdd;
+  --sidebar-accent-foreground: #526b43;
+  --sidebar-border: #dce0d2;
+  --sidebar-ring: #526b43;
+}
+:root.dark[data-theme='kyoto'] {
+  --background: #191a1d;
+  --foreground: #f0f0f2;
+  --card: #2c2d32;
+  --card-foreground: #f0f0f2;
+  --popover: #2c2d32;
+  --popover-foreground: #f0f0f2;
+  --primary: #b8cca3;
+  --primary-foreground: #263325;
+  --secondary: #25262a;
+  --secondary-foreground: #f0f0f2;
+  --muted: #25262a;
+  --muted-foreground: #b2b2ba;
+  --accent: #374735;
+  --accent-foreground: #f0f0f2;
+  --destructive: #ffaaa0;
+  --border: #36373c;
+  --input: #36373c;
+  --ring: #b8cca3;
+  --achievement: #d49a7e;
+  --achievement-foreground: #f0f0f2;
+  --progress-complete-from: #91a87d;
+  --progress-complete-to: #d49a7e;
+  --progress-complete-glow: #d49a7e;
+  --progress-complete-foreground: #f0f0f2;
+  --sidebar: #2a3328;
+  --sidebar-foreground: #f0f0f2;
+  --sidebar-primary: #b8cca3;
+  --sidebar-primary-foreground: #263325;
+  --sidebar-accent: #374735;
+  --sidebar-accent-foreground: #b8cca3;
+  --sidebar-border: #414d3d;
+  --sidebar-ring: #b8cca3;
+}
+
+/* alpine */
+:root:not(.dark)[data-theme='alpine'] {
+  --background: #ffffff;
+  --foreground: #252925;
+  --card: #ffffff;
+  --card-foreground: #252925;
+  --popover: #ffffff;
+  --popover-foreground: #252925;
+  --primary: #3c6278;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f4f2;
+  --secondary-foreground: #252925;
+  --muted: #f3f4f2;
+  --muted-foreground: #60645f;
+  --accent: #e1ebf1;
+  --accent-foreground: #252925;
+  --destructive: #a13e38;
+  --border: #e2e4e1;
+  --input: #e2e4e1;
+  --ring: #3c6278;
+  --achievement: #839d93;
+  --achievement-foreground: #252925;
+  --progress-complete-from: #7595a8;
+  --progress-complete-to: #839d93;
+  --progress-complete-glow: #839d93;
+  --progress-complete-foreground: #252925;
+  --sidebar: #e9eff2;
+  --sidebar-foreground: #252925;
+  --sidebar-primary: #3c6278;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e1ebf1;
+  --sidebar-accent-foreground: #3c6278;
+  --sidebar-border: #d8e1e6;
+  --sidebar-ring: #3c6278;
+}
+:root.dark[data-theme='alpine'] {
+  --background: #191a1d;
+  --foreground: #f0f0f2;
+  --card: #2c2d32;
+  --card-foreground: #f0f0f2;
+  --popover: #2c2d32;
+  --popover-foreground: #f0f0f2;
+  --primary: #a8c9dd;
+  --primary-foreground: #20323e;
+  --secondary: #25262a;
+  --secondary-foreground: #f0f0f2;
+  --muted: #25262a;
+  --muted-foreground: #b2b2ba;
+  --accent: #344c5b;
+  --accent-foreground: #f0f0f2;
+  --destructive: #ffaaa0;
+  --border: #36373c;
+  --input: #36373c;
+  --ring: #a8c9dd;
+  --achievement: #a4bbaf;
+  --achievement-foreground: #f0f0f2;
+  --progress-complete-from: #7fa5bc;
+  --progress-complete-to: #a4bbaf;
+  --progress-complete-glow: #a4bbaf;
+  --progress-complete-foreground: #f0f0f2;
+  --sidebar: #253640;
+  --sidebar-foreground: #f0f0f2;
+  --sidebar-primary: #a8c9dd;
+  --sidebar-primary-foreground: #20323e;
+  --sidebar-accent: #344c5b;
+  --sidebar-accent-foreground: #a8c9dd;
+  --sidebar-border: #3b505c;
+  --sidebar-ring: #a8c9dd;
+}
+
+/* rosewood */
+:root:not(.dark)[data-theme='rosewood'] {
+  --background: #ffffff;
+  --foreground: #252925;
+  --card: #ffffff;
+  --card-foreground: #252925;
+  --popover: #ffffff;
+  --popover-foreground: #252925;
+  --primary: #8d4c60;
+  --primary-foreground: #ffffff;
+  --secondary: #f3f4f2;
+  --secondary-foreground: #252925;
+  --muted: #f3f4f2;
+  --muted-foreground: #60645f;
+  --accent: #f2e0e6;
+  --accent-foreground: #252925;
+  --destructive: #a13e38;
+  --border: #e2e4e1;
+  --input: #e2e4e1;
+  --ring: #8d4c60;
+  --achievement: #c49089;
+  --achievement-foreground: #252925;
+  --progress-complete-from: #b47788;
+  --progress-complete-to: #c49089;
+  --progress-complete-glow: #c49089;
+  --progress-complete-foreground: #252925;
+  --sidebar: #f5e9ed;
+  --sidebar-foreground: #252925;
+  --sidebar-primary: #8d4c60;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f2e0e6;
+  --sidebar-accent-foreground: #8d4c60;
+  --sidebar-border: #e7d9de;
+  --sidebar-ring: #8d4c60;
+}
+:root.dark[data-theme='rosewood'] {
+  --background: #191a1d;
+  --foreground: #f0f0f2;
+  --card: #2c2d32;
+  --card-foreground: #f0f0f2;
+  --popover: #2c2d32;
+  --popover-foreground: #f0f0f2;
+  --primary: #dca9bb;
+  --primary-foreground: #38242e;
+  --secondary: #25262a;
+  --secondary-foreground: #f0f0f2;
+  --muted: #25262a;
+  --muted-foreground: #b2b2ba;
+  --accent: #513744;
+  --accent-foreground: #f0f0f2;
+  --destructive: #ffaaa0;
+  --border: #36373c;
+  --input: #36373c;
+  --ring: #dca9bb;
+  --achievement: #d7a397;
+  --achievement-foreground: #f0f0f2;
+  --progress-complete-from: #bf879b;
+  --progress-complete-to: #d7a397;
+  --progress-complete-glow: #d7a397;
+  --progress-complete-foreground: #f0f0f2;
+  --sidebar: #382831;
+  --sidebar-foreground: #f0f0f2;
+  --sidebar-primary: #dca9bb;
+  --sidebar-primary-foreground: #38242e;
+  --sidebar-accent: #513744;
+  --sidebar-accent-foreground: #dca9bb;
+  --sidebar-border: #503c46;
+  --sidebar-ring: #dca9bb;
+}
+
+/* Quiet Joy type: Lora at its regular weight for headings, as on mobile.
+ * Unlayered on purpose, so it wins over font-semibold/bold utilities. */
+.font-heading {
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
 @theme inline {
   --font-sans: var(--font-sans);
   --font-heading: var(--font-heading);

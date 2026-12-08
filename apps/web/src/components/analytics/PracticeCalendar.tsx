@@ -21,7 +21,7 @@ const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /** Three weeks of practice at a glance, as in the mobile app's Analytics
  * Calendar: a dot on each practiced day, and the chosen day's exercises
- * beside it. Shares Past practice's cached weeks. */
+ * beside it. Shares the Log past exercises page's cached weeks. */
 export function PracticeCalendar() {
   const today = localToday();
   const currentStart = shiftDate(mondayOf(today), -14);
@@ -191,7 +191,7 @@ export function PracticeCalendar() {
           href="/history"
           className="mt-4 inline-block text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
         >
-          Forgot one? Record it in Past practice
+          Log past exercises
         </Link>
       </section>
     </div>

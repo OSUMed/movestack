@@ -4,6 +4,7 @@ import { Check } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ThemeSidebarScene } from '@/components/layout/ThemeSidebarScene';
 import { useThemeStore } from '@/stores/themeStore';
+import { QUIET_JOY_PREVIEW } from '@/themes/quietJoy';
 import { THEMES, type ThemeDefinition } from '@/themes/registry';
 import { cn } from '@/lib/utils';
 
@@ -42,6 +43,16 @@ function ThemeCard({
 }) {
   const reducedMotion = useReducedMotion();
   const { colors } = theme;
+  // The look this theme gives the app now (Quiet Joy), falling back to the
+  // theme's own colors.
+  const qj = QUIET_JOY_PREVIEW[theme.id] ?? {
+    canvas: colors.base,
+    navigation: colors.base,
+    accent: colors.primary,
+    strongAccent: colors.structure,
+    accentSoft: colors.base,
+    motif: colors.achievement,
+  };
 
   return (
     <motion.button
@@ -62,11 +73,11 @@ function ThemeCard({
        * literal colors (not global CSS vars). */}
       <div
         className="relative flex h-20 w-full"
-        style={{ backgroundColor: colors.base }}
+        style={{ backgroundColor: qj.canvas }}
       >
         <div
           className="relative h-full w-[30%] shrink-0 overflow-hidden"
-          style={{ backgroundColor: colors.structure }}
+          style={{ backgroundColor: qj.navigation }}
         >
           <ThemeSidebarScene
             motif={theme.motif}
@@ -77,18 +88,16 @@ function ThemeCard({
         <div className="flex flex-1 flex-col justify-end gap-1 p-2">
           <span
             className="h-3 w-10 rounded-full"
-            style={{ backgroundColor: colors.primary }}
+            style={{ backgroundColor: qj.strongAccent }}
           />
           <span
             className="h-1.5 w-full rounded-full"
-            style={{
-              backgroundColor: `color-mix(in oklch, ${colors.base}, ${colors.structure} 8%)`,
-            }}
+            style={{ backgroundColor: qj.accentSoft }}
           >
             <span
               className="block h-full w-2/3 rounded-full"
               style={{
-                background: `linear-gradient(90deg, ${colors.primary}, ${colors.achievement})`,
+                background: `linear-gradient(90deg, ${qj.accent}, ${qj.motif})`,
               }}
             />
           </span>
@@ -96,10 +105,7 @@ function ThemeCard({
         {selected && (
           <span
             className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full"
-            style={{
-              backgroundColor: colors.achievement,
-              color: colors.structure,
-            }}
+            style={{ backgroundColor: qj.strongAccent, color: '#FFFFFF' }}
           >
             <Check className="size-3" />
           </span>

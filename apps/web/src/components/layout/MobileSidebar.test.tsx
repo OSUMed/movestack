@@ -42,7 +42,7 @@ function mount(theme = THEMES[0]) {
   fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
 }
 
-it.each(THEMES)(
+it.each(THEMES.filter((theme) => theme.sidebarArtwork))(
   'uses the existing $name artwork and modal semantics',
   async (theme) => {
     mount(theme);
@@ -59,6 +59,18 @@ it.each(THEMES)(
         screen.getByRole('button', { name: 'Close navigation' }),
       ).toHaveFocus(),
     );
+  },
+);
+
+it.each(THEMES.filter((theme) => !theme.sidebarArtwork))(
+  'shows the illustrated $motif scene for $name, which has no artwork',
+  async (theme) => {
+    mount(theme);
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Your workspace',
+    });
+    expect(dialog.querySelector('img')).toBeNull();
+    expect(dialog.querySelector('svg')).not.toBeNull();
   },
 );
 

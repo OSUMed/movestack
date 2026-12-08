@@ -19,18 +19,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import {
-  AnimatedNumber,
-  TodayProgress,
-} from '@/components/practice/MoveStackProgress';
 import { DayPanel } from '@/components/day/DayPanel';
 import { EmptyTodayIllustration } from '@/components/practice/EmptyToday';
 import { FocusHeroIllustration } from '@/components/focus/FocusHeroIllustration';
-import {
-  celebrateCompletion,
-  celebrateMilestone,
-  originFromEvent,
-} from '@/lib/celebrate';
+import { celebrateCompletion, originFromEvent } from '@/lib/celebrate';
 import { useCollectionProgress } from '@/hooks/useCollections';
 import { useDay } from '@/hooks/useDay';
 import { useExercises } from '@/hooks/useExercises';
@@ -45,17 +37,11 @@ import { useFocusStore } from '@/stores/focusStore';
 function TodayRow({
   item,
   p,
-  completedCount,
-  totalCount,
   onDragEnd,
   onMove,
-  onReachFull,
 }: {
   item: TodayItem;
   p: ReturnType<typeof usePractice>;
-  completedCount: number;
-  totalCount: number;
-  onReachFull: () => void;
   onDragEnd: () => void;
   onMove: (direction: -1 | 1) => void;
 }) {
@@ -153,19 +139,13 @@ function TodayRow({
             variant={completed ? 'outline' : 'default'}
             onClick={async (e) => {
               const origin = originFromEvent(e);
-              // If this completion will also cross the page to 100%, let the
-              // bigger milestone celebration own the moment instead of
-              // double-firing confetti for the same action.
-              const willReachFull =
-                !completed && completedCount + 1 >= totalCount;
               try {
                 const created = await p.complete.mutateAsync({
                   exerciseIds: [item.exerciseId],
                   requestId: crypto.randomUUID(),
                 });
                 setActionLog(created[0]?.id ?? null);
-                if (willReachFull) onReachFull();
-                else celebrateCompletion(origin);
+                celebrateCompletion(origin);
                 toast.success('Practice recorded');
               } catch {
                 toast.error('Could not record practice');
@@ -250,7 +230,6 @@ export default function TodayPage() {
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [suggestedSelected, setSuggestedSelected] = useState<string[]>([]);
-  const [celebrationId, setCelebrationId] = useState<string | null>(null);
 
   const serverRows = p.today.data ?? [];
   // Local visual order, kept separate from the server data so dragging feels
@@ -270,13 +249,6 @@ export default function TodayPage() {
   }, [p.today.data]);
 
   const rows = localOrder;
-  const completedCount = rows.filter(
-    (item) =>
-      (p.stats.data?.find((s) => s.exerciseId === item.exerciseId)?.todayLogs
-        .length ?? 0) > 0,
-  ).length;
-  const progressPercent =
-    rows.length > 0 ? Math.round((completedCount / rows.length) * 100) : 0;
 
   function persistOrder() {
     isDragging.current = false;
@@ -360,7 +332,7 @@ export default function TodayPage() {
               nativeButton={false}
               render={<Link href="/history" />}
             >
-              Past practice
+              Log past exercises
             </Button>
             <Button onClick={openAddDialog}>Add Exercises</Button>
           </>
@@ -429,16 +401,9 @@ export default function TodayPage() {
           </ul>
         </section>
       )}
-      <TodayProgress
-        value={progressPercent}
-        celebrationId={celebrationId}
-        onCelebrate={celebrateMilestone}
-      />
-      {rows.length > 0 && (
-        <p className="-mt-2 text-sm text-muted-foreground">
-          <AnimatedNumber value={completedCount} />/{rows.length} completed
-        </p>
-      )}
+      {/* Today's progress bar and its 100% celebration (TodayProgress in
+          components/practice/MoveStackProgress) are hidden for now; the day
+          panel's weekly targets carry progress. */}
       {(p.today.isError || p.stats.isError) && (
         <p role="alert" className="text-destructive">
           Could not load practice data.{' '}
@@ -520,9 +485,6 @@ export default function TodayPage() {
             key={item.id}
             item={item}
             p={p}
-            completedCount={completedCount}
-            totalCount={rows.length}
-            onReachFull={() => setCelebrationId(crypto.randomUUID())}
             onDragEnd={persistOrder}
             onMove={(direction) => moveByKeyboard(item.exerciseId, direction)}
           />

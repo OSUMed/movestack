@@ -40,9 +40,9 @@ it('defaults to four shortcuts, limits selections to five, and can hide or resto
   ).not.toHaveAttribute('aria-current');
   fireEvent.click(screen.getByRole('checkbox', { name: 'Collections' }));
   expect(within(nav).getAllByRole('link')).toHaveLength(5);
-  expect(screen.getByRole('checkbox', { name: 'Community' })).toBeDisabled();
+  expect(screen.getByRole('checkbox', { name: 'Focus' })).toBeDisabled();
   fireEvent.click(screen.getByRole('checkbox', { name: 'Today' }));
-  expect(screen.getByRole('checkbox', { name: 'Community' })).toBeEnabled();
+  expect(screen.getByRole('checkbox', { name: 'Focus' })).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: 'Hide all' }));
   expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Restore defaults' }));

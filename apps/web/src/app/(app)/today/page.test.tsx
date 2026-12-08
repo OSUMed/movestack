@@ -74,6 +74,10 @@ beforeEach(() => {
         return new Response(null, { status: 204 });
       }
       if (path === '/day') return Response.json(dayState());
+      if (init.method === 'POST' && path === '/day/end') {
+        dayStatus = 'completed';
+        return Response.json(dayState());
+      }
       if (init.method === 'POST' && path === '/day/start') {
         dayStatus = 'active';
         return Response.json(dayState());
@@ -103,6 +107,8 @@ beforeEach(() => {
         return Response.json([
           {
             exerciseId: 'hip',
+            targetPerWeek: 2,
+            weekCount: logs.length,
             todayLogs: logs,
             count14: logs.length,
             count28: logs.length,
@@ -167,49 +173,30 @@ it('shows persisted unscheduled completions in a collapsed completed section', a
   );
   expect(celebrateMilestone).not.toHaveBeenCalled();
 });
-it('does not celebrate loading or remounting a fully completed schedule', async () => {
+it('does not celebrate loading or remounting a completed schedule, and shows no progress bar', async () => {
   logs = [{ id: 'existing-log', performedAt: new Date().toISOString() }];
   const view = setup();
-  await waitFor(() =>
-    expect(screen.getByRole('progressbar')).toHaveAttribute(
-      'aria-valuenow',
-      '100',
-    ),
-  );
+  await screen.findByRole('button', { name: 'Do again' });
+  // Today's progress bar is hidden for now.
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   await view.client.invalidateQueries({ queryKey: ['practice'] });
-  expect(celebrateMilestone).not.toHaveBeenCalled();
   view.unmount();
   setup();
-  await waitFor(() =>
-    expect(screen.getByRole('progressbar')).toHaveAttribute(
-      'aria-valuenow',
-      '100',
-    ),
-  );
+  await screen.findByRole('button', { name: 'Do again' });
   expect(celebrateMilestone).not.toHaveBeenCalled();
   expect(celebrateCompletion).not.toHaveBeenCalled();
 });
-it('celebrates one milestone per successful crossing, including after undo', async () => {
-  const view = setup();
+it('celebrates each successful completion, including after undo', async () => {
+  setup();
   const complete = await screen.findByRole('button', { name: '✓ Complete' });
   await waitFor(() => expect(complete).toBeEnabled());
   fireEvent.click(complete);
-  await waitFor(() => expect(celebrateMilestone).toHaveBeenCalledTimes(1));
-  expect(celebrateCompletion).not.toHaveBeenCalled();
-  await view.client.invalidateQueries({ queryKey: ['practice'] });
-  expect(celebrateMilestone).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Do again' }));
   await waitFor(() => expect(celebrateCompletion).toHaveBeenCalledTimes(1));
-  expect(celebrateMilestone).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole('button', { name: /^Undo latest$/ }));
-  await waitFor(() => expect(logs).toHaveLength(1));
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: /^Undo latest$/ })).toBeEnabled(),
-  );
   fireEvent.click(screen.getByRole('button', { name: /^Undo latest$/ }));
   await screen.findByRole('button', { name: '✓ Complete' });
   fireEvent.click(screen.getByRole('button', { name: '✓ Complete' }));
-  await waitFor(() => expect(celebrateMilestone).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(celebrateCompletion).toHaveBeenCalledTimes(2));
+  expect(celebrateMilestone).not.toHaveBeenCalled();
 });
 
 it('starts the day from the day panel and shows what is up next', async () => {
@@ -256,4 +243,21 @@ it('suggests Foundation workouts and adds only what is not already on Today', as
       expect.objectContaining({ exerciseIds: ['squat'] }),
     ),
   );
+});
+
+it('ends the day and shows the week review', async () => {
+  dayStatus = 'active';
+  logs = [{ id: 'done-today', performedAt: new Date().toISOString() }];
+  setup();
+  fireEvent.click(await screen.findByRole('button', { name: /End day/ }));
+  const review = await screen.findByRole('region', { name: 'Week review' });
+  expect(within(review).getByText('1 of 2 weekly targets')).toBeInTheDocument();
+  expect(within(review).getByText('+1 today')).toBeInTheDocument();
+  expect(
+    within(review).getByText('Hip CARs — 50% of weekly goal.'),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Day complete.' })).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: /Reopen today/ }),
+  ).toBeInTheDocument();
 });

@@ -67,21 +67,23 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { data: onboarding, isLoading: onboardingLoading } =
     useOnboardingStatus();
+  // Like the mobile app: only an account that hasn't finished onboarding is
+  // sent there. Anyone else can reopen it from Settings at any time.
   const shouldShowOnboarding =
-    !!onboarding?.onboardingVisible && !onboardingDismissed;
+    !!onboarding &&
+    !onboarding.onboardingCompleted &&
+    onboarding.onboardingVisible &&
+    !onboardingDismissed;
   const themeId = useThemeStore((s) => s.themeId);
 
   useEffect(() => {
     if (!loading && !session) router.replace('/login');
   }, [loading, session, router]);
 
-  // Routed into the opt-in Starter Library flow before seeing the rest of
-  // the app whenever onboardingVisible is true - true by default for new
-  // accounts, and re-settable any time from Settings regardless of whether
-  // onboarding was already completed, so it can be brought back on demand.
-  // `onboardingDismissed` (reset on every sign-in/reload) lets the user
-  // click through it once and then navigate normally for the rest of this
-  // session, instead of being bounced back on every route change.
+  // Routed into the opt-in Starter Library flow until onboarding is finished
+  // or skipped. `onboardingDismissed` (reset on every sign-in/reload) lets
+  // the user click through it once and then navigate normally for the rest
+  // of this session, instead of being bounced back on every route change.
   useEffect(() => {
     if (session && shouldShowOnboarding) {
       router.replace('/onboarding');
@@ -164,10 +166,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-        <ThemeSidebarScene
-          motif={getTheme(themeId).motif}
-          artworkSrc={getTheme(themeId).sidebarArtwork}
-        />
+        {/* Themes without painted artwork (the newer editions) keep the
+            navigation plain, as on mobile. */}
+        {getTheme(themeId).sidebarArtwork && (
+          <ThemeSidebarScene
+            motif={getTheme(themeId).motif}
+            artworkSrc={getTheme(themeId).sidebarArtwork}
+          />
+        )}
         <SidebarFooter className="gap-1 px-1 pb-3">
           <SidebarMenu>
             <SidebarMenuItem>

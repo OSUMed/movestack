@@ -12,31 +12,15 @@ import {
 } from '@/components/settings/MoveKeepSettings';
 import { MobileNavigationSettings } from '@/components/settings/MobileNavigationSettings';
 import { ThemeGallery } from '@/components/settings/ThemeGallery';
-import {
-  useOnboardingStatus,
-  useSetOnboardingVisibility,
-} from '@/hooks/useOnboarding';
 import { supabase } from '@/services/supabaseClient';
 import { useAuthStore } from '@/stores/authStore';
 import { useTourStore } from '@/stores/tourStore';
 
 export default function SettingsPage() {
   const session = useAuthStore((s) => s.session);
-  const setOnboardingDismissed = useAuthStore((s) => s.setOnboardingDismissed);
-  const { data: onboarding } = useOnboardingStatus();
-  const setVisibility = useSetOnboardingVisibility();
   const tourEnabled = useTourStore((s) => s.enabled);
   const setTourEnabled = useTourStore((s) => s.setEnabled);
   const startTour = useTourStore((s) => s.start);
-
-  function toggleOnboarding() {
-    const next = !onboarding?.onboardingVisible;
-    // Resets the per-session "already clicked through" flag too, so
-    // turning it back on makes it reappear right away rather than waiting
-    // for the next sign-in.
-    if (next) setOnboardingDismissed(false);
-    setVisibility.mutate(next);
-  }
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
@@ -77,24 +61,18 @@ export default function SettingsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Onboarding</CardTitle>
+          <CardTitle className="text-base">Welcome screen</CardTitle>
         </CardHeader>
         <CardContent className="flex items-center justify-between gap-4">
-          <div>
-            <p className="text-sm text-muted-foreground">
-              Show the welcome / Starter Library screen on sign-in
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Turning this on brings it back even if you already finished
-              onboarding.
-            </p>
-          </div>
+          <p className="text-sm text-muted-foreground">
+            Revisit the welcome and Starter Library screen.
+          </p>
           <Button
-            variant={onboarding?.onboardingVisible ? 'secondary' : 'outline'}
-            disabled={!onboarding || setVisibility.isPending}
-            onClick={toggleOnboarding}
+            variant="outline"
+            nativeButton={false}
+            render={<Link href="/onboarding" />}
           >
-            {onboarding?.onboardingVisible ? 'On' : 'Off'}
+            Open
           </Button>
         </CardContent>
       </Card>

@@ -46,7 +46,7 @@ export default function OnboardingPage() {
 
   // Lets the user navigate the rest of the app for this session without
   // being bounced straight back here - see authStore.onboardingDismissed.
-  // The toggle in Settings is what makes this screen reappear for them.
+  // Settings > Welcome screen reopens it at any time.
   function proceedTo(path: string) {
     setOnboardingDismissed(true);
     router.push(path);

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Moon, RotateCcw, Sunrise } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -18,11 +18,13 @@ import {
   weeklyGoal,
   type WeekExercise,
 } from '@/lib/day';
+import { WeeklyJourney } from './WeeklyJourney';
 
 /**
  * The top of Today, as on mobile: the date, a greeting or the day's state,
  * Start day / End day (buttons instead of the phone's sliders), and the
- * week's targets. The server owns which day it is (GET /day).
+ * week's targets - shown as the Weekly Journey once the day is complete.
+ * The server owns which day it is (GET /day).
  */
 export function DayPanel({
   week,
@@ -36,6 +38,9 @@ export function DayPanel({
   actions?: ReactNode;
 }) {
   const { day, start, end, reopen } = useDay();
+  // The journey plays only right after ending the day here; coming back to
+  // a completed day shows it settled.
+  const [justEnded, setJustEnded] = useState(false);
   const state = day.data;
   // Until the day loads (or if it can't), keep a plain header so the page's
   // own actions stay reachable.
@@ -72,7 +77,7 @@ export function DayPanel({
           <h1 className="font-heading text-4xl leading-tight sm:text-5xl">
             {title}
           </h1>
-          {subtitle && (
+          {subtitle && state.status !== 'completed' && (
             <p className="text-base text-muted-foreground">{subtitle}</p>
           )}
         </div>
@@ -103,7 +108,10 @@ export function DayPanel({
             disabled={end.isPending}
             onClick={() =>
               end.mutate(state.behavioralDate, {
-                onSuccess: () => celebrateMilestone(),
+                onSuccess: () => {
+                  setJustEnded(true);
+                  celebrateMilestone();
+                },
                 onError: failed,
               })
             }
@@ -117,7 +125,10 @@ export function DayPanel({
             variant="ghost"
             disabled={reopen.isPending}
             onClick={() =>
-              reopen.mutate(state.behavioralDate, { onError: failed })
+              reopen.mutate(state.behavioralDate, {
+                onSuccess: () => setJustEnded(false),
+                onError: failed,
+              })
             }
           >
             <RotateCcw className="size-4" />
@@ -125,7 +136,7 @@ export function DayPanel({
           </Button>
         )}
 
-        {goal && (
+        {goal && state.status !== 'completed' && (
           <div
             className="min-w-56 flex-1 space-y-1.5"
             aria-label={`Weekly targets: ${goal.after} of ${goal.total} completed.`}
@@ -151,6 +162,19 @@ export function DayPanel({
           </div>
         )}
       </div>
+
+      {state.status === 'completed' && (
+        <div className="mt-6 border-t pt-6">
+          <WeeklyJourney
+            total={goal?.total ?? 0}
+            progress={goal?.after ?? 0}
+            previous={goal?.before ?? 0}
+            insight={summary.insight}
+            milestone={summary.milestone}
+            animate={justEnded}
+          />
+        </div>
+      )}
     </section>
   );
 }
