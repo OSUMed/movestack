@@ -2,17 +2,18 @@ import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { Pressable } from 'react-native';
 import { useQuiet } from '@/hooks/useQuiet';
+import { menuNeeded } from '@/lib/navigation';
 import { useNavStore } from '@/stores/navStore';
 import { layout } from '@/theme/quietJoy';
 
-/** Opens the menu of every screen. Hidden while the tab bar has shortcuts;
- * it appears only when the tab bar is turned off, so no screen is ever out
- * of reach. */
+/** Opens the menu of every screen. Hidden while the tab bar holds the
+ * default shortcuts; it appears as soon as one of them is off the bar (or the
+ * bar is turned off), so no screen is ever out of reach. */
 export function MenuButton() {
   const router = useRouter();
   const { q } = useQuiet();
-  const tabBarOn = useNavStore((s) => s.shortcuts.length > 0);
-  if (tabBarOn) return null;
+  const needed = useNavStore((s) => menuNeeded(s.shortcuts));
+  if (!needed) return null;
   return (
     <Pressable
       onPress={() => router.push('/menu')}

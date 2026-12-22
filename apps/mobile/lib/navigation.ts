@@ -99,6 +99,14 @@ export function validShortcuts(value: unknown): DestinationId[] {
     .slice(0, MAX_SHORTCUTS);
 }
 
+/** Whether screens need the menu button to stay reachable. Edit Exercises
+ * and Collections open from Exercises, and Settings from Today's header, so
+ * the menu is needed exactly when one of the default shortcuts is off the
+ * tab bar (including when the bar is turned off). */
+export function menuNeeded(shortcuts: readonly DestinationId[]): boolean {
+  return DEFAULT_SHORTCUTS.some((id) => !shortcuts.includes(id));
+}
+
 /** Tab order: the chosen shortcuts first, in their order, then the rest
  * (hidden from the bar but still reachable from the menu). */
 export function tabOrder(shortcuts: readonly DestinationId[]) {

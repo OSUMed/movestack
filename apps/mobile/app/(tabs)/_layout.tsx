@@ -45,7 +45,6 @@ export default function TabLayout() {
                 borderTopColor: navigation.divider,
                 borderTopWidth: stroke.divider,
               },
-        tabBarItemStyle: { gap: 4 },
         tabBarActiveTintColor: navigation.active,
         tabBarInactiveTintColor: navigation.inactive,
         tabBarLabel: ({ focused, color, children }) => (
@@ -94,7 +93,13 @@ export default function TabLayout() {
             // The Settings tab needn't link to itself.
             ...(d.route === 'settings-tab' ? { headerRight: () => null } : {}),
             // Not a shortcut: off the bar, still reachable from the menu.
-            href: shortcuts.includes(d.id) ? undefined : null,
+            // (`href: null` would hide the route itself: Expo Router 58 then
+            // redirects away from it and renders nothing with no tabs left.)
+            tabBarItemStyle: shortcuts.includes(d.id)
+              ? { gap: 4 }
+              : { display: 'none' },
+            // Otherwise VoiceOver reads the SF Symbol names before the label.
+            tabBarAccessibilityLabel: 'tab' in d ? d.tab : d.label,
             tabBarIcon: ({ color }) => (
               <SymbolView name={d.icon} tintColor={color} size={24} />
             ),
