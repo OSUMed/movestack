@@ -219,7 +219,9 @@ export function BulkEditView() {
         }}
         ItemSeparatorComponent={() => <View style={styles.divider} />}
         ListEmptyComponent={
-          <Text style={[styles.muted, styles.empty]}>Nothing matches.</Text>
+          <Text style={[styles.muted, styles.empty]}>
+            {list.length === 0 ? 'No exercises yet.' : 'Nothing matches.'}
+          </Text>
         }
         renderItem={({ item }) => {
           const d = draft[item.id];

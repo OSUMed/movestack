@@ -26,12 +26,23 @@ export function DayLinks({
   onSelect: (date: string) => void;
 }) {
   const styles = useQuietStyles(makeStyles);
+  // "Yesterday" and "Tomorrow" are only true from today; on any other day the
+  // same links step one day back or forward.
+  const onToday = date === today;
   const links = [
-    { date: shiftDate(date, -1), label: 'Yesterday', action: 'Previous day' },
-    ...(date === today
+    {
+      date: shiftDate(date, -1),
+      label: onToday ? 'Yesterday' : 'Previous day',
+      action: 'Previous day',
+    },
+    ...(onToday
       ? []
       : [{ date: today, label: 'Go to today', action: 'Go to today' }]),
-    { date: shiftDate(date, 1), label: 'Tomorrow', action: 'Next day' },
+    {
+      date: shiftDate(date, 1),
+      label: onToday ? 'Tomorrow' : 'Next day',
+      action: 'Next day',
+    },
   ];
   return (
     <View style={styles.links}>

@@ -135,7 +135,11 @@ export function CollectionEditView() {
       }
       ItemSeparatorComponent={() => <View style={styles.divider} />}
       ListEmptyComponent={
-        <Text style={[styles.muted, styles.empty]}>Nothing matches.</Text>
+        <Text style={[styles.muted, styles.empty]}>
+          {(data ?? []).length === 0
+            ? 'No collections yet.'
+            : 'Nothing matches.'}
+        </Text>
       }
       renderItem={({ item }) => {
         const count = counts.get(item.id) ?? 0;

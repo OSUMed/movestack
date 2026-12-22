@@ -63,7 +63,15 @@ const MODES: {
 
 /** Settings, shared by the Settings screen and its optional tab shortcut. */
 export function SettingsScreen() {
-  const accountY = useRef(0);
+  // Where the sections that Today's menu can open start, for scrolling there.
+  const sectionY = useRef<Record<string, number>>({});
+  // A little room above the section label. Known gap: on the first visit
+  // after launch the label still lands under the translucent header.
+  function placeSection(name: string, layoutY: number) {
+    const y = Math.max(0, layoutY - space[3]);
+    sectionY.current[name] = y;
+    if (section === name) scroll.current?.scrollTo({ y, animated: false });
+  }
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const { section } = useLocalSearchParams<{ section?: string }>();
   const styles = useQuietStyles(makeStyles);
@@ -99,8 +107,8 @@ export function SettingsScreen() {
       }
       ref={scroll}
       onContentSizeChange={() => {
-        if (section === 'account')
-          scroll.current?.scrollTo({ y: accountY.current, animated: false });
+        const y = section ? sectionY.current[section] : undefined;
+        if (y !== undefined) scroll.current?.scrollTo({ y, animated: false });
       }}
       style={styles.screen}
       contentContainerStyle={styles.content}
@@ -130,7 +138,12 @@ export function SettingsScreen() {
         <FoundationsSettings />
       </View>
 
-      <Text style={[styles.sectionLabel, styles.spaced]}>APPEARANCE</Text>
+      <Text
+        onLayout={(e) => placeSection('appearance', e.nativeEvent.layout.y)}
+        style={[styles.sectionLabel, styles.spaced]}
+      >
+        APPEARANCE
+      </Text>
       <View style={styles.segmented}>
         {MODES.map((option) => {
           const active = option.value === mode;
@@ -139,6 +152,7 @@ export function SettingsScreen() {
               key={option.value}
               onPress={() => setMode(option.value)}
               accessibilityRole="button"
+              accessibilityLabel={option.label}
               accessibilityState={{ selected: active }}
               style={[styles.segment, active && styles.segmentActive]}
             >
@@ -183,6 +197,8 @@ export function SettingsScreen() {
         onPress={clearFuture}
         disabled={clearing}
         accessibilityRole="button"
+        accessibilityLabel="Clear future schedule"
+        accessibilityHint="Preserves today’s practice and completed history."
         accessibilityState={{ disabled: clearing, busy: clearing }}
         style={[styles.card, styles.cardAction]}
       >
@@ -237,14 +253,7 @@ export function SettingsScreen() {
       </Pressable>
 
       <Text
-        onLayout={(e) => {
-          accountY.current = e.nativeEvent.layout.y;
-          if (section === 'account')
-            scroll.current?.scrollTo({
-              y: e.nativeEvent.layout.y,
-              animated: false,
-            });
-        }}
+        onLayout={(e) => placeSection('account', e.nativeEvent.layout.y)}
         style={[styles.sectionLabel, styles.spaced]}
       >
         ACCOUNT
@@ -253,6 +262,7 @@ export function SettingsScreen() {
         <Text style={styles.cardTitle}>{email}</Text>
         <Pressable
           onPress={() => void supabase.auth.signOut()}
+          accessibilityRole="button"
           style={styles.signOutButton}
         >
           <Text style={styles.signOut}>Sign out</Text>
@@ -375,7 +385,12 @@ const makeStyles = (c: QuietPalette) =>
     cardActive: { borderColor: c.strongAccent },
     cardTitle: { fontSize: 16, fontWeight: '600', color: c.text },
     cardSubtitle: { fontSize: 13, color: c.secondary, marginTop: 2 },
-    signOutButton: { marginTop: 12, alignSelf: 'flex-start' },
+    signOutButton: {
+      marginTop: 4,
+      alignSelf: 'flex-start',
+      minHeight: 44,
+      justifyContent: 'center',
+    },
     signOut: { fontSize: 16, fontWeight: '600', color: c.danger },
     celebrationNote: { marginTop: 10 },
     note: {

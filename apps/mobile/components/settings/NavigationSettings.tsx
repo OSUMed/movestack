@@ -50,6 +50,9 @@ export function NavigationSettings() {
             }}
             disabled={full}
             accessibilityRole="checkbox"
+            accessibilityLabel={
+              on ? `${d.label}, shortcut ${position}` : d.label
+            }
             accessibilityState={{ checked: on, disabled: full }}
             style={[styles.row, full && styles.off]}
           >

@@ -135,7 +135,12 @@ export default function RootLayout() {
           {/* Signed in, the dark header sits under the status bar. */}
           <StatusBar style={canvasDark ? 'light' : 'dark'} />
           <Stack
-            screenOptions={{ statusBarStyle: canvasDark ? 'light' : 'dark' }}
+            screenOptions={{
+              statusBarStyle: canvasDark ? 'light' : 'dark',
+              // Back buttons are icon-only ('minimal'); this is the name
+              // VoiceOver reads, instead of the "(tabs)" group's route name.
+              headerBackTitle: 'Back',
+            }}
           >
             <Stack.Protected guard={!!session}>
               <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

@@ -37,6 +37,7 @@ export default function MenuScreen() {
       key={label}
       onPress={() => go(path)}
       accessibilityRole="button"
+      accessibilityLabel={label}
       style={({ pressed }) => [
         styles.row,
         pressed && { backgroundColor: q.surface },

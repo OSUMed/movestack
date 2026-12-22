@@ -58,7 +58,9 @@ export function QuietButton({
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
+      // Named by its label: with an icon, VoiceOver would otherwise read the
+      // SF Symbol's name first ("add, Add exercises").
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [
         styles.base,
