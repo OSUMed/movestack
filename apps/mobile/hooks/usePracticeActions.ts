@@ -2,11 +2,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Alert } from 'react-native';
 import { apiClient } from '@/lib/apiClient';
 import { haptics } from '@/lib/haptics';
+import { createInflight } from '@/lib/inflight';
 import type { TodayItem } from '@/lib/types';
 import { uuidv4 } from '@/lib/uuid';
 import { toast } from '@/stores/toastStore';
 import { useDay } from './useDay';
 import { usePractice } from './usePractice';
+
+// Shared by every screen: a row only shows as done after the log is saved
+// and stats are refetched, so without this a quick second tap logs twice.
+const logging = createInflight();
 
 /**
  * Logging practice and changing Today, from anywhere in the app, each with
@@ -24,7 +29,7 @@ export function usePracticeActions() {
   const todayIds = new Set((p.today.data ?? []).map((i) => i.exerciseId));
 
   async function log(exerciseIds: string[]) {
-    const ids = [...new Set(exerciseIds)];
+    const ids = logging.claim(exerciseIds);
     if (ids.length === 0) return;
     haptics.tick();
     try {
@@ -46,6 +51,10 @@ export function usePracticeActions() {
       );
     } catch {
       Alert.alert('Could not record practice', 'Please try again.');
+    } finally {
+      // mutateAsync settles after onSuccess has refetched stats, so by now
+      // the row shows as done and a later tap means "undo" or "log again".
+      logging.release(ids);
     }
   }
 

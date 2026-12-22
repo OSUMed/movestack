@@ -353,7 +353,10 @@ function TodayScreenContent() {
     );
   }
 
-  if (day.isError || !state) {
+  // A failed refetch keeps the cached day (TanStack keeps `data` on error), so
+  // only a day that never loaded gets the full-screen error; otherwise the
+  // inline retry below says the refresh failed.
+  if (!state) {
     return (
       <View style={[styles.screen, styles.center]}>
         <Text style={styles.muted}>Could not load your day.</Text>
@@ -467,10 +470,16 @@ function TodayScreenContent() {
         />
       </View>
 
-      {(p.today.isError || p.stats.isError) && (
-        <Pressable onPress={refresh}>
+      {(day.isError || p.today.isError || p.stats.isError) && (
+        <Pressable
+          onPress={refresh}
+          accessibilityRole="button"
+          style={{ minHeight: layout.hitTarget, justifyContent: 'center' }}
+        >
           <Text style={styles.error}>
-            Could not load practice data. Tap to retry.
+            {day.isError
+              ? 'Could not refresh your day. Tap to retry.'
+              : 'Could not load practice data. Tap to retry.'}
           </Text>
         </Pressable>
       )}
@@ -810,6 +819,19 @@ function TodayScreenContent() {
             </AwakeRow>
           )
         }
+      />
+      {/* Scrolled rows would otherwise run under the clock: a flat strip of
+          the canvas behind the status bar, nothing more. */}
+      <View
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          height: insets.top,
+          backgroundColor: q.background,
+        }}
       />
 
       <ExercisePickerSheet
